@@ -2275,6 +2275,14 @@ const findMappingsMappedHubNameList = (session, matchedStableIdList, callback) =
 		MATCH (n)-[:HAS_INSTANCE*0..1]->(edgeOwner:ForgedNode)-[:${MATCH_EDGE_PATTERN}]->(card:HubReference)
 		RETURN DISTINCT card.hubName AS hubName`, { matchedStableIdList }, (hubError, hubResult) => (hubError ? callback(hubError) : callback('', hubResult.records.map((oneRecord) => oneRecord.get('hubName')))));
 };
+// hubGeneration phase 0b (WORLDLY_CARAFE, 2026-12-04): the hub standards a matched node or one of its instances reaches by a declared node
+// identity, read over every matched node: the MCP core's past-the-cap status reads declared identities as it reads match edges above
+const findMappingsDeclaredHubSourceList = (session, matchedStableIdList, hubSourceList, callback) => {
+	runCypherQuery(session, `MATCH (n:ForgedNode) WHERE ${matchedNodeByStableIdPredicateFor('n')}
+		MATCH (n)-[:HAS_INSTANCE*0..1]->(:ForgedNode)-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode) WHERE ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')}
+		RETURN DISTINCT declaredTarget._source AS hubSource`, { matchedStableIdList, hubSourceList, declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS },
+	(declaredError, declaredResult) => (declaredError ? callback(declaredError) : callback('', declaredResult.records.map((oneRecord) => oneRecord.get('hubSource')))));
+};
 
 // =====================================================================
 // CLI ENTRY POINT
@@ -2371,4 +2379,4 @@ if (require.main === module) {
 	});
 }
 
-module.exports = { search, SCAN_NOT_ADMITTED_TEXT, findMappingsMatchedNodeList, findMappingsMatchedNodeDetailList, findMappingsMappedHubNameList, resolveVerbInvocation, loadModuleConfig, VERB_INPUT_CONTRACT, withNeo4jSession, sessionAccessModeFor, QUERY_HANDLER_BY_QUERY_TYPE, WRITE_CAPABLE_QUERY_TYPE_LIST };
+module.exports = { search, SCAN_NOT_ADMITTED_TEXT, findMappingsMatchedNodeList, findMappingsMatchedNodeDetailList, findMappingsMappedHubNameList, findMappingsDeclaredHubSourceList, resolveVerbInvocation, loadModuleConfig, VERB_INPUT_CONTRACT, withNeo4jSession, sessionAccessModeFor, QUERY_HANDLER_BY_QUERY_TYPE, WRITE_CAPABLE_QUERY_TYPE_LIST };

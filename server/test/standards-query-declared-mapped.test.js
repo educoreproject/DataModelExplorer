@@ -56,6 +56,46 @@ const elementChecks = (answerSteps, label, callback) => {
 	});
 };
 
+// WORLDLY_CARAFE, 2026-12-04 (last item): past a cap the step addMappingStatusByHub reads, over EVERY matched node, which hubs a match edge reaches
+// (findMappingsMappedHubNameList). It must read declared node identities the same way (findMappingsDeclaredHubSourceList): a hub reached only by
+// declaration past the cap is declaredMapped; a hub a match edge reaches stays mapped; with none, the answer is as before.
+const PAST_CAP_STABLE_ID_LIST = ['pescld:shape/AcademicProgramShape/ceterms:name', 'sedm:entity/Assessment%20Administration/element/Assessment%20Administration%20Finish%20Date'];
+const pastCapRunOf = (answerSteps, { mappedHubNameList, declaredHubSourceList }, callback) => {
+	const callLog = [];
+	const answer = { matchedNodeCount: PAST_CAP_STABLE_ID_LIST.length, hubList: HUB_LIST };
+	const dmeSearchModule = {
+		// the in-cap list holds the first node only, so the second is read past the cap alone
+		findMappingsMatchedNodeDetailList: (session, stableIdList, done) => done('', [{ stableId: PAST_CAP_STABLE_ID_LIST[0], elementName: 'Academic Program Name', standardName: 'PESCLD', role: 'DmeProperty', isHubCard: false }]),
+		findMappingsMappedHubNameList: (session, stableIdList, done) => done('', mappedHubNameList),
+		findMappingsDeclaredHubSourceList: (session, stableIdList, hubSourceList, done) => {
+			callLog.push({ stableIdList, hubSourceList });
+			done('', declaredHubSourceList);
+		},
+	};
+	answerSteps.STEP_BY_NAME.addMappingStatusByHub({ answer, session: {}, facts: { ...FACTS, uriMinter: { uriForNode: () => ({}) } }, verbFacts: { matchedStableIdList: PAST_CAP_STABLE_ID_LIST },
+		runCypher: runCypherOf([{ pattern: /RETURN subject\.stableId AS subjectStableId/, rowList: [statusRowOf([], [])] }], []), dmeSearchModule, storeReads: STORE_READS, namedUriList: [] },
+	(stepError) => callback(stepError, answer, callLog));
+};
+const pastCapChecks = (answerSteps, label, callback) => {
+	pastCapRunOf(answerSteps, { mappedHubNameList: ['CEDS'], declaredHubSourceList: ['CTDL'] }, (stepError, answer, callLog) => {
+		const result = {
+			asked: callLog.length === 1 && JSON.stringify(callLog[0].stableIdList) === JSON.stringify(PAST_CAP_STABLE_ID_LIST) && JSON.stringify(callLog[0].hubSourceList) === '["CEDS","CTDL"]',
+			declaredOnly: !stepError && JSON.stringify(answer.mappingStatusByHub) === '{"CEDS":"mapped","CTDL":"declaredMapped"}',
+		};
+		ok(`${label} past the cap: declared node identities are read over every matched node, with the hub sources`, result.asked, stepError || JSON.stringify(callLog));
+		ok(`${label} past the cap: a hub reached only by a declared node identity is declaredMapped`, result.declaredOnly, stepError || JSON.stringify(answer.mappingStatusByHub));
+		pastCapRunOf(answerSteps, { mappedHubNameList: ['CEDS'], declaredHubSourceList: ['CEDS'] }, (bothError, bothAnswer) => {
+			result.judgedWins = !bothError && JSON.stringify(bothAnswer.mappingStatusByHub) === '{"CEDS":"mapped","CTDL":"neverOffered"}';
+			ok(`${label} past the cap: a hub a match edge reaches stays mapped, declared node identity or not`, result.judgedWins, bothError || JSON.stringify(bothAnswer.mappingStatusByHub));
+			pastCapRunOf(answerSteps, { mappedHubNameList: [], declaredHubSourceList: [] }, (plainError, plainAnswer) => {
+				result.noDeclared = !plainError && JSON.stringify(plainAnswer.mappingStatusByHub) === '{"CEDS":"neverOffered","CTDL":"neverOffered"}';
+				ok(`${label} past the cap, no declared node identity: the statuses are as before`, result.noDeclared, plainError || JSON.stringify(plainAnswer.mappingStatusByHub));
+				callback(result);
+			});
+		});
+	});
+};
+
 const standardSideChecks = (pairOperation, label, callback) => {
 	const queryLog = [];
 	const responderList = (declaredRowList) => [
@@ -96,9 +136,12 @@ const runAll = (directoryPath, moduleByName, label, callback) => {
 	const resultByCheck = { about: aboutCheck(require(path.join(directoryPath, 'standardsQueryOperations.json')), label) };
 	elementChecks(moduleByName.answerSteps, label, (elementResult) => {
 		resultByCheck.element = elementResult;
-		standardSideChecks(moduleByName.pairOperation, label, (sideResult) => {
-			resultByCheck.side = sideResult;
-			callback(resultByCheck);
+		pastCapChecks(moduleByName.answerSteps, label, (pastCapResult) => {
+			resultByCheck.pastCap = pastCapResult;
+			standardSideChecks(moduleByName.pairOperation, label, (sideResult) => {
+				resultByCheck.side = sideResult;
+				callback(resultByCheck);
+			});
 		});
 	});
 };
@@ -108,6 +151,10 @@ const TWIN_LIST = [
 		mutationList: [{ find: "mappingStatusByHub[hubName] = 'declaredMapped';\n\t\t\t\t\treturn;", replace: "mappingStatusByHub[hubName] = 'mapped';\n\t\t\t\t\treturn;" }] },
 	{ twinName: 'declared checked before the match edge', moduleName: 'answerSteps', expectRed: (resultByCheck) => !resultByCheck.element.judgedWins,
 		mutationList: [{ find: 'if (mappedHubNameSet.has(hubName)) {', replace: 'if (mappedHubNameSet.has(hubName) && !declaredHubSourceSet.has(hubSource)) {' }] },
+	{ twinName: 'past the cap, declared node identities are not read', moduleName: 'answerSteps', expectRed: (resultByCheck) => !resultByCheck.pastCap.declaredOnly,
+		mutationList: [{ find: "mappingStatusByHub[oneHub.hubName] = 'declaredMapped';", replace: "mappingStatusByHub[oneHub.hubName] = mappingStatusByHub[oneHub.hubName];" }] },
+	{ twinName: 'past the cap, declared overrides a match edge', moduleName: 'answerSteps', expectRed: (resultByCheck) => !resultByCheck.pastCap.judgedWins,
+		mutationList: [{ find: "declaredHubSourceSet.has(oneHub.hubSource) && mappingStatusByHub[oneHub.hubName] !== 'mapped'", replace: 'declaredHubSourceSet.has(oneHub.hubSource)' }] },
 	{ twinName: 'pair side does not add declared-alone elements to the mapped count', moduleName: 'pairOperation', expectRed: (resultByCheck) => !resultByCheck.side.counted,
 		mutationList: [{ find: 'mappedElementCountByHub[hubName] = (mappedElementCountByHub[hubName] || 0) + declaredMappedElementCountByHub[hubName];', replace: 'mappedElementCountByHub[hubName] = mappedElementCountByHub[hubName];' }] },
 	{ twinName: 'pair side always names declaredMappedElementCountByHub', moduleName: 'pairOperation', expectRed: (resultByCheck) => !resultByCheck.side.noDeclared,

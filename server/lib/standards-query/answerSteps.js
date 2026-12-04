@@ -275,7 +275,20 @@ const STEP_BY_NAME = Object.freeze({
 					mappedHubNameList.forEach((hubName) => {
 						mappingStatusByHub[hubName] = 'mapped';
 					});
-					done('');
+					// phase 0b: declared node identities are read over every matched node too; a hub they alone reach is declaredMapped, as in the cap
+					dmeSearchModule.findMappingsDeclaredHubSourceList(session, verbFacts.matchedStableIdList, answer.hubList.map((oneHub) => oneHub.hubSource), (declaredError, declaredHubSourceList) => {
+						if (declaredError) {
+							done(declaredError);
+							return;
+						}
+						const declaredHubSourceSet = new Set(declaredHubSourceList);
+						answer.hubList.forEach((oneHub) => {
+							if (declaredHubSourceSet.has(oneHub.hubSource) && mappingStatusByHub[oneHub.hubName] !== 'mapped') {
+								mappingStatusByHub[oneHub.hubName] = 'declaredMapped';
+							}
+						});
+						done('');
+					});
 				});
 			});
 		});
