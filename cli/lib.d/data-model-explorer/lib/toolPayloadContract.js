@@ -281,6 +281,40 @@ const compareCodesetsVerdictOf = ({ valueTierJudgmentCount, graphWideValueTierJu
 	return graphWideValueTierJudgmentCount > 0 ? 'noValueJudgments' : 'valuesNotJudgedInThisBuild';
 };
 
+// ⟪hubGeneration phase 0b, rulings WORLDLY_CARAFE 2026-12-04⟫ A DECLARED NODE IDENTITY is a DECLARED_CORRESPONDENCE whose
+// matchBasis is declaredNodeIdentity (educoreForge bridgePluginContract): the source standard's own published statement that
+// its term IS a hub standard's term (owl:sameAs), written to the hub standard's forged node, never to a hub card. Since
+// educoreForge phase 0 the PESC_LD and SEDM identities take this form. It is NOT a judgment and is never counted as one; it IS
+// a mapping for coverage (unmappedFields, stats), always on a line of its own. Every other DECLARED_CORRESPONDENCE stays a
+// published assertion that is never counted as mapped (DECLARED_CORRESPONDENCE_ROW_UNIT_TEXT). The fields below appear only
+// when the graph holds a declared node identity, so a graph without one answers exactly as before.
+const DECLARED_NODE_IDENTITY_MATCH_BASIS = 'declaredNodeIdentity';
+// the edge is a declared node identity into a hub standard; the query binds $declaredNodeIdentityMatchBasis and $hubSourceList
+const declaredNodeIdentityPredicateTextFor = (edgeVariableName, targetVariableName) => {
+	[edgeVariableName, targetVariableName].forEach((variableName) => {
+		if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(variableName)) {
+			throw new Error(`toolPayloadContract.declaredNodeIdentityPredicateTextFor: variables must be plain identifiers (got ${JSON.stringify(variableName)})`);
+		}
+	});
+	return `(${edgeVariableName}.matchBasis = $declaredNodeIdentityMatchBasis AND ${targetVariableName}._source IN $hubSourceList)`;
+};
+const GRAPH_WIDE_DECLARED_VALUE_CORRESPONDENCE_COUNT_CYPHER = `MATCH (:ForgedNode {role: 'DmeOptionValue'})-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode) WHERE ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')} RETURN count(declaredEdge) AS graphWideDeclaredValueCorrespondenceCount`;
+// told whenever a row of the answer is a declared node identity; a judged answer carries it as its only verdictText
+const COMPARE_CODESETS_DECLARED_ROW_TEXT = "{declaredValueCorrespondenceCount} row(s) carry matchType DECLARED_CORRESPONDENCE: the source standard's own published identity of its value with a hub standard's value (owl:sameAs, matchBasis declaredNodeIdentity). They are not judgments: counted apart in declaredValueCorrespondenceCount, never in valueTierJudgmentCount. A value that also carries a judgment shows its judgment rows only.";
+// verdictText of a compareCodesets answer, or undefined when it has none (a judged answer with no declared row)
+const compareCodesetsVerdictTextOf = ({ verdict, matchedOptionSetCount, graphWideValueTierJudgmentCount, declaredValueCorrespondenceCount }) => {
+	if (COMPARE_CODESETS_VERDICT_LIST.indexOf(verdict) === -1 || !Number.isInteger(declaredValueCorrespondenceCount)) {
+		throw new Error(`toolPayloadContract.compareCodesetsVerdictTextOf: verdict must be one of ${COMPARE_CODESETS_VERDICT_LIST.join(', ')} and declaredValueCorrespondenceCount an integer (got ${JSON.stringify({ verdict, declaredValueCorrespondenceCount })})`);
+	}
+	const verdictTextList = [
+		...(COMPARE_CODESETS_VERDICT_TEXT_BY_VERDICT[verdict] ? [COMPARE_CODESETS_VERDICT_TEXT_BY_VERDICT[verdict].replace('{matchedOptionSetCount}', String(matchedOptionSetCount)).replace('{graphWideValueTierJudgmentCount}', String(graphWideValueTierJudgmentCount))] : []),
+		...(declaredValueCorrespondenceCount > 0 ? [COMPARE_CODESETS_DECLARED_ROW_TEXT.replace('{declaredValueCorrespondenceCount}', String(declaredValueCorrespondenceCount))] : []),
+	];
+	return verdictTextList.length ? verdictTextList.join(' ') : undefined;
+};
+// unmappedFields and stats: what declaredMappedPropertyCount counts, carried beside it
+const DECLARED_MAPPED_PROPERTY_NOTE_TEXT = "declaredMappedPropertyCount counts properties mapped by a declared node identity ALONE: no match edge, but a DECLARED_CORRESPONDENCE (matchBasis declaredNodeIdentity) to a hub standard's own node, by which the source standard publishes its term as the hub's (owl:sameAs). They count as mapped (stats includes them in mappedProperties; unmappedFields does not list them) and carry no judgment.";
+
 // W-D-10: a filtered search over-fetches from the vector index, then pages
 const SEARCH_PAGE_SIZE = 20;
 const SEARCH_OVER_FETCH_FACTOR = 50;
@@ -452,6 +486,12 @@ module.exports = Object.freeze({
 	valueCardPredicateTextFor,
 	COMPARE_CODESETS_ROW_CAP,
 	GRAPH_WIDE_VALUE_TIER_JUDGMENT_COUNT_CYPHER,
+	DECLARED_NODE_IDENTITY_MATCH_BASIS,
+	declaredNodeIdentityPredicateTextFor,
+	GRAPH_WIDE_DECLARED_VALUE_CORRESPONDENCE_COUNT_CYPHER,
+	COMPARE_CODESETS_DECLARED_ROW_TEXT,
+	compareCodesetsVerdictTextOf,
+	DECLARED_MAPPED_PROPERTY_NOTE_TEXT,
 	SEARCH_PAGE_SIZE,
 	SEARCH_OVER_FETCH_FACTOR,
 	SEARCH_OVER_FETCH_CAP,

@@ -47,6 +47,7 @@ const {
 	hubSlotEdgeTypeList,
 	allHubDecompositionEdgeTypeList,
 	HUB_IDENTIFIER_EXAMPLE_CYPHER,
+	DECLARED_CORRESPONDENCE_EDGE_TYPE,
 	DECLARED_CORRESPONDENCE_LIST_CAP,
 	DECLARED_CORRESPONDENCE_ROW_UNIT_TEXT,
 	declaredCorrespondenceCypherFor,
@@ -62,8 +63,12 @@ const {
 	GRAPH_WIDE_VALUE_TIER_JUDGMENT_COUNT_CYPHER,
 	HUB_TERM_SLOT_LIST,
 	compareCodesetsVerdictOf,
-	COMPARE_CODESETS_VERDICT_TEXT_BY_VERDICT,
 	valueCardPredicateTextFor,
+	DECLARED_NODE_IDENTITY_MATCH_BASIS,
+	declaredNodeIdentityPredicateTextFor,
+	GRAPH_WIDE_DECLARED_VALUE_CORRESPONDENCE_COUNT_CYPHER,
+	compareCodesetsVerdictTextOf,
+	DECLARED_MAPPED_PROPERTY_NOTE_TEXT,
 	SEARCH_PAGE_SIZE,
 	SEARCH_OVER_FETCH_FACTOR,
 	SEARCH_OVER_FETCH_CAP,
@@ -706,6 +711,8 @@ const declaredCorrespondenceFieldsOf = (correspondenceRecord) => ({
 
 // ⟪ctdlHub P7⟫ the hub standards' _source values, in hub order
 const hubSourceListOf = (hubList) => hubList.map((hubRow) => hubRow.hubSource);
+// ⟪hubGeneration phase 0b⟫ a declared node identity names a hub STANDARD's node (its _source); its row names that hub by the HubDefinition
+const hubNameBySourceOf = (hubList) => Object.fromEntries(hubList.map(({ hubSource, hubName }) => [hubSource, hubName]));
 // the single-hub payloads named THE hub standard in one string field (hubStandard); it is kept where the graph holds one
 // hub, beside hubStandardList, and absent where it holds several (one string cannot name two)
 const legacyHubStandardFieldOf = (hubList) => (hubList.length === 1 ? { hubStandard: hubList[0].hubSource } : {});
@@ -1153,31 +1160,70 @@ const compareCodesets = (session, name, reportRowStableIdList, callback) => {
 		}
 		next('', { ...args, valueTierJudgmentCount: toNumber(countResult.records[0].get('valueTierJudgmentCount')) });
 	}));
+	// ⟪hubGeneration phase 0b⟫ declared node identities of option values, graph-wide and in the matched sets: counted apart
+	// from the judgments, never in them (ruling 2)
+	taskList.push((args, next) => runCypherQuery(session, GRAPH_WIDE_DECLARED_VALUE_CORRESPONDENCE_COUNT_CYPHER, { declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS, hubSourceList: hubSourceListOf(args.hubInventory.hubList) }, (err, countResult) => {
+		if (err) {
+			next(err, args);
+			return;
+		}
+		next('', { ...args, graphWideDeclaredValueCorrespondenceCount: toNumber(countResult.records[0].get('graphWideDeclaredValueCorrespondenceCount')) });
+	}));
+	taskList.push((args, next) => runCypherQuery(session, `
+		MATCH (os:ForgedNode {role: 'DmeOptionSet'})
+		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList
+		MATCH (os)-[:HAS_VALUE]->(:ForgedNode {role: 'DmeOptionValue'})-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)
+		WHERE ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')}
+		RETURN count(declaredEdge) AS declaredValueCorrespondenceCount
+	`, { name, declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS, hubSourceList: hubSourceListOf(args.hubInventory.hubList) }, (err, countResult) => {
+		if (err) {
+			next(err, args);
+			return;
+		}
+		next('', { ...args, declaredValueCorrespondenceCount: toNumber(countResult.records[0].get('declaredValueCorrespondenceCount')) });
+	}));
 	taskList.push((args, next) => {
 		if (args.matchedOptionSetCount === 0) {
 			next('', args);
 			return;
 		}
 		// Each source option VALUE resolves to a value-tier HubReference; values from other standards on the same hub
-		// are its cross-standard equivalents.
+		// are its cross-standard equivalents. ⟪hubGeneration phase 0b⟫ A value with NO judgment may carry a declared node
+		// identity instead (ruling 1): its row reads the hub standard's forged node (hubValue its name, hubValueKey its
+		// stableId, the term IRI a term card's answer gave) and its equivalents through that node's value card(s). Every
+		// expression picks the judged reading whenever declaredEdge is null, so a graph without declared identities answers
+		// exactly as before.
+		const valueSlotEdgeTypeText = hubValueSlotEdgeTypeListOf(args.hubInventory.hubList).join('|');
 		runCypherQuery(session, `
 			MATCH (os:ForgedNode {role: 'DmeOptionSet'})
 			WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList
 			MATCH (os)-[:HAS_VALUE]->(v:ForgedNode {role: 'DmeOptionValue'})
 			OPTIONAL MATCH (v)-[m:${MATCH_EDGE_PATTERN}]->(hub:HubReference)
 			WHERE ${valueCardPredicateTextFor('hub')}
-			OPTIONAL MATCH (hub)-[:${hubValueSlotEdgeTypeListOf(args.hubInventory.hubList).join('|')}]->(cv:ForgedNode)
+			OPTIONAL MATCH (hub)-[:${valueSlotEdgeTypeText}]->(cv:ForgedNode)
 			OPTIONAL MATCH (hub)<-[:${MATCH_EDGE_PATTERN}]-(ov:ForgedNode)
 			WHERE ov._source <> os._source
 			WITH os, v, m, hub, cv, collect(DISTINCT ov._source + ': ' + ov.name) AS crossStandardEquivalents
+			OPTIONAL MATCH (v)-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)
+			WHERE m IS NULL AND ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')}
+			WITH os, v, m, hub, cv, crossStandardEquivalents, declaredEdge, declaredTarget,
+			     CASE WHEN declaredEdge IS NULL THEN crossStandardEquivalents
+			          ELSE reduce(distinctEquivalentList = [], equivalentText IN [(declaredTarget)<-[:${valueSlotEdgeTypeText}]-(declaredCard:HubReference)<-[:${MATCH_EDGE_PATTERN}]-(declaredEquivalent:ForgedNode)
+			                                                                      WHERE ${valueCardPredicateTextFor('declaredCard')} AND declaredEquivalent._source <> os._source | declaredEquivalent._source + ': ' + declaredEquivalent.name]
+			                      | CASE WHEN equivalentText IN distinctEquivalentList THEN distinctEquivalentList ELSE distinctEquivalentList + equivalentText END) END AS rowEquivalentList
 			ORDER BY os._source, os.name, v.name
-			WITH collect({ sourceStandard: os._source, optionSetName: os.name, sourceValue: v.name, matchType: type(m),
-			               confidence: m.mappingConfidence, mappingConfidence: m.mappingConfidence, mappingKind: m.mappingKind,
-			               mappingSource: m.mappingSource, hubName: hub.hubName, hubValue: cv.name, hubValueKey: coalesce(hub.canonicalKey, hub.termIri),
-			               crossStandardEquivalents: crossStandardEquivalents }) AS rowList,
-			     collect([v.stableId, hub.stableId, m.assertionId]) AS identityRowList
+			WITH collect({ sourceStandard: os._source, optionSetName: os.name, sourceValue: v.name,
+			               matchType: CASE WHEN declaredEdge IS NULL THEN type(m) ELSE type(declaredEdge) END,
+			               confidence: m.mappingConfidence, mappingConfidence: m.mappingConfidence,
+			               mappingKind: CASE WHEN declaredEdge IS NULL THEN m.mappingKind ELSE declaredEdge.mappingKind END,
+			               mappingSource: CASE WHEN declaredEdge IS NULL THEN m.mappingSource ELSE declaredEdge.mappingSource END,
+			               hubName: CASE WHEN declaredEdge IS NULL THEN hub.hubName ELSE $hubNameBySource[declaredTarget._source] END,
+			               hubValue: CASE WHEN declaredEdge IS NULL THEN cv.name ELSE declaredTarget.name END,
+			               hubValueKey: CASE WHEN declaredEdge IS NULL THEN coalesce(hub.canonicalKey, hub.termIri) ELSE declaredTarget.stableId END,
+			               crossStandardEquivalents: rowEquivalentList }) AS rowList,
+			     collect([v.stableId, CASE WHEN declaredEdge IS NULL THEN hub.stableId ELSE declaredTarget.stableId END, m.assertionId]) AS identityRowList
 			RETURN rowList[..$rowCap] AS valueRowList, size(rowList) AS totalRowCount, identityRowList[..$rowCap] AS valueIdentityRowList
-		`, { name, hubSourceList: hubSourceListOf(args.hubInventory.hubList), rowCap: neo4j.int(COMPARE_CODESETS_ROW_CAP) }, (valueError, valueResult) => {
+		`, { name, hubSourceList: hubSourceListOf(args.hubInventory.hubList), hubNameBySource: hubNameBySourceOf(args.hubInventory.hubList), declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS, rowCap: neo4j.int(COMPARE_CODESETS_ROW_CAP) }, (valueError, valueResult) => {
 			if (valueError) {
 				next(valueError, args);
 				return;
@@ -1203,10 +1249,14 @@ const compareCodesets = (session, name, reportRowStableIdList, callback) => {
 	});
 };
 
-const shapeCompareCodesetsResult = ({ valueResult, valueTierJudgmentCount, graphWideValueTierJudgmentCount, matchedOptionSetCount, hubInventory }) => {
+// ⟪hubGeneration phase 0b⟫ the declared counts, and crossStandardEquivalents on that account, appear only when the GRAPH
+// holds a declared value identity; verdict and valueTierJudgmentCount stay judgments alone (ruling 2)
+const shapeCompareCodesetsResult = ({ valueResult, valueTierJudgmentCount, graphWideValueTierJudgmentCount, declaredValueCorrespondenceCount, graphWideDeclaredValueCorrespondenceCount, matchedOptionSetCount, hubInventory }) => {
 	const valueRecord = valueResult.records[0];
 	const verdict = compareCodesetsVerdictOf({ valueTierJudgmentCount, graphWideValueTierJudgmentCount });
-	const graphJudgesValues = graphWideValueTierJudgmentCount > 0;
+	const graphDeclaresValues = graphWideDeclaredValueCorrespondenceCount > 0;
+	const graphHoldsValueCorrespondences = graphWideValueTierJudgmentCount > 0 || graphDeclaresValues;
+	const verdictText = compareCodesetsVerdictTextOf({ verdict, matchedOptionSetCount, graphWideValueTierJudgmentCount, declaredValueCorrespondenceCount });
 	const valueRowList = valueRecord.get('valueRowList').map((oneRow) => {
 		const plainRow = serializeValue(oneRow);
 		const shapedRow = {
@@ -1222,16 +1272,17 @@ const shapeCompareCodesetsResult = ({ valueResult, valueTierJudgmentCount, graph
 			hubValue: plainRow.hubValue,
 			hubValueKey: plainRow.hubValueKey,
 		};
-		if (graphJudgesValues) {
+		if (graphHoldsValueCorrespondences) {
 			shapedRow.crossStandardEquivalents = plainRow.crossStandardEquivalents.filter((equivalentText) => equivalentText && !equivalentText.startsWith('null'));
 		}
 		return shapedRow;
 	});
 	return {
 		verdict,
-		...(COMPARE_CODESETS_VERDICT_TEXT_BY_VERDICT[verdict] ? { verdictText: COMPARE_CODESETS_VERDICT_TEXT_BY_VERDICT[verdict].replace('{matchedOptionSetCount}', String(matchedOptionSetCount)).replace('{graphWideValueTierJudgmentCount}', String(graphWideValueTierJudgmentCount)) } : {}),
+		...(verdictText !== undefined ? { verdictText } : {}),
 		valueTierJudgmentCount,
 		graphWideValueTierJudgmentCount,
+		...(graphDeclaresValues ? { declaredValueCorrespondenceCount, graphWideDeclaredValueCorrespondenceCount } : {}),
 		matchedOptionSetCount,
 		...listEnvelopeFor('compareCodesets', valueRowList, toNumber(valueRecord.get('totalRowCount'))),
 		hubList: hubListFieldOf(hubInventory.hubList),
@@ -1253,6 +1304,12 @@ const hubPolicyPropertyFilter = () => {
 	}
 	return propertyFilterText;
 };
+
+// ⟪hubGeneration phase 0b, ruling 4⟫ the declared-alone line, shown only when there is one, so a graph without declared node
+// identities answers as before
+const declaredMappedPropertyFieldsOf = (declaredMappedPropertyCount) => (declaredMappedPropertyCount > 0
+	? { declaredMappedPropertyCount, declaredMappedPropertyNote: DECLARED_MAPPED_PROPERTY_NOTE_TEXT }
+	: {});
 
 const unmappedFields = (session, params, callback) => {
 	const limit = parseInt(params.limit, 10);
@@ -1280,11 +1337,16 @@ const unmappedFields = (session, params, callback) => {
 				  AND NOT (f)-->(:HubReference)
 				  // a SIF Question / PESC element is mapped when any of its HAS_INSTANCE instances is
 				  AND NOT (f)-[:HAS_INSTANCE]->(:ForgedNode)-->(:HubReference)
-				WITH f ORDER BY f._source, f.name
-				WITH collect({ standard: f._source, fieldName: f.name, path: f.path, description: f.description,
-				               isHubStandard: f._source IN $hubSourceList }) AS rowList, collect(f.stableId) AS stableIdList
-				RETURN rowList[$rowOffset..($rowOffset + $limit)] AS unmappedRowList, size(rowList) AS totalRowCount, stableIdList[$rowOffset..($rowOffset + $limit)] AS unmappedStableIdList
-			`, { limit: neo4j.int(limit), rowOffset: neo4j.int(rowOffsetOfPage(params, limit)), sourceList: standardFilter.sourceList, hubSourceList }, (err, result) => {
+				// ⟪hubGeneration phase 0b, ruling 4⟫ a declared node identity (on the property or an instance) maps it: not listed, counted apart
+				WITH f, EXISTS { MATCH (f)-[:HAS_INSTANCE*0..1]->(:ForgedNode)-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)
+				                 WHERE ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')} } AS hasDeclaredNodeIdentity
+				WITH f, hasDeclaredNodeIdentity ORDER BY f._source, f.name
+				WITH collect(CASE WHEN NOT hasDeclaredNodeIdentity THEN { standard: f._source, fieldName: f.name, path: f.path, description: f.description,
+				               isHubStandard: f._source IN $hubSourceList } END) AS rowList, collect(CASE WHEN NOT hasDeclaredNodeIdentity THEN f.stableId END) AS stableIdList,
+				     count(CASE WHEN hasDeclaredNodeIdentity THEN 1 END) AS declaredMappedPropertyCount
+				RETURN rowList[$rowOffset..($rowOffset + $limit)] AS unmappedRowList, size(rowList) AS totalRowCount, stableIdList[$rowOffset..($rowOffset + $limit)] AS unmappedStableIdList,
+				       declaredMappedPropertyCount
+			`, { limit: neo4j.int(limit), rowOffset: neo4j.int(rowOffsetOfPage(params, limit)), sourceList: standardFilter.sourceList, hubSourceList, declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS }, (err, result) => {
 				if (err) {
 					callback(err);
 					return;
@@ -1294,8 +1356,10 @@ const unmappedFields = (session, params, callback) => {
 				if (params.reportRowStableIdList) {
 					params.reportRowStableIdList(unmappedRecord.get('unmappedStableIdList'));
 				}
+				const declaredMappedPropertyCount = toNumber(unmappedRecord.get('declaredMappedPropertyCount'));
 				callback('', {
 					...listEnvelopeFor('unmappedFields', unmappedRecord.get('unmappedRowList').map(serializeValue), toNumber(unmappedRecord.get('totalRowCount'))),
+					...declaredMappedPropertyFieldsOf(declaredMappedPropertyCount),
 					...legacyHubStandardFieldOf(hubInventory.hubList),
 					hubPolicy: UNMAPPED_HUB_POLICY,
 					...familyExpansionFieldsFor(standardFilter),
@@ -1353,12 +1417,15 @@ const getStats = (session, callback) => {
 	taskList.push((args, next) => runCypherQuery(session, `
 		MATCH (f:ForgedNode {role: 'DmeProperty'})
 		WITH f, f._source IN $hubSourceList AS isHubProperty,
-		     ((f)-->(:HubReference) OR (f)-[:HAS_INSTANCE]->(:ForgedNode)-->(:HubReference)) AS isMapped
+		     ((f)-->(:HubReference) OR (f)-[:HAS_INSTANCE]->(:ForgedNode)-->(:HubReference)) AS isMapped,
+		     EXISTS { MATCH (f)-[:HAS_INSTANCE*0..1]->(:ForgedNode)-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)
+		              WHERE ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')} } AS hasDeclaredNodeIdentity
 		WITH count(CASE WHEN ${hubPolicyPropertyFilter()} THEN 1 END) AS totalProperties,
-		     count(CASE WHEN ${hubPolicyPropertyFilter()} AND isMapped THEN 1 END) AS mappedProperties,
+		     count(CASE WHEN ${hubPolicyPropertyFilter()} AND (isMapped OR hasDeclaredNodeIdentity) THEN 1 END) AS mappedProperties,
+		     count(CASE WHEN ${hubPolicyPropertyFilter()} AND hasDeclaredNodeIdentity AND NOT isMapped THEN 1 END) AS declaredMappedPropertyCount,
 		     count(CASE WHEN isHubProperty THEN 1 END) AS hubPropertyCount
-		RETURN totalProperties, mappedProperties, hubPropertyCount
-	`, { hubSourceList: hubSourceListOf(args.hubInventory.hubList) }, mergeArgs(args, next, 'coverageResult')));
+		RETURN totalProperties, mappedProperties, declaredMappedPropertyCount, hubPropertyCount
+	`, { hubSourceList: hubSourceListOf(args.hubInventory.hubList), declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS }, mergeArgs(args, next, 'coverageResult')));
 	// ⟪ctdlHub P7⟫ per hub, the NON-hub properties mapped onto that hub's cards, counted live from the match edges (ruling
 	// SCARLET_ARROW 2026-10-21: the finisher's JSON string property is not parsed). Every hub is listed, zero stated.
 	taskList.push((args, next) => runCypherQuery(session, `
@@ -1366,13 +1433,23 @@ const getStats = (session, callback) => {
 		MATCH (f)-[:HAS_INSTANCE*0..1]->(:ForgedNode)-->(hub:HubReference)
 		RETURN hub.hubName AS hubName, count(DISTINCT f) AS mappedPropertyCount
 	`, { hubSourceList: hubSourceListOf(args.hubInventory.hubList) }, mergeArgs(args, next, 'mappedByHubResult')));
+	// ⟪hubGeneration phase 0b, ruling 4⟫ per hub, the NON-hub properties a declared node identity maps onto that hub's own
+	// nodes and no match edge maps onto its cards: added to mappedPropertyCountByHub and named apart
+	taskList.push((args, next) => runCypherQuery(session, `
+		MATCH (f:ForgedNode {role: 'DmeProperty'}) WHERE ${hubPolicyPropertyFilter()}
+		MATCH (f)-[:HAS_INSTANCE*0..1]->(:ForgedNode)-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)
+		WHERE ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')}
+		WITH DISTINCT f, $hubNameBySource[declaredTarget._source] AS declaredHubName
+		WHERE NOT EXISTS { MATCH (f)-[:HAS_INSTANCE*0..1]->(:ForgedNode)-->(card:HubReference) WHERE card.hubName = declaredHubName }
+		RETURN declaredHubName AS hubName, count(f) AS declaredMappedPropertyCount
+	`, { hubSourceList: hubSourceListOf(args.hubInventory.hubList), hubNameBySource: hubNameBySourceOf(args.hubInventory.hubList), declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS }, mergeArgs(args, next, 'declaredByHubResult')));
 
 	pipeRunner(taskList.getList(), {}, (err, args) => {
 		if (err) {
 			callback(err);
 			return;
 		}
-		const { bySourceResult, byRoleResult, layerResult, mappingResult, otherMatchEdgeResult, coverageResult, mappedByHubResult, hubInventory } = args;
+		const { bySourceResult, byRoleResult, layerResult, mappingResult, otherMatchEdgeResult, coverageResult, mappedByHubResult, declaredByHubResult, hubInventory } = args;
 		const layerNodeCountList = layerResult.records.map((rec) => ({ standard: rec.get('source'), layerKey: rec.get('layerKey'), layerVersion: rec.get('layerVersion'), nodeCount: toNumber(rec.get('count')) }));
 		const bySource = {};
 		bySourceResult.records.forEach((rec) => {
@@ -1391,17 +1468,23 @@ const getStats = (session, callback) => {
 			mappings.otherMatchEdgeCountByType[rec.get('relType')] = toNumber(rec.get('count'));
 		});
 		const coverageRecord = coverageResult.records[0];
+		const countByHubOf = (hubResult, countFieldName) => Object.fromEntries(hubInventory.hubList.map(({ hubName }) => {
+			const hubRecord = hubResult.records.find((oneRecord) => oneRecord.get('hubName') === hubName);
+			return [hubName, hubRecord ? toNumber(hubRecord.get(countFieldName)) : 0];
+		}));
+		const matchedPropertyCountByHub = countByHubOf(mappedByHubResult, 'mappedPropertyCount');
+		const declaredMappedPropertyCountByHub = countByHubOf(declaredByHubResult, 'declaredMappedPropertyCount');
+		const declaredMappedPropertyCount = toNumber(coverageRecord.get('declaredMappedPropertyCount'));
 		const coverage = {
 			totalProperties: toNumber(coverageRecord.get('totalProperties')),
 			mappedProperties: toNumber(coverageRecord.get('mappedProperties')),
+			...declaredMappedPropertyFieldsOf(declaredMappedPropertyCount),
 			...legacyHubStandardFieldOf(hubInventory.hubList),
 			hubPropertyCount: toNumber(coverageRecord.get('hubPropertyCount')),
 			hubPolicy: UNMAPPED_HUB_POLICY,
 			hubStandardList: hubSourceListOf(hubInventory.hubList),
-			mappedPropertyCountByHub: Object.fromEntries(hubInventory.hubList.map(({ hubName }) => {
-				const hubRecord = mappedByHubResult.records.find((oneRecord) => oneRecord.get('hubName') === hubName);
-				return [hubName, hubRecord ? toNumber(hubRecord.get('mappedPropertyCount')) : 0];
-			})),
+			mappedPropertyCountByHub: Object.fromEntries(Object.keys(matchedPropertyCountByHub).map((hubName) => [hubName, matchedPropertyCountByHub[hubName] + declaredMappedPropertyCountByHub[hubName]])),
+			...(Object.values(declaredMappedPropertyCountByHub).some((hubCount) => hubCount > 0) ? { declaredMappedPropertyCountByHub } : {}),
 		};
 		callback('', { bySource, byRole, layerNodeCountList, mappings, coverage });
 	});

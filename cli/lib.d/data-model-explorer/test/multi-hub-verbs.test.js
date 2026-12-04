@@ -146,6 +146,9 @@ taskList.push((args, next) => {
 		{ pattern: /RETURN count\(os\) AS matchedOptionSetCount/, rowList: [{ matchedOptionSetCount: 1 }] },
 		{ pattern: /AS graphWideValueTierJudgmentCount/, rowList: [{ graphWideValueTierJudgmentCount: 3 }] },
 		{ pattern: /AS valueTierJudgmentCount/, rowList: [{ valueTierJudgmentCount: 3 }] },
+		// ⟪hubGeneration phase 0b⟫ a graph with no declared value identity: both declared counts 0, the answer as before
+		{ pattern: /AS graphWideDeclaredValueCorrespondenceCount/, rowList: [{ graphWideDeclaredValueCorrespondenceCount: 0 }] },
+		{ pattern: /AS declaredValueCorrespondenceCount/, rowList: [{ declaredValueCorrespondenceCount: 0 }] },
 		{ pattern: /AS valueRowList/, rowList: [{ valueRowList: [{ sourceStandard: 'CTDLASN', optionSetName: 'Sex', sourceValue: 'F', matchType: 'EXACT_MATCH', confidence: 0.9, mappingConfidence: 0.9, mappingKind: 'inferred', mappingSource: 'bridge-test', hubName: 'CTDL', hubValue: 'Female', hubValueKey: 'x:F', crossStandardEquivalents: [] }], totalRowCount: 1 }] },
 	];
 	runVerbOn(realSearchModule, 'compareCodesets', { name: 'Sex' }, compareResponderList, (compareError, comparePayload, compareQueryLog) => {
