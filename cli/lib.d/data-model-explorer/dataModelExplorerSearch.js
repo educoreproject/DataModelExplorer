@@ -69,6 +69,10 @@ const {
 	GRAPH_WIDE_DECLARED_VALUE_CORRESPONDENCE_COUNT_CYPHER,
 	compareCodesetsVerdictTextOf,
 	DECLARED_MAPPED_PROPERTY_NOTE_TEXT,
+	DECLARED_CORRESPONDENCE_WITH_NODE_IDENTITY_ROW_UNIT_TEXT,
+	findMappingsCountUnitByFieldFor,
+	DECLARED_NODE_IDENTITY_EDGE_COUNT_CYPHER,
+	STATS_DECLARED_CORRESPONDENCE_NOTE_TEXT,
 	SEARCH_PAGE_SIZE,
 	SEARCH_OVER_FETCH_FACTOR,
 	SEARCH_OVER_FETCH_CAP,
@@ -659,7 +663,7 @@ const findMappings = (session, nameOrId, reportMatchedStableIdList, admitScan, c
 			next('', args);
 			return;
 		}
-		runCypherQuery(session, declaredCorrespondenceCypherFor(args.matchPredicateFor('focus')), { ...args.matchQueryParameters, declaredCorrespondenceCap: neo4j.int(DECLARED_CORRESPONDENCE_LIST_CAP) }, mergeArgs(args, next, 'declaredCorrespondenceResult'));
+		runCypherQuery(session, declaredCorrespondenceCypherFor(args.matchPredicateFor('focus')), { ...args.matchQueryParameters, declaredCorrespondenceCap: neo4j.int(DECLARED_CORRESPONDENCE_LIST_CAP), declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS }, mergeArgs(args, next, 'declaredCorrespondenceResult'));
 	});
 	// ⟪lane R6⟫ nothing matched: what each hub's card identifier looks like, read from its own cards
 	taskList.push((args, next) => {
@@ -694,7 +698,7 @@ const findMappings = (session, nameOrId, reportMatchedStableIdList, admitScan, c
 				matchedInstanceGroupCount: toNumber(sourceRecord.get('matchedInstanceGroupCount')),
 				groupList: sourceRecord.get('groupList'),
 			})),
-			countUnitByField: FIND_MAPPINGS_COUNT_UNIT_BY_FIELD,
+			countUnitByField: findMappingsCountUnitByFieldFor(toNumber(args.declaredCorrespondenceResult.records[0].get('declaredNodeIdentityCount'))),
 			hubList: hubListFieldOf(args.hubInventory.hubList),
 			...(args.isExactHubCard ? { cardInputNote: FIND_MAPPINGS_CARD_INPUT_NOTE } : {}),
 			...declaredCorrespondenceFieldsOf(args.declaredCorrespondenceResult.records[0]),
@@ -703,11 +707,16 @@ const findMappings = (session, nameOrId, reportMatchedStableIdList, admitScan, c
 };
 
 // ⟪ctdlHub P7⟫ the declared-correspondence block of a payload: the capped list, its count, and what a row is (NOT a mapping)
-const declaredCorrespondenceFieldsOf = (correspondenceRecord) => ({
-	declaredCorrespondenceList: correspondenceRecord.get('declaredCorrespondenceList').map(serializeValue),
-	declaredCorrespondenceCount: toNumber(correspondenceRecord.get('declaredCorrespondenceCount')),
-	declaredCorrespondenceRowUnit: DECLARED_CORRESPONDENCE_ROW_UNIT_TEXT,
-});
+// ⟪phase 0b, ruling (b)⟫ with a declared node identity among the rows: their count, and a row unit that says they count as mapped
+const declaredCorrespondenceFieldsOf = (correspondenceRecord) => {
+	const declaredNodeIdentityCount = toNumber(correspondenceRecord.get('declaredNodeIdentityCount'));
+	return {
+		declaredCorrespondenceList: correspondenceRecord.get('declaredCorrespondenceList').map(serializeValue),
+		declaredCorrespondenceCount: toNumber(correspondenceRecord.get('declaredCorrespondenceCount')),
+		...(declaredNodeIdentityCount > 0 ? { declaredNodeIdentityCount } : {}),
+		declaredCorrespondenceRowUnit: declaredNodeIdentityCount > 0 ? DECLARED_CORRESPONDENCE_WITH_NODE_IDENTITY_ROW_UNIT_TEXT : DECLARED_CORRESPONDENCE_ROW_UNIT_TEXT,
+	};
+};
 
 // ⟪ctdlHub P7⟫ the hub standards' _source values, in hub order
 const hubSourceListOf = (hubList) => hubList.map((hubRow) => hubRow.hubSource);
@@ -1433,6 +1442,9 @@ const getStats = (session, callback) => {
 		MATCH (f)-[:HAS_INSTANCE*0..1]->(:ForgedNode)-->(hub:HubReference)
 		RETURN hub.hubName AS hubName, count(DISTINCT f) AS mappedPropertyCount
 	`, { hubSourceList: hubSourceListOf(args.hubInventory.hubList) }, mergeArgs(args, next, 'mappedByHubResult')));
+	// ⟪phase 0b, ruling (c)⟫ the declared node identity edges, for the mappings tally
+	taskList.push((args, next) => runCypherQuery(session, DECLARED_NODE_IDENTITY_EDGE_COUNT_CYPHER,
+		{ hubSourceList: hubSourceListOf(args.hubInventory.hubList), declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS }, mergeArgs(args, next, 'declaredNodeIdentityEdgeResult')));
 	// ⟪hubGeneration phase 0b, ruling 4⟫ per hub, the NON-hub properties a declared node identity maps onto that hub's own
 	// nodes and no match edge maps onto its cards: added to mappedPropertyCountByHub and named apart
 	taskList.push((args, next) => runCypherQuery(session, `
@@ -1449,7 +1461,7 @@ const getStats = (session, callback) => {
 			callback(err);
 			return;
 		}
-		const { bySourceResult, byRoleResult, layerResult, mappingResult, otherMatchEdgeResult, coverageResult, mappedByHubResult, declaredByHubResult, hubInventory } = args;
+		const { bySourceResult, byRoleResult, layerResult, mappingResult, otherMatchEdgeResult, coverageResult, mappedByHubResult, declaredByHubResult, declaredNodeIdentityEdgeResult, hubInventory } = args;
 		const layerNodeCountList = layerResult.records.map((rec) => ({ standard: rec.get('source'), layerKey: rec.get('layerKey'), layerVersion: rec.get('layerVersion'), nodeCount: toNumber(rec.get('count')) }));
 		const bySource = {};
 		bySourceResult.records.forEach((rec) => {
@@ -1463,6 +1475,11 @@ const getStats = (session, callback) => {
 		mappingResult.records.forEach((rec) => {
 			mappings[rec.get('relType')] = toNumber(rec.get('count'));
 		});
+		const declaredNodeIdentityEdgeCount = toNumber(declaredNodeIdentityEdgeResult.records[0].get('declaredNodeIdentityEdgeCount'));
+		if (declaredNodeIdentityEdgeCount > 0) {
+			mappings[DECLARED_CORRESPONDENCE_EDGE_TYPE] = declaredNodeIdentityEdgeCount;
+			mappings.declaredCorrespondenceNote = STATS_DECLARED_CORRESPONDENCE_NOTE_TEXT;
+		}
 		mappings.otherMatchEdgeCountByType = {};
 		otherMatchEdgeResult.records.forEach((rec) => {
 			mappings.otherMatchEdgeCountByType[rec.get('relType')] = toNumber(rec.get('count'));
@@ -1657,7 +1674,7 @@ const exploreNode = (session, params, callback) => {
 		`, queryParams, mergeArgs(args, next, 'caseVariantResult')));
 		// ⟪ctdlHub P7⟫ the published cross-IRI assertions touching the explored node(s), listed apart, sourcePredicate verbatim
 		taskList.push((args, next) => runCypherQuery(session, declaredCorrespondenceCypherFor(`${exploreNameMatchPredicateFor('focus')} AND ($sourceList IS NULL OR focus._source IN $sourceList) AND ${notLayerNodeText('focus')}`),
-			{ ...queryParams, declaredCorrespondenceCap: neo4j.int(DECLARED_CORRESPONDENCE_LIST_CAP) }, mergeArgs(args, next, 'declaredCorrespondenceResult')));
+			{ ...queryParams, declaredCorrespondenceCap: neo4j.int(DECLARED_CORRESPONDENCE_LIST_CAP), declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS }, mergeArgs(args, next, 'declaredCorrespondenceResult')));
 
 		pipeRunner(taskList.getList(), {}, (err, args) => {
 			if (err) {

@@ -14,8 +14,9 @@ const declaredCorrespondenceCypherFor = (focusMatchText) => `
 	ORDER BY subject._source, subject.name, declaredEdge.sourcePredicate, object._source, object.name, object.stableId
 	WITH collect({ sourceStandard: subject._source, subjectName: subject.name, subjectStableId: subject.stableId,
 	               sourcePredicate: declaredEdge.sourcePredicate, declaredBy: declaredEdge.declaredBy,
-	               targetStandard: object._source, objectName: object.name, objectStableId: object.stableId, objectKind: object.role }) AS correspondenceList
-	RETURN correspondenceList[..$declaredCorrespondenceCap] AS declaredCorrespondenceList, size(correspondenceList) AS declaredCorrespondenceCount`;
+	               targetStandard: object._source, objectName: object.name, objectStableId: object.stableId, objectKind: object.role }) AS correspondenceList,
+	     count(CASE WHEN declaredEdge.matchBasis = $declaredNodeIdentityMatchBasis THEN 1 END) AS declaredNodeIdentityCount
+	RETURN correspondenceList[..$declaredCorrespondenceCap] AS declaredCorrespondenceList, size(correspondenceList) AS declaredCorrespondenceCount, declaredNodeIdentityCount`;
 
 'use strict';
 
@@ -313,6 +314,20 @@ const compareCodesetsVerdictTextOf = ({ verdict, matchedOptionSetCount, graphWid
 	return verdictTextList.length ? verdictTextList.join(' ') : undefined;
 };
 // unmappedFields and stats: what declaredMappedPropertyCount counts, carried beside it
+// ⟪phase 0b, WORLDLY_CARAFE ruling (b)⟫ findMappings and explore: when the declared-correspondence rows include a declared node
+// identity, the row unit and the count unit stop saying "never mapped"; with none they keep their old words (old graphs byte for byte)
+const DECLARED_CORRESPONDENCE_WITH_NODE_IDENTITY_ROW_UNIT_TEXT = "a DECLARED CORRESPONDENCE: one standard's own published assertion relating its term to another standard's (sourcePredicate quoted verbatim). NOT a judged mapping: never report it as EXACT/CLOSE/BROAD/NARROW, never compose it with a match edge. The rows counted in declaredNodeIdentityCount are declared node identities (owl:sameAs to a hub standard's own node, matchBasis declaredNodeIdentity): they count as MAPPED, by declaration and never as judged (stats and unmappedFields count them on their own line). Every other row is never counted as mapped. Its edge's mappingKind 'authored' names who published the statement: it is a published statement, never a judgment and never an 'authored mapping'";
+const DECLARED_CORRESPONDENCE_WITH_NODE_IDENTITY_COUNT_UNIT_TEXT = `DECLARED CORRESPONDENCES touching a matched node (declaredCorrespondenceList shows at most ${DECLARED_CORRESPONDENCE_LIST_CAP}): published assertions, never judgments, in no other total of this answer; those counted in declaredNodeIdentityCount are declared node identities, which count as mapped in stats and unmappedFields`;
+// the count unit table of a findMappings answer: the old table, or with declaredCorrespondenceCount reworded when a row is a declared node identity
+const findMappingsCountUnitByFieldFor = (declaredNodeIdentityCount) => {
+	if (!Number.isInteger(declaredNodeIdentityCount) || declaredNodeIdentityCount < 0) {
+		throw new Error(`toolPayloadContract.findMappingsCountUnitByFieldFor: declaredNodeIdentityCount must be a non-negative integer (got ${JSON.stringify(declaredNodeIdentityCount)})`);
+	}
+	return declaredNodeIdentityCount > 0 ? { ...FIND_MAPPINGS_COUNT_UNIT_BY_FIELD, declaredCorrespondenceCount: DECLARED_CORRESPONDENCE_WITH_NODE_IDENTITY_COUNT_UNIT_TEXT } : FIND_MAPPINGS_COUNT_UNIT_BY_FIELD;
+};
+// ⟪phase 0b, ruling (c)⟫ stats: the declared node identities, counted beside the match edges (a line only when there are some)
+const DECLARED_NODE_IDENTITY_EDGE_COUNT_CYPHER = `MATCH (:ForgedNode)-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode) WHERE ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')} RETURN count(declaredEdge) AS declaredNodeIdentityEdgeCount`;
+const STATS_DECLARED_CORRESPONDENCE_NOTE_TEXT = "DECLARED_CORRESPONDENCE counts declared node identities only: edges by which a source standard publishes its term as a hub standard's own (owl:sameAs, matchBasis declaredNodeIdentity). They are mappings by declaration, never judgments; a published correspondence that is not a node identity is not a mapping and is not counted here.";
 const DECLARED_MAPPED_PROPERTY_NOTE_TEXT = "declaredMappedPropertyCount counts properties mapped by a declared node identity ALONE: no match edge, but a DECLARED_CORRESPONDENCE (matchBasis declaredNodeIdentity) to a hub standard's own node, by which the source standard publishes its term as the hub's (owl:sameAs). They count as mapped (stats includes them in mappedProperties; unmappedFields does not list them) and carry no judgment.";
 
 // W-D-10: a filtered search over-fetches from the vector index, then pages
@@ -492,6 +507,11 @@ module.exports = Object.freeze({
 	COMPARE_CODESETS_DECLARED_ROW_TEXT,
 	compareCodesetsVerdictTextOf,
 	DECLARED_MAPPED_PROPERTY_NOTE_TEXT,
+	DECLARED_CORRESPONDENCE_WITH_NODE_IDENTITY_ROW_UNIT_TEXT,
+	DECLARED_CORRESPONDENCE_WITH_NODE_IDENTITY_COUNT_UNIT_TEXT,
+	findMappingsCountUnitByFieldFor,
+	DECLARED_NODE_IDENTITY_EDGE_COUNT_CYPHER,
+	STATS_DECLARED_CORRESPONDENCE_NOTE_TEXT,
 	SEARCH_PAGE_SIZE,
 	SEARCH_OVER_FETCH_FACTOR,
 	SEARCH_OVER_FETCH_CAP,

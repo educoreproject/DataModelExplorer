@@ -167,6 +167,7 @@ taskList.push((args, next) => {
 				HUB_LIST_RESPONDER,
 				{ pattern: /AS mappedPropertyCount/, rowList: [{ hubName: 'CEDS', mappedPropertyCount: 4 }] },
 				{ pattern: /AS totalProperties/, rowList: [{ totalProperties: 10, mappedProperties: 4, hubPropertyCount: 3 }] },
+				{ pattern: /AS declaredNodeIdentityEdgeCount/, rowList: [{ declaredNodeIdentityEdgeCount: 0 }] },
 				{ pattern: /./, rowList: [] },
 			];
 			runVerbOn(realSearchModule, 'stats', {}, statsResponderList, (statsError, statsPayload) => {

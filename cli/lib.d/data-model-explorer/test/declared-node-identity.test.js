@@ -15,7 +15,11 @@
 //   3. unmappedFields does not list a property with a declared node identity and counts it on its own line; stats counts it
 //      as mapped, on its own line, and per hub (ruling 4);
 //   4. a graph with NO declared node identity answers exactly as before: no new field, the old verdict text;
-//   5. RED TWINS (moduleTwin) of this branch's module: each break turns its assertion red.
+//   5. ⟪rulings (b), (c), WORLDLY_CARAFE 2026-12-04⟫ findMappings: when a declared-correspondence row is a declared node
+//      identity, declaredNodeIdentityCount counts it and the row unit and count unit no longer say "never mapped" (none:
+//      the old words, byte for byte); stats: the mappings tally gains a DECLARED_CORRESPONDENCE line, with its note, only
+//      when the graph holds declared node identities;
+//   6. RED TWINS (moduleTwin) of this branch's module: each break turns its assertion red.
 //
 //   node cli/lib.d/data-model-explorer/test/declared-node-identity.test.js [pathToDataModelExplorerSearch.js]
 //   (the optional path runs the assertions against another tree's module, e.g. origin/dev's, to watch them fail there)
@@ -74,12 +78,26 @@ const compareResponderListFor = ({ judgedCount, graphWideJudgedCount, declaredCo
 ];
 const UNJUDGED_VALUE_ROW = { sourceStandard: 'EdFi', optionSetName: 'Sex', sourceValue: 'F', matchType: null, confidence: null, mappingConfidence: null, mappingKind: null, mappingSource: null, hubName: null, hubValue: null, hubValueKey: null, crossStandardEquivalents: [] };
 
-const statsResponderListFor = ({ mappedProperties, declaredMappedPropertyCount, matchedByHubRowList, declaredByHubRowList }) => [
+const statsResponderListFor = ({ mappedProperties, declaredMappedPropertyCount, matchedByHubRowList, declaredByHubRowList, declaredNodeIdentityEdgeCount = 0 }) => [
 	HUB_LIST_RESPONDER,
 	{ pattern: /AS totalProperties/, rowList: [{ totalProperties: 20000, mappedProperties, declaredMappedPropertyCount, hubPropertyCount: 7 }] },
+	{ pattern: /AS declaredNodeIdentityEdgeCount/, rowList: [{ declaredNodeIdentityEdgeCount }] },
+	{ pattern: /WHERE type\(r\) IN \$matchEdgeTypeList/, rowList: [{ relType: 'EXACT_MATCH', count: 4930 }] },
 	{ pattern: /declaredHubName AS hubName/, rowList: declaredByHubRowList },
 	{ pattern: /AS mappedPropertyCount/, rowList: matchedByHubRowList },
 	{ pattern: /./, rowList: [] },
+];
+
+// ⟪ruling (b)⟫ findMappings on a stub graph: one mapping row, and one declared-correspondence row that is (or is not) a declared node identity
+const findMappingsResponderListFor = (declaredNodeIdentityCount) => [
+	HUB_LIST_RESPONDER,
+	{ pattern: /MATCH \(d:StandardDefinition\) RETURN d\.sourceKey AS sourceKey, d\.nativeIdentifierPropertyName/, rowList: [{ sourceKey: 'CEDS', nativeIdentifierPropertyName: 'cedsId' }, { sourceKey: 'CTDL', nativeIdentifierPropertyName: 'uri' }, { sourceKey: 'PESCLD', nativeIdentifierPropertyName: null }] },
+	{ pattern: /AS matchedNodeCount/, rowList: [{ matchedNodeCount: 1, instancePathMatchedNodeCount: 0 }] },
+	{ pattern: /RETURN rowHub, rowRelation, rowStandard/, rowList: [] },
+	{ pattern: /AS matchedInstanceCount/, rowList: [] },
+	{ pattern: /hub\.canonicalKey IN \$toIdList/, rowList: [] },
+	{ pattern: /AS declaredCorrespondenceList/, rowList: [{ declaredCorrespondenceList: [{ sourceStandard: 'PESCLD', subjectName: 'Academic Program Name', subjectStableId: 'pescld:shape/AcademicProgramShape/ceterms:name',
+		sourcePredicate: 'owl:sameAs', declaredBy: 'PESCLD', targetStandard: 'CTDL', objectName: 'Name', objectStableId: 'ceterms:name', objectKind: 'DmeProperty' }], declaredCorrespondenceCount: 1, declaredNodeIdentityCount }] },
 ];
 
 // ---- the assertions, run against one module (this branch's, a twin, or another tree's)
@@ -182,6 +200,56 @@ const statsNoDeclaredCheck = (searchModule, label, callback) => runVerbOn(search
 	callback('', isRight);
 });
 
+const findMappingsDeclaredCheck = (searchModule, label, callback) => runVerbOn(searchModule, 'findMappings', { name: 'Academic Program Name' }, findMappingsResponderListFor(1), (verbError, payload, queryLog) => {
+	const answer = payload || {};
+	const declaredQuery = queryOf(queryLog, /AS declaredCorrespondenceList/);
+	const contract = require(contractModulePath);
+	const results = {
+		rulingBQuery: /count\(CASE WHEN declaredEdge\.matchBasis = \$declaredNodeIdentityMatchBasis THEN 1 END\) AS declaredNodeIdentityCount/.test(declaredQuery.cypherText) && declaredQuery.cypherParameters.declaredNodeIdentityMatchBasis === 'declaredNodeIdentity',
+		rulingBText: !verbError && answer.declaredNodeIdentityCount === 1 && typeof answer.declaredCorrespondenceRowUnit === 'string' && !/never count it as mapped/.test(answer.declaredCorrespondenceRowUnit)
+			&& /count as MAPPED, by declaration and never as judged/.test(answer.declaredCorrespondenceRowUnit) && /never an 'authored mapping'/.test(answer.declaredCorrespondenceRowUnit),
+		rulingBCountUnit: !verbError && !!answer.countUnitByField && !/NOT mappings/.test(answer.countUnitByField.declaredCorrespondenceCount) && /count as mapped in stats and unmappedFields/.test(answer.countUnitByField.declaredCorrespondenceCount)
+			&& JSON.stringify(Object.keys(answer.countUnitByField)) === JSON.stringify(Object.keys(contract.FIND_MAPPINGS_COUNT_UNIT_BY_FIELD)),
+	};
+	assert(`${label} ruling (b): the declared-correspondence query counts declared node identities (matchBasis bound, not inlined)`, results.rulingBQuery, declaredQuery.cypherText.replace(/\s+/g, ' ').slice(-260));
+	assert(`${label} ruling (b): with a declared node identity row, declaredNodeIdentityCount 1 and the row unit no longer says never mapped`, results.rulingBText, verbError || JSON.stringify({ declaredNodeIdentityCount: answer.declaredNodeIdentityCount, rowUnit: answer.declaredCorrespondenceRowUnit }));
+	assert(`${label} ruling (b): the count unit of declaredCorrespondenceCount no longer says NOT mappings (same table keys)`, results.rulingBCountUnit, verbError || JSON.stringify((answer.countUnitByField || {}).declaredCorrespondenceCount));
+	callback('', results);
+});
+
+const findMappingsNoDeclaredCheck = (searchModule, label, callback) => runVerbOn(searchModule, 'findMappings', { name: 'Federal Grant' }, findMappingsResponderListFor(0), (verbError, payload) => {
+	const answer = payload || {};
+	const contract = require(contractModulePath);
+	const isRight = !verbError && !('declaredNodeIdentityCount' in answer) && answer.declaredCorrespondenceRowUnit === contract.DECLARED_CORRESPONDENCE_ROW_UNIT_TEXT
+		&& JSON.stringify(answer.countUnitByField) === JSON.stringify(contract.FIND_MAPPINGS_COUNT_UNIT_BY_FIELD);
+	assert(`${label} no declared node identity row: findMappings keeps the old row unit, count units and fields`, isRight, verbError || JSON.stringify({ keys: Object.keys(answer).filter((fieldName) => /declared/.test(fieldName)), rowUnit: answer.declaredCorrespondenceRowUnit }));
+	callback('', isRight);
+});
+
+// ⟪ruling (c)⟫ stats' mappings tally: a DECLARED_CORRESPONDENCE line beside EXACT_MATCH, counted by the declared-node-identity predicate
+const statsTallyCheck = (searchModule, label, callback) => runVerbOn(searchModule, 'stats', {}, statsResponderListFor({ mappedProperties: 9046, declaredMappedPropertyCount: 235,
+	matchedByHubRowList: [{ hubName: 'CEDS', mappedPropertyCount: 6000 }], declaredByHubRowList: [], declaredNodeIdentityEdgeCount: 454 }), (verbError, payload, queryLog) => {
+	const mappings = (payload || {}).mappings || {};
+	const tallyQuery = queryOf(queryLog, /AS declaredNodeIdentityEdgeCount/);
+	const results = {
+		rulingCQuery: /\[declaredEdge:DECLARED_CORRESPONDENCE\]->\(declaredTarget:ForgedNode\) WHERE \(declaredEdge\.matchBasis = \$declaredNodeIdentityMatchBasis AND declaredTarget\._source IN \$hubSourceList\)/.test(tallyQuery.cypherText)
+			&& JSON.stringify(tallyQuery.cypherParameters.hubSourceList) === '["CEDS","CTDL"]',
+		rulingCLine: !verbError && mappings.DECLARED_CORRESPONDENCE === 454 && typeof mappings.declaredCorrespondenceNote === 'string' && /never judgments/.test(mappings.declaredCorrespondenceNote)
+			&& JSON.stringify(Object.keys(mappings)) === '["EXACT_MATCH","DECLARED_CORRESPONDENCE","declaredCorrespondenceNote","otherMatchEdgeCountByType"]',
+	};
+	assert(`${label} ruling (c): stats counts the declared node identity edges by the shared predicate`, results.rulingCQuery, tallyQuery.cypherText.replace(/\s+/g, ' ').slice(0, 260));
+	assert(`${label} ruling (c): the mappings tally carries DECLARED_CORRESPONDENCE 454 beside EXACT_MATCH, with its note`, results.rulingCLine, verbError || JSON.stringify(mappings));
+	callback('', results);
+});
+
+const statsTallyNoDeclaredCheck = (searchModule, label, callback) => runVerbOn(searchModule, 'stats', {}, statsResponderListFor({ mappedProperties: 4, declaredMappedPropertyCount: 0,
+	matchedByHubRowList: [{ hubName: 'CEDS', mappedPropertyCount: 4 }], declaredByHubRowList: [], declaredNodeIdentityEdgeCount: 0 }), (verbError, payload) => {
+	const mappings = (payload || {}).mappings || {};
+	const isRight = !verbError && JSON.stringify(Object.keys(mappings)) === '["EXACT_MATCH","otherMatchEdgeCountByType"]';
+	assert(`${label} no declared node identity: the mappings tally has exactly its old lines`, isRight, verbError || JSON.stringify(mappings));
+	callback('', isRight);
+});
+
 const verdictTextCheck = (contract, label) => {
 	const verdictTextOf = contract.compareCodesetsVerdictTextOf;
 	const isRight = typeof verdictTextOf === 'function'
@@ -199,7 +267,8 @@ const runAllChecks = (searchModule, contract, label, callback) => {
 	const taskList = new taskListPlus();
 	const resultByCheck = {};
 	[['compareDeclared', compareDeclaredCheck], ['compareJudgedPlusDeclared', compareJudgedPlusDeclaredCheck], ['compareNoDeclared', compareNoDeclaredCheck],
-		['unmapped', unmappedCheck], ['unmappedNoDeclared', unmappedNoDeclaredCheck], ['stats', statsCheck], ['statsNoDeclared', statsNoDeclaredCheck]].forEach(([checkName, checkFunction]) => {
+		['unmapped', unmappedCheck], ['unmappedNoDeclared', unmappedNoDeclaredCheck], ['stats', statsCheck], ['statsNoDeclared', statsNoDeclaredCheck],
+		['findMappingsDeclared', findMappingsDeclaredCheck], ['findMappingsNoDeclared', findMappingsNoDeclaredCheck], ['statsTally', statsTallyCheck], ['statsTallyNoDeclared', statsTallyNoDeclaredCheck]].forEach(([checkName, checkFunction]) => {
 		taskList.push((args, next) => checkFunction(searchModule, label, (checkError, checkResult) => {
 			resultByCheck[checkName] = checkResult;
 			next(checkError, args);
@@ -228,6 +297,14 @@ const TWIN_LIST = [
 		mutationList: [{ find: '[hubName, matchedPropertyCountByHub[hubName] + declaredMappedPropertyCountByHub[hubName]]', replace: '[hubName, matchedPropertyCountByHub[hubName]]' }] },
 	{ twinName: 'stats mappedProperties without declared identities', modulePath: searchModulePath, expectRed: (resultByCheck) => resultByCheck.stats && !resultByCheck.stats.ruling4Query,
 		mutationList: [{ find: 'AND (isMapped OR hasDeclaredNodeIdentity) THEN 1 END) AS mappedProperties', replace: 'AND isMapped THEN 1 END) AS mappedProperties' }] },
+	{ twinName: 'ruling (b): the row unit always the old text', modulePath: searchModulePath, expectRed: (resultByCheck) => resultByCheck.findMappingsDeclared && !resultByCheck.findMappingsDeclared.rulingBText,
+		mutationList: [{ find: 'declaredNodeIdentityCount > 0 ? DECLARED_CORRESPONDENCE_WITH_NODE_IDENTITY_ROW_UNIT_TEXT : DECLARED_CORRESPONDENCE_ROW_UNIT_TEXT', replace: 'DECLARED_CORRESPONDENCE_ROW_UNIT_TEXT' }] },
+	{ twinName: 'ruling (b): the count unit table never reworded', modulePath: searchModulePath, expectRed: (resultByCheck) => resultByCheck.findMappingsDeclared && !resultByCheck.findMappingsDeclared.rulingBCountUnit,
+		mutationList: [{ find: "countUnitByField: findMappingsCountUnitByFieldFor(toNumber(args.declaredCorrespondenceResult.records[0].get('declaredNodeIdentityCount'))),", replace: 'countUnitByField: findMappingsCountUnitByFieldFor(0),' }] },
+	{ twinName: 'ruling (c): the DECLARED_CORRESPONDENCE tally line dropped', modulePath: searchModulePath, expectRed: (resultByCheck) => resultByCheck.statsTally && !resultByCheck.statsTally.rulingCLine,
+		mutationList: [{ find: 'if (declaredNodeIdentityEdgeCount > 0) {', replace: 'if (false) {' }] },
+	{ twinName: 'ruling (c): the tally line shown with no declared node identity', modulePath: searchModulePath, expectRed: (resultByCheck) => resultByCheck.statsTallyNoDeclared === false,
+		mutationList: [{ find: 'if (declaredNodeIdentityEdgeCount > 0) {', replace: 'if (declaredNodeIdentityEdgeCount >= 0) {' }] },
 ];
 
 console.log('\n=== hubGeneration phase 0b: DME readers see declared node identities ===\n');

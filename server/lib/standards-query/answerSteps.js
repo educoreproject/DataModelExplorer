@@ -8,7 +8,9 @@
 //   answer in place, on the fresh object the verb built for this request, and pushes every permanent URI it names onto namedUriList (the usage counters read that list).
 // A row whose element has no URI carries <field>AbsentReason, so an absence is said rather than left to be mistaken for a mapping that does not exist.
 
+const path = require('path');
 const neo4j = require('neo4j-driver');
+const { DECLARED_CORRESPONDENCE_EDGE_TYPE, DECLARED_NODE_IDENTITY_MATCH_BASIS, declaredNodeIdentityPredicateTextFor } = require(path.join(__dirname, '..', '..', '..', 'cli', 'lib.d', 'data-model-explorer', 'lib', 'toolPayloadContract'));
 
 // the rule's path 'entryList[].outgoing[]' → every object at it; 'node._source' read from one object
 const objectsAtPath = (rootObject, pathText) => {
@@ -324,6 +326,8 @@ const STANDARD_NAME_FIELD_LIST = Object.freeze(['standard', 'source', '_source',
 // The three meanings of "no mapping" (A1). The graph holds edges only; the store holds abstentions. The answer is per hub, over the nodes the input matched and their instances:
 //   mapped: a match edge reaches the hub. notApplicable: every matched node belongs to the hub, or is a hub card, which no hub is ever offered. judgedAbstained: the manifest's decision blocks hold an abstention toward it.
 //   neverOffered: none of those. A store that cannot be read refuses by name rather than letting judgedAbstained read as neverOffered.
+//   ⟪phase 0b, WORLDLY_CARAFE ruling (a)⟫ declaredMapped: no match edge reaches the hub, but a declared node identity does (owl:sameAs to the hub standard's own node):
+//   mapped by declaration, never by judgment, so its own status rather than 'mapped'. It appears only where such an edge exists.
 const STATUS_INSTANCE_CAP = 500;
 const MAPPING_STATUS_UNAVAILABLE_PREFIX = 'mappingStatusUnavailable';
 const mappingStatusByHubFor = ({ session, facts, runCypher, storeReads, matchedNodeList, hubList }, callback) => {
@@ -335,14 +339,18 @@ const mappingStatusByHubFor = ({ session, facts, runCypher, storeReads, matchedN
 		WITH focus, allInstanceList[..$instanceCap] AS instanceList, size(allInstanceList) > $instanceCap AS isInstanceListCut
 		UNWIND [focus] + instanceList AS subject
 		OPTIONAL MATCH (subject)-[matchEdge:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->(card:HubReference)
-		RETURN subject.stableId AS subjectStableId, subject._source AS standardName, collect(DISTINCT card.hubName) AS mappedHubNameList, focus.stableId AS focusStableId, isInstanceListCut`,
-		{ stableIdList, instanceCap: neo4j.int(STATUS_INSTANCE_CAP) }, (statusError, statusResult) => {
+		WITH subject, focus, isInstanceListCut, collect(DISTINCT card.hubName) AS mappedHubNameList
+		OPTIONAL MATCH (subject)-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)
+		WHERE ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')}
+		RETURN subject.stableId AS subjectStableId, subject._source AS standardName, mappedHubNameList, collect(DISTINCT declaredTarget._source) AS declaredHubSourceList, focus.stableId AS focusStableId, isInstanceListCut`,
+		{ stableIdList, instanceCap: neo4j.int(STATUS_INSTANCE_CAP), hubSourceList: hubList.map((oneHub) => oneHub.hubSource), declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS }, (statusError, statusResult) => {
 			if (statusError) {
 				callback(statusError);
 				return;
 			}
 			const subjectRowList = statusResult.records.map((oneRecord) => oneRecord.toObject());
 			const mappedHubNameSet = new Set(subjectRowList.flatMap((oneRow) => oneRow.mappedHubNameList));
+			const declaredHubSourceSet = new Set(subjectRowList.flatMap((oneRow) => oneRow.declaredHubSourceList));
 			const abstained = storeReads.abstainedHubNameSetFor({ subjectRowList, decisionBlockHashListByStandard: facts.decisionBlockHashListByStandard });
 			if (abstained.error) {
 				callback(`${MAPPING_STATUS_UNAVAILABLE_PREFIX}: ${abstained.error}`);
@@ -352,6 +360,10 @@ const mappingStatusByHubFor = ({ session, facts, runCypher, storeReads, matchedN
 			hubList.forEach(({ hubName, hubSource }) => {
 				if (mappedHubNameSet.has(hubName)) {
 					mappingStatusByHub[hubName] = 'mapped';
+					return;
+				}
+				if (declaredHubSourceSet.has(hubSource)) {
+					mappingStatusByHub[hubName] = 'declaredMapped';
 					return;
 				}
 				if (matchedNodeList.length > 0 && matchedNodeList.every((oneNode) => oneNode.isHubCard || oneNode.standardName === hubSource)) {
