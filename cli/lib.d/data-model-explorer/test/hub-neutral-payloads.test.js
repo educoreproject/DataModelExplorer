@@ -96,6 +96,9 @@ const COMPARE_RESPONDER_LIST = [
 	{ pattern: /RETURN count\(os\) AS matchedOptionSetCount/, rowList: [{ matchedOptionSetCount: 1 }] },
 	{ pattern: /AS graphWideValueTierJudgmentCount/, rowList: [{ graphWideValueTierJudgmentCount: 1 }] },
 	{ pattern: /AS valueTierJudgmentCount/, rowList: [{ valueTierJudgmentCount: 1 }] },
+	// ⟪hubGeneration phase 0b⟫ a graph with no declared value identity: both declared counts 0, the answer as before
+	{ pattern: /AS graphWideDeclaredValueCorrespondenceCount/, rowList: [{ graphWideDeclaredValueCorrespondenceCount: 0 }] },
+	{ pattern: /AS declaredValueCorrespondenceCount/, rowList: [{ declaredValueCorrespondenceCount: 0 }] },
 	{ pattern: /AS valueRowList/, rowList: [{ valueRowList: [{ sourceStandard: 'EdFi', optionSetName: 'Sex', sourceValue: 'F', matchType: 'EXACT_MATCH', confidence: 0.9, hubName: 'HUBX', hubValue: 'Female', hubValueKey: 'HXV1', crossStandardEquivalents: [] }], totalRowCount: 1 }] },
 ];
 taskList.push((args, next) => {

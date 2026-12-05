@@ -40,6 +40,7 @@ const declaredCorrespondenceFieldsOf = ({ answer, summaryShape }) => {
 	const shownList = answer.declaredCorrespondenceList.slice(0, summaryShape.declaredCorrespondenceListCap);
 	return {
 		declaredCorrespondenceCount: answer.declaredCorrespondenceCount,
+		...(answer.declaredNodeIdentityCount > 0 ? { declaredNodeIdentityCount: answer.declaredNodeIdentityCount } : {}),
 		declaredCorrespondenceList: shownList,
 		...(shownList.length > 0 ? { declaredCorrespondenceRowUnit: answer.declaredCorrespondenceRowUnit } : {}),
 	};
