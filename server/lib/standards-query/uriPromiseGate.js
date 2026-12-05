@@ -5,7 +5,8 @@
 // per standard the passport includes, one card per hub, one instance node where the graph has them.
 //
 //   runUriPromiseGate({ session, forgeAdapter, storeHandle }, callback) → callback('', { serviceFacts } | { unavailableReason })
-//   serviceFacts: { passport, manifestLabel, manifestUri, manifestByContentUri, standardVersionByName, decisionBlockHashListByStandard, uriMinter, resolvedUriCount }
+//   serviceFacts: { passport, graphTierFacts, manifestLabel, manifestUri, manifestByContentUri, standardVersionByName, decisionBlockHashListByStandard, uriMinter, resolvedUriCount }
+//   ⟪odite P6⟫ graphTierFacts { graphTier, tierLabel, goldCertified } (graphTier.js): a graph whose passport graphName carries no declared tier prefix is unavailable, by name.
 // A sampled element is one that resolves in process: an element with over 200 siblings runs in the resolver's child because its answer mints every sibling, and
 // startup must not stall the API's event loop to prove a point a neighbour proves as well.
 
@@ -17,6 +18,7 @@ const DME_LIB_DIR_PATH = path.join(__dirname, '..', '..', '..', 'cli', 'lib.d', 
 const { readPassport } = require(path.join(DME_LIB_DIR_PATH, 'passportReader'));
 const { runCypherQuery } = require(path.join(DME_LIB_DIR_PATH, 'runCypherQuery'));
 const { uriMinterFor } = require('./uriMinter');
+const { readGraphTier } = require('./graphTier');
 
 const ELEMENT_CANDIDATE_COUNT = 25;
 const IN_PROCESS_SIBLING_LIMIT = 200;
@@ -77,6 +79,19 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 			return;
 		}
 		next('', { ...args, passport: passportRead.passport });
+	}));
+
+	// ⟪odite P6⟫ what kind of graph this is, and whether the graph itself carries its gold certification
+	taskList.push((args, next) => readGraphTier({ session, graphName: args.passport.graphName, runCypherQuery }, (tierError, tierRead) => {
+		if (tierError) {
+			next(tierError, args);
+			return;
+		}
+		if (tierRead.refusalReason) {
+			next('skipRestOfPipe', { ...args, unavailableReason: tierRead.refusalReason });
+			return;
+		}
+		next('', { ...args, graphTierFacts: tierRead.graphTierFacts });
 	}));
 
 	taskList.push((args, next) => {
@@ -165,10 +180,11 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 			callback('', { unavailableReason: args.unavailableReason });
 			return;
 		}
-		const { passport, storeFacts, uriMinter, resolvedUriCount } = args;
+		const { passport, graphTierFacts, storeFacts, uriMinter, resolvedUriCount } = args;
 		callback('', {
 			serviceFacts: {
 				passport,
+				graphTierFacts,
 				manifestLabel: storeFacts.manifestRow.publicLabel,
 				manifestUri: storeFacts.manifestRow.uri,
 				manifestByContentUri: storeFacts.manifestRow.uriByContent,
