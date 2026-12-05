@@ -2283,7 +2283,8 @@
 				"mapped": "A mapping reaches this hub.",
 				"judgedAbstained": "A judge was offered this element against this hub and declined.",
 				"neverOffered": "No judge was asked. Nothing is known either way.",
-				"notApplicable": "The element belongs to this hub, or the input is a hub card."
+				"notApplicable": "The element belongs to this hub, or the input is a hub card.",
+				"declaredMapped": "Mapped by declaration, not judgment: the element's standard publishes it as this hub's own term (owl:sameAs)."
 			},
 			"silenceIsNotAbstention": "A hub with no mapping is one of two different things: neverOffered is silence and judgedAbstained is a decision. Never report one as the other, or either as \"no equivalent exists\".",
 			"pairStatus": {

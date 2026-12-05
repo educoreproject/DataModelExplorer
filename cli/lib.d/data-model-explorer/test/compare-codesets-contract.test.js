@@ -28,6 +28,15 @@ const oracleCypherFor = (nameText) => `
 	OPTIONAL MATCH (v)-[m:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->(card:HubReference) WHERE ${ORACLE_VALUE_CARD_TEXT}
 	RETURN graphWideCount, count(DISTINCT os) AS matchedOptionSetCount, count(*) AS expectedRowCount, count(m) AS scopedCount,
 	       collect(DISTINCT type(m)) AS matchTypeList`;
+// ⟪hubGeneration phase 0b⟫ the test's own reading of "a declared node identity" (rulings WORLDLY_CARAFE 2026-12-04): an UNJUDGED value of the matched sets with a
+// DECLARED_CORRESPONDENCE, matchBasis declaredNodeIdentity, to a hub standard's own node answers one DECLARED_CORRESPONDENCE row, never counted as a judgment
+const declaredOracleCypherFor = (nameText) => `
+	MATCH (h:HubDefinition) WITH collect(h._source) AS hubSourceList
+	MATCH (os:ForgedNode {role: 'DmeOptionSet'}) WHERE toLower(os.name) CONTAINS '${nameText}' AND NOT os._source IN hubSourceList
+	MATCH (os)-[:HAS_VALUE]->(v:ForgedNode {role: 'DmeOptionValue'})
+	WHERE NOT EXISTS { MATCH (v)-[:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->(card:HubReference) WHERE ${ORACLE_VALUE_CARD_TEXT} }
+	MATCH (v)-[declared:DECLARED_CORRESPONDENCE]->(target:ForgedNode) WHERE declared.matchBasis = 'declaredNodeIdentity' AND target._source IN hubSourceList
+	RETURN count(declared) AS declaredRowCount`;
 const expectedVerdictOf = ({ scopedCount, graphWideCount }) => {
 	if (scopedCount > 0) return 'judged';
 	return graphWideCount > 0 ? 'noValueJudgments' : 'valuesNotJudgedInThisBuild';
@@ -35,7 +44,9 @@ const expectedVerdictOf = ({ scopedCount, graphWideCount }) => {
 
 const verdictGateFor = ({ verbName, oracleName }) => (args, next) => runQuery(oracleCypherFor(oracleName), {}, (queryError, rowList) => {
 	if (queryError) { next(queryError, args); return; }
-	const expected = rowList[0];
+	runQuery(declaredOracleCypherFor(oracleName), {}, (declaredQueryError, declaredRowList) => {
+	if (declaredQueryError) { next(declaredQueryError, args); return; }
+	const expected = { ...rowList[0], declaredRowCount: declaredRowList[0].declaredRowCount };
 	runVerb(['-compareCodesets', verbName], (err, outcome) => {
 		const payload = outcome.parsedStdout || {};
 		const expectedVerdict = expectedVerdictOf(expected);
@@ -47,16 +58,20 @@ const verdictGateFor = ({ verbName, oracleName }) => (args, next) => runQuery(or
 		assert('  envelope: returnedRowCount === rows, truncatedRowCount === total − returned', Array.isArray(payload.valueRowList) && payload.returnedRowCount === valueRowList.length && payload.truncatedRowCount === payload.totalRowCount - valueRowList.length);
 		assert('  verdict is one of the contract\'s states', ['judged', 'noValueJudgments', 'valuesNotJudgedInThisBuild'].includes(payload.verdict), payload.verdict);
 		if (expectedVerdict === 'judged') {
-			const judgedRowList = valueRowList.filter((oneRow) => oneRow.matchType !== null);
+			const judgedRowList = valueRowList.filter((oneRow) => oneRow.matchType !== null && oneRow.matchType !== 'DECLARED_CORRESPONDENCE');
 			assert(`  judged: the rows show the set's judgments (${judgedRowList.length} rows carry a matchType; each names its hub, hubValue and hubValueKey)`,
 				judgedRowList.length === Math.min(expected.scopedCount, valueRowList.length) && judgedRowList.every((oneRow) => expected.matchTypeList.includes(oneRow.matchType) && oneRow.hubName && oneRow.hubValue && oneRow.hubValueKey),
 				JSON.stringify(valueRowList.slice(0, 2)));
 			assert('  judged: no verdictText (a null on a judged set shows non-alignment)', !('verdictText' in payload), payload.verdictText);
 		} else {
-			assert('  not judged: every row is null, and verdictText says null means NOT JUDGED', valueRowList.every((oneRow) => oneRow.matchType === null) && /NOT JUDGED/.test(payload.verdictText || ''), payload.verdictText);
+			const declaredRowList = valueRowList.filter((oneRow) => oneRow.matchType === 'DECLARED_CORRESPONDENCE');
+			assert(`  not judged: every row is null or one of the ${expected.declaredRowCount} declared node identities (DECLARED_CORRESPONDENCE with its hub value), and verdictText says null means NOT JUDGED`,
+				valueRowList.every((oneRow) => oneRow.matchType === null || (oneRow.matchType === 'DECLARED_CORRESPONDENCE' && oneRow.hubName && oneRow.hubValue && oneRow.hubValueKey))
+					&& declaredRowList.length === Math.min(expected.declaredRowCount, valueRowList.length) && /NOT JUDGED/.test(payload.verdictText || ''), payload.verdictText);
 		}
 		next('', { ...args, [`expected_${verbName}`]: expected, [`payload_${verbName}`]: payload });
 	}, cliFilePath);
+	});
 });
 
 const taskList = new taskListPlus();
@@ -75,6 +90,14 @@ taskList.push((args, next) => {
 	const expected = args['expected_Course Level'];
 	const payload = args['payload_Course Level'];
 	const exactRowList = (payload.valueRowList || []).filter((oneRow) => oneRow.matchType === 'EXACT_MATCH' && oneRow.hubValue);
+	const declaredRowList = (payload.valueRowList || []).filter((oneRow) => oneRow.matchType === 'DECLARED_CORRESPONDENCE' && oneRow.hubValue);
+	// ⟪phase 0b⟫ since educoreForge phase 0 these PESC values are declared node identities, not judgments: they come back as DECLARED_CORRESPONDENCE rows
+	if (expected.scopedCount === 0 && expected.declaredRowCount > 0) {
+		assert(`Course Level: its ${expected.declaredRowCount} values are declared node identities and come back as DECLARED_CORRESPONDENCE rows with a hubValue, counted apart (declaredValueCorrespondenceCount), the verdict from judgments alone`,
+			payload.verdict !== 'judged' && declaredRowList.length === expected.declaredRowCount && payload.declaredValueCorrespondenceCount === expected.declaredRowCount, JSON.stringify({ verdict: payload.verdict, declaredRowCount: expected.declaredRowCount, declaredRows: declaredRowList.length, declaredValueCorrespondenceCount: payload.declaredValueCorrespondenceCount }));
+		next('', args);
+		return;
+	}
 	assert(`Course Level: judged, and its ${expected.scopedCount} judged values come back as EXACT_MATCH rows with a hubValue (supervisor's gate: 19 on GOLD_261030 / GOLD_261106)`, payload.verdict === 'judged' && expected.scopedCount > 0 && exactRowList.length === expected.scopedCount, JSON.stringify({ scopedCount: expected.scopedCount, exactRowCount: exactRowList.length }));
 	next('', args);
 });

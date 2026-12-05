@@ -12,6 +12,7 @@ const neo4j = require('neo4j-driver');
 const { pipeRunner, taskListPlus } = new require('qtools-asynchronous-pipe-plus')();
 const { resolveStandardFilter, resolveHubList } = require(path.join(__dirname, '..', '..', '..', 'cli', 'lib.d', 'data-model-explorer', 'lib', 'liveInventory'));
 const { mappingStatusByHubFor, instanceCapNoteFor, nameUri, setUriFields } = require('./answerSteps');
+const { DECLARED_CORRESPONDENCE_EDGE_TYPE, DECLARED_NODE_IDENTITY_MATCH_BASIS, declaredNodeIdentityPredicateTextFor } = require(path.join(__dirname, '..', '..', '..', 'cli', 'lib.d', 'data-model-explorer', 'lib', 'toolPayloadContract'));
 
 const PAIR_OPERATION_NAME = 'pair';
 const ROW_UNIT_TEXT = 'a pair of elements: one row per (this element, other element, relation path). A computedViaHub row is a suggestion read through one hub card, never a judgment between the two; a declaredCorrespondence row is one standard\'s own published statement';
@@ -55,6 +56,13 @@ const pairRowsCypherFor = (formName) => `
 
 const MAPPED_ELEMENT_COUNT_CYPHER = `MATCH (subject:ForgedNode)-[:${MATCH_EDGE_TEXT}]->(card:HubReference) WHERE subject._source IN $sourceList RETURN card.hubName AS hubName, count(DISTINCT subject) AS mappedElementCount`;
 
+// ⟪phase 0b, ruling (a)⟫ per hub, the elements of the side that a declared node identity maps onto the hub standard's own node and no match edge maps onto its cards
+const DECLARED_MAPPED_ELEMENT_COUNT_CYPHER = `MATCH (subject:ForgedNode)-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)
+	WHERE subject._source IN $sourceList AND ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')}
+	WITH DISTINCT subject, $hubNameBySource[declaredTarget._source] AS declaredHubName
+	WHERE NOT EXISTS { MATCH (subject)-[:${MATCH_EDGE_TEXT}]->(card:HubReference) WHERE card.hubName = declaredHubName }
+	RETURN declaredHubName AS hubName, count(subject) AS declaredMappedElementCount`;
+
 const elementOf = ({ facts, stableId, elementName, standardName, namedUriList }) => {
 	const namedElement = { stableId, name: elementName, standard: standardName };
 	nameUri(facts.uriMinter, namedElement, 'uri', stableId, standardName, namedUriList);
@@ -90,24 +98,43 @@ const standardSideOf = ({ session, sourceList, hubList, facts, runCypher, storeR
 		countResult.records.forEach((oneRecord) => {
 			mappedElementCountByHub[oneRecord.get('hubName')] = neo4j.integer.toNumber(oneRecord.get('mappedElementCount'));
 		});
-		const abstained = storeReads.abstainedHubNameSetOfStandards({ sourceList, decisionBlockHashListByStandard: facts.decisionBlockHashListByStandard });
-		if (abstained.error) {
-			callback(abstained.error);
-			return;
-		}
-		const mappingStatusByHub = {};
-		hubList.forEach(({ hubName, hubSource }) => {
-			if (sourceList.every((sourceName) => sourceName === hubSource)) {
-				mappingStatusByHub[hubName] = 'notApplicable';
+		const hubNameBySource = Object.fromEntries(hubList.map(({ hubName, hubSource }) => [hubSource, hubName]));
+		runCypher(session, DECLARED_MAPPED_ELEMENT_COUNT_CYPHER, { sourceList, hubSourceList: hubList.map((oneHub) => oneHub.hubSource), hubNameBySource, declaredNodeIdentityMatchBasis: DECLARED_NODE_IDENTITY_MATCH_BASIS }, (declaredError, declaredResult) => {
+			if (declaredError) {
+				callback(declaredError);
 				return;
 			}
-			if (mappedElementCountByHub[hubName] > 0) {
-				mappingStatusByHub[hubName] = 'mapped';
+			const declaredMappedElementCountByHub = {};
+			declaredResult.records.forEach((oneRecord) => {
+				declaredMappedElementCountByHub[oneRecord.get('hubName')] = neo4j.integer.toNumber(oneRecord.get('declaredMappedElementCount'));
+			});
+			const hasDeclaredMappedElement = Object.values(declaredMappedElementCountByHub).some((elementCount) => elementCount > 0);
+			Object.keys(declaredMappedElementCountByHub).forEach((hubName) => {
+				mappedElementCountByHub[hubName] = (mappedElementCountByHub[hubName] || 0) + declaredMappedElementCountByHub[hubName];
+			});
+			const abstained = storeReads.abstainedHubNameSetOfStandards({ sourceList, decisionBlockHashListByStandard: facts.decisionBlockHashListByStandard });
+			if (abstained.error) {
+				callback(abstained.error);
 				return;
 			}
-			mappingStatusByHub[hubName] = abstained.hubNameSet.has(hubName) ? 'judgedAbstained' : 'neverOffered';
+			const mappingStatusByHub = {};
+			hubList.forEach(({ hubName, hubSource }) => {
+				if (sourceList.every((sourceName) => sourceName === hubSource)) {
+					mappingStatusByHub[hubName] = 'notApplicable';
+					return;
+				}
+				if (mappedElementCountByHub[hubName] > (declaredMappedElementCountByHub[hubName] || 0)) {
+					mappingStatusByHub[hubName] = 'mapped';
+					return;
+				}
+				if (declaredMappedElementCountByHub[hubName] > 0) {
+					mappingStatusByHub[hubName] = 'declaredMapped';
+					return;
+				}
+				mappingStatusByHub[hubName] = abstained.hubNameSet.has(hubName) ? 'judgedAbstained' : 'neverOffered';
+			});
+			callback('', { standardList: sourceList, mappingStatusByHub, mappedElementCountByHub, ...(hasDeclaredMappedElement ? { declaredMappedElementCountByHub } : {}) });
 		});
-		callback('', { standardList: sourceList, mappingStatusByHub, mappedElementCountByHub });
 	});
 };
 
@@ -211,4 +238,4 @@ const runPair = ({ session, facts, input, pageNumber, pageSize, runCypher, store
 	});
 };
 
-module.exports = { runPair };
+module.exports = { runPair, standardSideOf };
