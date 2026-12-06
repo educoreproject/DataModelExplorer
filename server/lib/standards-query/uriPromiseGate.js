@@ -25,8 +25,11 @@ const OWN_IRI_STANDARD_VERDICT = 'ownIriStandard';
 const IN_PROCESS_SIBLING_LIMIT = 200;
 // a family's first element, among families small enough to resolve in process (the resolver's limit is on siblings, read here from the same parentId)
 const ELEMENT_SAMPLE_CYPHER = `MATCH (n:ForgedNode {_source: $standardName}) WHERE NOT n:HubReference AND NOT n:StandardLayer AND n.stableId IS NOT NULL AND n.parentId IS NOT NULL
-	WITH n.parentId AS familyParentId, count(n) AS siblingCount, min(n.stableId) AS stableId WHERE siblingCount <= $siblingLimit
-	RETURN stableId ORDER BY stableId LIMIT $candidateCount`;
+	WITH n.parentId AS familyParentId, count(n) AS siblingCount, min(n.stableId) AS stableId
+	RETURN stableId ORDER BY (siblingCount > $siblingLimit), stableId LIMIT $candidateCount`;
+// TEMPORARY OVERRIDE (TQ, 2026-12-06, see isInProcessUri below): families over the limit are no longer filtered out, only sorted after the small ones, so a
+// standard whose every family is large (use cases 1.1: 223 under one root) still yields candidates. For a standard with 25 or more small families the
+// candidate list is exactly what the old filter gave.
 const CARD_SAMPLE_CYPHER = `MATCH (h:HubDefinition) CALL { WITH h MATCH (card:HubReference {hubName: h.hubName, referenceTier: 'property'}) RETURN card.stableId AS stableId ORDER BY stableId LIMIT 1 }
 	RETURN h.hubName AS hubName, h._source AS standardName, stableId`;
 const INSTANCE_SAMPLE_CYPHER = `MATCH (n:ForgedNode {role: 'DmeInstance'}) WITH n._source AS standardName, min(n.stableId) AS stableId RETURN standardName, stableId ORDER BY standardName`;
