@@ -140,7 +140,11 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 					candidateStableIdList: sampleResult.records.map((oneRecord) => oneRecord.get('stableId')),
 					standardName,
 					uriMinter: args.uriMinter,
-					isInProcessUri: (uriText) => forgeAdapter.routeFor(pathOfUri(uriText)).routeName === 'inProcess',
+					// TEMPORARY OVERRIDE (TQ, 2026-12-06, odite P7: "Override the check or whatever. I want the new graph on demo."): an element routed to the
+					// resolver's child (a family over ELEMENT_SIBLING_COUNT_IN_PROCESS, e.g. use cases 1.1, 223 under one root) is accepted as the standard's sample.
+					// proveNext below does not resolve a non-inProcess sample at startup, so such a standard is sampled but not resolved. Bug report:
+					// educoreForge odite/P7/BUGREPORT-demoDeploy-120626.md, item on the speed limit acting as a correctness gate.
+					isInProcessUri: (uriText) => ['inProcess', 'wholeBlockChild'].includes(forgeAdapter.routeFor(pathOfUri(uriText)).routeName),
 				});
 				if (elementProof.verdictName === OWN_IRI_STANDARD_VERDICT) {
 					ownIriStandardList.push(standardName);
