@@ -67,6 +67,12 @@ const showAdminLink = computed(() => mayUseAnyAdminTool(LoginStore.loggedInUser?
 				title="Standards"
 				data-testid="menu-standards"
 			/>
+			<!-- the MCP Access Guide is for anyone connecting their AI assistant, so it sits in Explore, not Developer Resources (BD 2026-12-05) -->
+			<v-list-item
+				to="/explore/access-guide"
+				prepend-icon="mdi-compass-outline"
+				title="MCP Access Guide"
+			/>
 			<v-list-item
 				to="/explore/implementation-burden"
 				prepend-icon="mdi-speedometer-medium"
@@ -85,11 +91,6 @@ const showAdminLink = computed(() => mayUseAnyAdminTool(LoginStore.loggedInUser?
 				prepend-icon="mdi-code-braces"
 				title="Build on EDUcore"
 				data-testid="menu-developers"
-			/>
-			<v-list-item
-				to="/explore/access-guide"
-				prepend-icon="mdi-compass-outline"
-				title="MCP Access Guide"
 			/>
 			<!-- ⟪meaningsExplorer⟫ the hub cards as the subject: each meaning, what it names and every element that expresses it -->
 			<v-list-item
