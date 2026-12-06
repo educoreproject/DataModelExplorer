@@ -5,7 +5,7 @@
 // per standard the passport includes, one card per hub, one instance node where the graph has them.
 //
 //   runUriPromiseGate({ session, forgeAdapter, storeHandle }, callback) → callback('', { serviceFacts } | { unavailableReason })
-//   serviceFacts: { passport, graphTierFacts, manifestLabel, manifestUri, manifestByContentUri, standardVersionByName, decisionBlockHashListByStandard, uriMinter, resolvedUriCount }
+//   serviceFacts: { passport, graphTierFacts, manifestLabel, manifestUri, manifestByContentUri, standardVersionByName, decisionBlockHashListByStandard, uriMinter, resolvedUriCount, ownIriStandardList }
 //   ⟪odite P6⟫ graphTierFacts { graphTier, tierLabel, goldCertified } (graphTier.js): a graph whose passport graphName carries no declared tier prefix is unavailable, by name.
 // A sampled element is one that resolves in process: an element with over 200 siblings runs in the resolver's child because its answer mints every sibling, and
 // startup must not stall the API's event loop to prove a point a neighbour proves as well.
@@ -21,6 +21,7 @@ const { uriMinterFor } = require('./uriMinter');
 const { readGraphTier } = require('./graphTier');
 
 const ELEMENT_CANDIDATE_COUNT = 25;
+const OWN_IRI_STANDARD_VERDICT = 'ownIriStandard';
 const IN_PROCESS_SIBLING_LIMIT = 200;
 // a family's first element, among families small enough to resolve in process (the resolver's limit is on siblings, read here from the same parentId)
 const ELEMENT_SAMPLE_CYPHER = `MATCH (n:ForgedNode {_source: $standardName}) WHERE NOT n:HubReference AND NOT n:StandardLayer AND n.stableId IS NOT NULL AND n.parentId IS NOT NULL
@@ -62,6 +63,22 @@ const readStoreFacts = ({ storeHandle, manifestRefId }) => {
 		}
 	});
 	return { manifestRow, standardVersionByName, decisionBlockHashListByStandard };
+};
+
+// ⟪odite P6⟫ which of a standard's candidate elements is its proof. The first that mints one of OUR URIs and resolves in process is proved. A standard whose
+// EVERY candidate carries another publisher's IRI (Dublin Core: http://purl.org/dc/terms/..., which edcUri refuses as an element path) promises no URI of ours,
+// so there is nothing of ours to prove: it is named, never sampled, and its rows go on carrying their own IRIs (uriMinter isOwnIri). Anything else is unprovable.
+//   elementProofFor({ candidateStableIdList, standardName, uriMinter, isInProcessUri }) → { stableId } | { verdictName: 'ownIriStandard' } | {}
+const elementProofFor = ({ candidateStableIdList, standardName, uriMinter, isInProcessUri }) => {
+	const mintedList = candidateStableIdList.map((stableId) => ({ stableId, minted: uriMinter.uriForNode({ stableId, standardName }) }));
+	const provable = mintedList.find(({ minted }) => minted.uri !== undefined && !minted.isOwnIri && isInProcessUri(minted.uri));
+	if (provable) {
+		return { stableId: provable.stableId };
+	}
+	if (mintedList.length > 0 && mintedList.every(({ minted }) => minted.isOwnIri === true)) {
+		return { verdictName: OWN_IRI_STANDARD_VERDICT };
+	}
+	return {};
 };
 
 const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => {
@@ -106,9 +123,10 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 	// the samples: for each standard the first few elements, of which the first that resolves in process is proved
 	taskList.push((args, next) => {
 		const sampleList = [];
+		const ownIriStandardList = [];
 		const readStandard = (standardIndex) => {
 			if (standardIndex >= args.passport.standardsIncluded.length) {
-				next('', { ...args, sampleList });
+				next('', { ...args, sampleList, ownIriStandardList });
 				return;
 			}
 			const standardName = args.passport.standardsIncluded[standardIndex];
@@ -118,11 +136,17 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 					return;
 				}
 				// every standard proves an element by resolving it, CEDS included: a foreign-vocabulary row (uriMinter) proves nothing and is never the sample
-				const provableStableId = sampleResult.records.map((oneRecord) => oneRecord.get('stableId')).find((stableId) => {
-					const minted = args.uriMinter.uriForNode({ stableId, standardName });
-					return minted.uri !== undefined && !minted.isOwnIri && forgeAdapter.routeFor(pathOfUri(minted.uri)).routeName === 'inProcess';
+				const elementProof = elementProofFor({
+					candidateStableIdList: sampleResult.records.map((oneRecord) => oneRecord.get('stableId')),
+					standardName,
+					uriMinter: args.uriMinter,
+					isInProcessUri: (uriText) => forgeAdapter.routeFor(pathOfUri(uriText)).routeName === 'inProcess',
 				});
-				sampleList.push({ sampleKind: 'element', standardName, stableId: provableStableId });
+				if (elementProof.verdictName === OWN_IRI_STANDARD_VERDICT) {
+					ownIriStandardList.push(standardName);
+				} else {
+					sampleList.push({ sampleKind: 'element', standardName, stableId: elementProof.stableId });
+				}
 				readStandard(standardIndex + 1);
 			});
 		};
@@ -180,7 +204,7 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 			callback('', { unavailableReason: args.unavailableReason });
 			return;
 		}
-		const { passport, graphTierFacts, storeFacts, uriMinter, resolvedUriCount } = args;
+		const { passport, graphTierFacts, storeFacts, uriMinter, resolvedUriCount, ownIriStandardList } = args;
 		callback('', {
 			serviceFacts: {
 				passport,
@@ -192,9 +216,10 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 				decisionBlockHashListByStandard: storeFacts.decisionBlockHashListByStandard,
 				uriMinter,
 				resolvedUriCount,
+				ownIriStandardList,
 			},
 		});
 	});
 };
 
-module.exports = { runUriPromiseGate };
+module.exports = { runUriPromiseGate, elementProofFor, OWN_IRI_STANDARD_VERDICT };
