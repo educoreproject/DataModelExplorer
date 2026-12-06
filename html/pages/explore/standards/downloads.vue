@@ -13,7 +13,7 @@
 import { computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStandardDownloadsStore } from '@/stores/standardDownloadsStore';
-import { familyStyleOf } from '@/components/standardsExplorer/explorerVocabulary';
+import { explorerComponentWords, familyStyleOf } from '@/components/standardsExplorer/explorerVocabulary';
 import { useJsonLd, absoluteUrlOf } from '@/composables/useJsonLd';
 
 // public (TQ, 2026-10-30: "all public"): no sign-in middleware, as for the Use Cases page
@@ -155,6 +155,7 @@ const shareUrlText = computed(() => (typeof window === 'undefined' ? route.fullP
 		<p class="downloads-share">Link to this view: <code data-testid="downloads-share-url">{{ shareUrlText }}</code></p>
 
 		<v-progress-linear v-if="downloadsStore.manifestLoading" indeterminate color="primary" />
+		<v-alert v-else-if="downloadsStore.manifestUnpublished" type="info" variant="tonal" data-testid="downloads-unpublished">{{ explorerComponentWords.downloadsSection.unpublishedText }}</v-alert>
 		<v-alert v-else-if="downloadsStore.statusMsg" type="error" variant="tonal" data-testid="downloads-error">The downloads could not be read: {{ downloadsStore.statusMsg }}</v-alert>
 		<template v-else-if="downloadsStore.manifest">
 			<v-alert v-if="unknownFilterList.length" type="warning" variant="tonal" density="compact" class="mb-3" data-testid="downloads-unknown-filter">No download has {{ unknownFilterList.join(' or ') }}.</v-alert>
