@@ -32,6 +32,7 @@ const ROSETTA_JUDGE_CONFIG_SECTION_NAME = 'rosetta-judge';
 const USAGE_FLUSH_MILLISECONDS = 5000;
 const URI_SERVICE_NOT_READY_NAME = 'uriServiceNotReady';
 const SWEEP_MILLISECONDS = 86400000;
+const { GRAPH_TIER_ACCESS_POINT_NAME } = require('../../../lib/standards-query/graphTier'); // read by accessPoints.d/health.js
 
 //START OF moduleFunction() ============================================================
 
@@ -133,12 +134,20 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 		callback('', serviceFacts ? { uriMinter: serviceFacts.uriMinter } : { uriAbsentName: URI_SERVICE_NOT_READY_NAME });
 	};
 
+	// ⟪odite P6⟫ the served graph's tier, for /api/health and the page banner: { graphTierFacts: { graphName, graphTier, tierLabel, goldCertified } } once the gate
+	// has passed on this graph, else { graphTierAbsentName: 'uriServiceNotReady' }. Read at each request, so a new golden's gate is seen.
+	const graphTierService = (unusedQuery, callback) => {
+		const serviceFacts = standardsQueryCore ? standardsQueryCore.serviceFactsForGate() : null;
+		callback('', serviceFacts ? { graphTierFacts: { graphName: serviceFacts.passport.graphName, ...serviceFacts.graphTierFacts } } : { graphTierAbsentName: URI_SERVICE_NOT_READY_NAME });
+	};
+
 	// ================================================================================
 	// ACCESS POINT REGISTRATION
 
 	dotD.logList.push(moduleName);
 	dotD.library.add(moduleName, serviceFunction);
 	dotD.library.add(URI_MINTER_ACCESS_POINT_NAME, uriMinterService);
+	dotD.library.add(GRAPH_TIER_ACCESS_POINT_NAME, graphTierService);
 	return {};
 };
 
