@@ -51,16 +51,28 @@ const pageTitle = computed(() => {
 					<span v-else>{{ LoginStore.loggedInUser.username }}</span>
 				</span>
 			</template>
-			<v-btn
-				v-else
-				:to="{ path: '/login', query: { redirect: route.fullPath } }"
-				variant="tonal"
-				color="secondary"
-				size="small"
-				prepend-icon="mdi-login"
-			>
-				Login
-			</v-btn>
+			<template v-else>
+				<v-btn
+					to="/register"
+					variant="text"
+					color="secondary"
+					size="small"
+					prepend-icon="mdi-account-plus"
+					class="mr-2"
+					data-testid="topbar-register"
+				>
+					Register
+				</v-btn>
+				<v-btn
+					:to="{ path: '/login', query: { redirect: route.fullPath } }"
+					variant="tonal"
+					color="secondary"
+					size="small"
+					prepend-icon="mdi-login"
+				>
+					Login
+				</v-btn>
+			</template>
 		</template>
 	</v-app-bar>
 
