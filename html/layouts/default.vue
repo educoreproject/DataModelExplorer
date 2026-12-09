@@ -18,6 +18,7 @@ watch(mdAndUp, (isWide) => {
 		<AppSidebar v-model="drawerOpen" :permanent="mdAndUp" />
 		<AppTopBar @toggle-drawer="drawerOpen = !drawerOpen" />
 		<v-main class="d-flex flex-column">
+			<GraphTierBanner />
 			<div class="flex-grow-1">
 				<slot />
 			</div>

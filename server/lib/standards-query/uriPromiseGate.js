@@ -5,7 +5,8 @@
 // per standard the passport includes, one card per hub, one instance node where the graph has them.
 //
 //   runUriPromiseGate({ session, forgeAdapter, storeHandle }, callback) → callback('', { serviceFacts } | { unavailableReason })
-//   serviceFacts: { passport, manifestLabel, manifestUri, manifestByContentUri, standardVersionByName, decisionBlockHashListByStandard, uriMinter, resolvedUriCount }
+//   serviceFacts: { passport, graphTierFacts, manifestLabel, manifestUri, manifestByContentUri, standardVersionByName, decisionBlockHashListByStandard, uriMinter, resolvedUriCount, ownIriStandardList }
+//   ⟪odite P6⟫ graphTierFacts { graphTier, tierLabel, goldCertified } (graphTier.js): a graph whose passport graphName carries no declared tier prefix is unavailable, by name.
 // A sampled element is one that resolves in process: an element with over 200 siblings runs in the resolver's child because its answer mints every sibling, and
 // startup must not stall the API's event loop to prove a point a neighbour proves as well.
 
@@ -17,13 +18,18 @@ const DME_LIB_DIR_PATH = path.join(__dirname, '..', '..', '..', 'cli', 'lib.d', 
 const { readPassport } = require(path.join(DME_LIB_DIR_PATH, 'passportReader'));
 const { runCypherQuery } = require(path.join(DME_LIB_DIR_PATH, 'runCypherQuery'));
 const { uriMinterFor } = require('./uriMinter');
+const { readGraphTier } = require('./graphTier');
 
 const ELEMENT_CANDIDATE_COUNT = 25;
+const OWN_IRI_STANDARD_VERDICT = 'ownIriStandard';
 const IN_PROCESS_SIBLING_LIMIT = 200;
 // a family's first element, among families small enough to resolve in process (the resolver's limit is on siblings, read here from the same parentId)
 const ELEMENT_SAMPLE_CYPHER = `MATCH (n:ForgedNode {_source: $standardName}) WHERE NOT n:HubReference AND NOT n:StandardLayer AND n.stableId IS NOT NULL AND n.parentId IS NOT NULL
-	WITH n.parentId AS familyParentId, count(n) AS siblingCount, min(n.stableId) AS stableId WHERE siblingCount <= $siblingLimit
-	RETURN stableId ORDER BY stableId LIMIT $candidateCount`;
+	WITH n.parentId AS familyParentId, count(n) AS siblingCount, min(n.stableId) AS stableId
+	RETURN stableId ORDER BY (siblingCount > $siblingLimit), stableId LIMIT $candidateCount`;
+// TEMPORARY OVERRIDE (TQ, 2026-12-06, see isInProcessUri below): families over the limit are no longer filtered out, only sorted after the small ones, so a
+// standard whose every family is large (use cases 1.1: 223 under one root) still yields candidates. For a standard with 25 or more small families the
+// candidate list is exactly what the old filter gave.
 const CARD_SAMPLE_CYPHER = `MATCH (h:HubDefinition) CALL { WITH h MATCH (card:HubReference {hubName: h.hubName, referenceTier: 'property'}) RETURN card.stableId AS stableId ORDER BY stableId LIMIT 1 }
 	RETURN h.hubName AS hubName, h._source AS standardName, stableId`;
 const INSTANCE_SAMPLE_CYPHER = `MATCH (n:ForgedNode {role: 'DmeInstance'}) WITH n._source AS standardName, min(n.stableId) AS stableId RETURN standardName, stableId ORDER BY standardName`;
@@ -62,6 +68,22 @@ const readStoreFacts = ({ storeHandle, manifestRefId }) => {
 	return { manifestRow, standardVersionByName, decisionBlockHashListByStandard };
 };
 
+// ⟪odite P6⟫ which of a standard's candidate elements is its proof. The first that mints one of OUR URIs and resolves in process is proved. A standard whose
+// EVERY candidate carries another publisher's IRI (Dublin Core: http://purl.org/dc/terms/..., which edcUri refuses as an element path) promises no URI of ours,
+// so there is nothing of ours to prove: it is named, never sampled, and its rows go on carrying their own IRIs (uriMinter isOwnIri). Anything else is unprovable.
+//   elementProofFor({ candidateStableIdList, standardName, uriMinter, isInProcessUri }) → { stableId } | { verdictName: 'ownIriStandard' } | {}
+const elementProofFor = ({ candidateStableIdList, standardName, uriMinter, isInProcessUri }) => {
+	const mintedList = candidateStableIdList.map((stableId) => ({ stableId, minted: uriMinter.uriForNode({ stableId, standardName }) }));
+	const provable = mintedList.find(({ minted }) => minted.uri !== undefined && !minted.isOwnIri && isInProcessUri(minted.uri));
+	if (provable) {
+		return { stableId: provable.stableId };
+	}
+	if (mintedList.length > 0 && mintedList.every(({ minted }) => minted.isOwnIri === true)) {
+		return { verdictName: OWN_IRI_STANDARD_VERDICT };
+	}
+	return {};
+};
+
 const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => {
 	// the adapter's routeFor and resolveInProcess take the request path, the part after the base IRI, as the /edc/ route hands them
 	const pathOfUri = (uriText) => `/${uriText.slice(forgeAdapter.baseIri.length)}`;
@@ -79,6 +101,19 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 		next('', { ...args, passport: passportRead.passport });
 	}));
 
+	// ⟪odite P6⟫ what kind of graph this is, and whether the graph itself carries its gold certification
+	taskList.push((args, next) => readGraphTier({ session, graphName: args.passport.graphName, runCypherQuery }, (tierError, tierRead) => {
+		if (tierError) {
+			next(tierError, args);
+			return;
+		}
+		if (tierRead.refusalReason) {
+			next('skipRestOfPipe', { ...args, unavailableReason: tierRead.refusalReason });
+			return;
+		}
+		next('', { ...args, graphTierFacts: tierRead.graphTierFacts });
+	}));
+
 	taskList.push((args, next) => {
 		const storeFacts = readStoreFacts({ storeHandle, manifestRefId: args.passport.manifestRefId });
 		if (storeFacts.unavailableReason) {
@@ -91,9 +126,10 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 	// the samples: for each standard the first few elements, of which the first that resolves in process is proved
 	taskList.push((args, next) => {
 		const sampleList = [];
+		const ownIriStandardList = [];
 		const readStandard = (standardIndex) => {
 			if (standardIndex >= args.passport.standardsIncluded.length) {
-				next('', { ...args, sampleList });
+				next('', { ...args, sampleList, ownIriStandardList });
 				return;
 			}
 			const standardName = args.passport.standardsIncluded[standardIndex];
@@ -103,11 +139,21 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 					return;
 				}
 				// every standard proves an element by resolving it, CEDS included: a foreign-vocabulary row (uriMinter) proves nothing and is never the sample
-				const provableStableId = sampleResult.records.map((oneRecord) => oneRecord.get('stableId')).find((stableId) => {
-					const minted = args.uriMinter.uriForNode({ stableId, standardName });
-					return minted.uri !== undefined && !minted.isOwnIri && forgeAdapter.routeFor(pathOfUri(minted.uri)).routeName === 'inProcess';
+				const elementProof = elementProofFor({
+					candidateStableIdList: sampleResult.records.map((oneRecord) => oneRecord.get('stableId')),
+					standardName,
+					uriMinter: args.uriMinter,
+					// TEMPORARY OVERRIDE (TQ, 2026-12-06, odite P7: "Override the check or whatever. I want the new graph on demo."): an element routed to the
+					// resolver's child (a family over ELEMENT_SIBLING_COUNT_IN_PROCESS, e.g. use cases 1.1, 223 under one root) is accepted as the standard's sample.
+					// proveNext below does not resolve a non-inProcess sample at startup, so such a standard is sampled but not resolved. Bug report:
+					// educoreForge odite/P7/BUGREPORT-demoDeploy-120626.md, item on the speed limit acting as a correctness gate.
+					isInProcessUri: (uriText) => ['inProcess', 'wholeBlockChild'].includes(forgeAdapter.routeFor(pathOfUri(uriText)).routeName),
 				});
-				sampleList.push({ sampleKind: 'element', standardName, stableId: provableStableId });
+				if (elementProof.verdictName === OWN_IRI_STANDARD_VERDICT) {
+					ownIriStandardList.push(standardName);
+				} else {
+					sampleList.push({ sampleKind: 'element', standardName, stableId: elementProof.stableId });
+				}
 				readStandard(standardIndex + 1);
 			});
 		};
@@ -165,10 +211,11 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 			callback('', { unavailableReason: args.unavailableReason });
 			return;
 		}
-		const { passport, storeFacts, uriMinter, resolvedUriCount } = args;
+		const { passport, graphTierFacts, storeFacts, uriMinter, resolvedUriCount, ownIriStandardList } = args;
 		callback('', {
 			serviceFacts: {
 				passport,
+				graphTierFacts,
 				manifestLabel: storeFacts.manifestRow.publicLabel,
 				manifestUri: storeFacts.manifestRow.uri,
 				manifestByContentUri: storeFacts.manifestRow.uriByContent,
@@ -176,9 +223,10 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 				decisionBlockHashListByStandard: storeFacts.decisionBlockHashListByStandard,
 				uriMinter,
 				resolvedUriCount,
+				ownIriStandardList,
 			},
 		});
 	});
 };
 
-module.exports = { runUriPromiseGate };
+module.exports = { runUriPromiseGate, elementProofFor, OWN_IRI_STANDARD_VERDICT };

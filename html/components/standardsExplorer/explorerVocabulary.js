@@ -156,6 +156,7 @@ export const explorerComponentWords = Object.freeze({
 		allDownloadsText: 'All downloads ›',
 		loadingText: 'Looking for downloads…',
 		unreadTemplate: 'The downloads could not be read: {statusMsg}',
+		unpublishedText: 'Downloads are not yet published for this graph.',
 		noneText: 'No downloads for this standard in this graph.',
 		familyLinkTemplate: '{familyLinkText} ›',
 		familyAllTemplate: 'All downloads for {familyName}',
