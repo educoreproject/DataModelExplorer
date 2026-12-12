@@ -67,7 +67,12 @@ const isUseCaseStandard = (oneStandard) => oneStandard.standardKind === USE_CASE
 // (totals.hubStandardList), and each standard's judged mappings are shown per hub (hubMatchEdgeCountByHub).
 const hubNameList = computed(() => (standardListStore.standardInventory && standardListStore.standardInventory.totals.hubStandardList) || []);
 const hubNameText = computed(() => hubNameList.value.join(' and '));
+// ⟪EDUcoreDmeOntology finish, S3⟫ an ontology standard (its card's standardKind) is the graph's own model, never mapped to a hub
+const ONTOLOGY_STANDARD_KIND = 'ontology';
 const hubMappingTextFor = (oneStandard) => {
+	if (oneStandard.standardKind === ONTOLOGY_STANDARD_KIND) {
+		return 'the EDUcore model of this graph';
+	}
 	const edgeCountByHub = oneStandard.hubMatchEdgeCountByHub || {};
 	const mappedHubNameList = hubNameList.value.filter((hubName) => edgeCountByHub[hubName] > 0);
 	if (mappedHubNameList.length === 0) {
