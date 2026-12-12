@@ -345,6 +345,14 @@ const SEARCH_MODE_LEG_LIST_BY_NAME = Object.freeze({
 });
 const SEARCH_RRF_CONSTANT = 60;
 const SEARCH_LEG_WINDOW_SIZE = 100;
+// ⟪EDUcoreDmeOntology finish, S3⟫ the embedText leg ranks DmeEmbedText nodes and returns the ForgedNode each describes (a
+// text describes 1.5 nodes on average, a node has 2.2 texts). Unfiltered, it asks the text index for
+// EMBED_TEXT_WINDOW_FACTOR x the node window, so that after a node's texts collapse to its best one and the layer and
+// excluded standards drop out, the node window is still full: measured on both S3 graphs (40 queries each, ontology
+// excluded), a text window of 100 left fewer than 100 nodes in 6 and 7 queries (minimum 82); 200 never did (minimum 192).
+// A search that NAMES its standards does not use the index at all (lib/hybridRetrieval.js): it scores every text of
+// those standards' nodes, so no window can lose a small standard to the post-top-k filter.
+const EMBED_TEXT_WINDOW_FACTOR = 2;
 // what each score on a search row is measured in, said once and carried in every search payload
 const SEARCH_SCORE_UNIT_BY_FIELD = Object.freeze({
 	fusedScore: `reciprocal rank fusion: the sum, over the legs that found the node, of 1 / (${SEARCH_RRF_CONSTANT} + rank); comparable only within one result`,
@@ -517,6 +525,7 @@ module.exports = Object.freeze({
 	SEARCH_OVER_FETCH_CAP,
 	SEARCH_MODE_LEG_LIST_BY_NAME,
 	SEARCH_RRF_CONSTANT,
+	EMBED_TEXT_WINDOW_FACTOR,
 	SEARCH_LEG_WINDOW_SIZE,
 	SEARCH_SCORE_UNIT_BY_FIELD,
 	EXPLORE_ENTRY_IDENTITY_FIELD,
