@@ -36,11 +36,21 @@ taskList.push((args, next) => harness.runQuery("MATCH (card:StandardDefinition {
 		next(err, args);
 		return;
 	}
-	if (!rowList.length || rowList[0].standardKind !== 'ontology') {
-		next(`this test needs a graph holding ${ONTOLOGY_SOURCE} as an ontology standard; this graph's card: ${JSON.stringify(rowList)}`, args);
+	if (rowList.length && rowList[0].standardKind !== 'ontology') {
+		next(`${ONTOLOGY_SOURCE}'s card here is not an ontology card: ${JSON.stringify(rowList)}`, args);
 		return;
 	}
-	next('', args);
+	if (rowList.length) {
+		next('', args);
+		return;
+	}
+	// a graph without the ontology (the demo copy): the phrase has nothing to find, and a search naming the ontology is refused
+	// by name, which is all this graph can show
+	harness.runVerb(['-search', PHRASE_TEXT, `--standard=${ONTOLOGY_SOURCE}`], (verbError, verbResult) => {
+		const refusalPayload = (verbResult && verbResult.parsedStdout) || {};
+		assert(`no ${ONTOLOGY_SOURCE} on this graph: a search naming it is refused by name (${refusalPayload.refusalName})`, !verbError && typeof refusalPayload.refusalName === 'string' && refusalPayload.refusalName.length > 0, JSON.stringify(refusalPayload).slice(0, 200));
+		next('skipRestOfPipe', args);
+	});
 }));
 taskList.push((args, next) => harness.runQuery('MATCH (n:ForgedNode {_source: $source}) WHERE any(word IN $wordList WHERE toLower(n.name) CONTAINS word) RETURN collect(n.name) AS nameList', { source: ONTOLOGY_SOURCE, wordList: PHRASE_WORD_LIST }, (err, rowList) => next(err, { ...args, namedTermList: rowList && rowList[0].nameList })));
 taskList.push((args, next) => harness.runVerb(['-search', PHRASE_TEXT, `--standard=${ONTOLOGY_SOURCE}`], (err, verbResult) => next(err, { ...args, withTextPayload: verbResult.parsedStdout })));
@@ -68,4 +78,4 @@ taskList.push((args, next) => {
 	assert(`(c) twin: without the text leg ${TARGET_STABLE_ID} is NOT in the first ${TOP_COUNT}`, Array.isArray(twinPayload && twinPayload.resultList) && !twinTopList.includes(TARGET_STABLE_ID), JSON.stringify(twinTopList));
 	next('', args);
 });
-harness.pipeRunner(taskList.getList(), {}, (pipeError) => harness.finish(pipeError));
+harness.pipeRunner(taskList.getList(), {}, (pipeError) => harness.finish(pipeError === 'skipRestOfPipe' ? '' : pipeError));
