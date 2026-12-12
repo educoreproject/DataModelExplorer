@@ -34,7 +34,7 @@ const { LAYER_LABEL, notLayerNodeText } = require('./lib/layerScope');
 // element lookups (a citation bears the cited element's name), and its own edges' properties are shown by explore
 const { useCaseNodeText, notUseCaseNodeText } = require('./lib/useCaseScope');
 // ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard (its card's standardKind) is out of the data populations unless named
-const { resolveOntologySourceList, andNotOntologyNodeTextFor, searchExcludedSourceListFor } = require('./lib/ontologyScope');
+const { resolveOntologySourceList, andNotOntologyNodeTextFor, whereNotOntologyNodeTextFor, searchExcludedSourceListFor } = require('./lib/ontologyScope');
 const { NATIVE_IDENTIFIER_DECLARATION_CYPHER, nativeIdentifierDeclarationVerdictFor, nativeIdentifierPropertyNameListOf } = require('./lib/nativeIdentifier');
 // ⟪lane BM25⟫ the search's legs (keyword BM25, vector), their graph checks and their fusion: one module for both search verbs
 const { searchLegListFor, resolveSearchIndexes, searchAndFuse } = require('./lib/hybridRetrieval');
@@ -1426,8 +1426,11 @@ const getStats = (session, callback) => {
 	// its mapping lives on one of its HAS_INSTANCE instances (the bridges fan verdicts out there).
 	// W-D-9 (A10 excludeHub): the hub's own properties are counted apart, never in the denominator.
 	taskList.push((args, next) => resolveHubList(session, mergeArgs(args, next, 'hubInventory')));
+	// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard's properties are a model of the graph, not data awaiting mapping:
+	// they are out of the coverage figure (bySource and byRole above still count its nodes)
+	taskList.push((args, next) => resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList')));
 	taskList.push((args, next) => runCypherQuery(session, `
-		MATCH (f:ForgedNode {role: 'DmeProperty'})
+		MATCH (f:ForgedNode {role: 'DmeProperty'})${whereNotOntologyNodeTextFor('f', args.ontologySourceList)}
 		WITH f, f._source IN $hubSourceList AS isHubProperty,
 		     ((f)-->(:HubReference) OR (f)-[:HAS_INSTANCE]->(:ForgedNode)-->(:HubReference)) AS isMapped,
 		     EXISTS { MATCH (f)-[:HAS_INSTANCE*0..1]->(:ForgedNode)-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)

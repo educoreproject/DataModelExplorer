@@ -19,6 +19,7 @@
 //   ontologySourceListOf(standardCardList)            -> { ontologySourceList } | { refusalText } (pure)
 //   resolveOntologySourceList(session, callback(errorText, ontologySourceList))
 //   andNotOntologyNodeTextFor(variableName, ontologySourceList) -> '' | ` AND NOT <v>._source IN ['...']` (pure)
+//   whereNotOntologyNodeTextFor(variableName, ontologySourceList) -> '' | ` WHERE NOT <v>._source IN ['...']` (pure; for a MATCH with no WHERE)
 //   searchExcludedSourceListFor({ namedSourceList, ontologySourceList }) -> the sources a search leaves out (pure)
 //
 // Async style: callback(errString, result); the driver's promises are met only in ./runCypherQuery.
@@ -78,6 +79,7 @@ const andNotOntologyNodeTextFor = (variableName, ontologySourceList) => {
 	});
 	return ` AND NOT ${variableName}._source IN [${ontologySourceList.map((sourceKey) => `'${sourceKey}'`).join(', ')}]`;
 };
+const whereNotOntologyNodeTextFor = (variableName, ontologySourceList) => andNotOntologyNodeTextFor(variableName, ontologySourceList).replace(/^ AND /, ' WHERE ');
 
 // a search that names its standards searches exactly those (an ontology among them included); one that names none leaves the
 // ontology standards out
@@ -95,5 +97,6 @@ module.exports = Object.freeze({
 	ontologySourceListOf,
 	resolveOntologySourceList,
 	andNotOntologyNodeTextFor,
+	whereNotOntologyNodeTextFor,
 	searchExcludedSourceListFor,
 });

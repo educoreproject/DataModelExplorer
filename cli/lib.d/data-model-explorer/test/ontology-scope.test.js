@@ -6,7 +6,8 @@
 // and the use-case card the demo graph carries), and a stub session for the one query the module runs.
 //   (a) the ontology standard is the card whose standardKind is the rule's word; the data and use-case cards are not
 //   (b) a graph with no ontology card gives an empty list, and every fragment for it is EMPTY TEXT (the byte-identity promise)
-//   (c) with an ontology card, the fragment keeps that _source out, written as a literal on the caller's variable
+//   (c) with an ontology card, the fragment keeps that _source out, written as a literal on the caller's variable (the AND form
+//       and the WHERE form, for a MATCH that has no WHERE of its own)
 //   (d) a card lacking sourceKey or standardKind, and an ontology sourceKey that cannot be a literal, are refused by name
 //   (e) a search that names its standards excludes nothing (an ontology named is searched); one that names none excludes the ontology
 //   (f) resolveOntologySourceList reads the cards through the session and answers the list (and refuses as (d) does)
@@ -43,14 +44,15 @@ const conjunctList = [
 	}],
 	['b_noOntologyCardMeansEmptyFragments', (scope, done) => {
 		const verdict = scope.ontologySourceListOf([DATA_CARD, USE_CASE_CARD]);
-		const fragmentText = scope.andNotOntologyNodeTextFor('f', verdict.ontologySourceList || ['notResolved']);
+		const fragmentText = scope.andNotOntologyNodeTextFor('f', verdict.ontologySourceList || ['notResolved']) + scope.whereNotOntologyNodeTextFor('f', verdict.ontologySourceList || ['notResolved']);
 		const excluded = scope.searchExcludedSourceListFor({ namedSourceList: null, ontologySourceList: verdict.ontologySourceList || ['notResolved'] });
 		done(JSON.stringify(verdict.ontologySourceList) === '[]' && fragmentText === '' && excluded.length === 0, JSON.stringify({ verdict, fragmentText, excluded }));
 	}],
 	['c_theFragmentKeepsTheOntologyOut', (scope, done) => {
 		const verdict = scope.ontologySourceListOf([ONTOLOGY_CARD, DATA_CARD]);
 		const fragmentText = scope.andNotOntologyNodeTextFor('os', verdict.ontologySourceList || []);
-		done(fragmentText === " AND NOT os._source IN ['EDUcoreDmeOntology']", JSON.stringify(fragmentText));
+		const whereText = scope.whereNotOntologyNodeTextFor('f', verdict.ontologySourceList || []);
+		done(fragmentText === " AND NOT os._source IN ['EDUcoreDmeOntology']" && whereText === " WHERE NOT f._source IN ['EDUcoreDmeOntology']", JSON.stringify([fragmentText, whereText]));
 	}],
 	['d_incompleteOrUnquotableCardsAreRefusedByName', (scope, done) => {
 		const noKind = scope.ontologySourceListOf([DATA_CARD, { sourceKey: 'Mystery', standardKind: null }]);
