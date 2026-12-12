@@ -33,6 +33,8 @@ const { LAYER_LABEL, notLayerNodeText } = require('./lib/layerScope');
 // ⟪use-case forge Phase 5, 2026-10-30⟫ a USE-CASE node (a case, a story, a citation…) is not a data element: kept out of the
 // element lookups (a citation bears the cited element's name), and its own edges' properties are shown by explore
 const { useCaseNodeText, notUseCaseNodeText } = require('./lib/useCaseScope');
+// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard (its card's standardKind) is out of the data populations unless named
+const { resolveOntologySourceList, andNotOntologyNodeTextFor, searchExcludedSourceListFor } = require('./lib/ontologyScope');
 const { NATIVE_IDENTIFIER_DECLARATION_CYPHER, nativeIdentifierDeclarationVerdictFor, nativeIdentifierPropertyNameListOf } = require('./lib/nativeIdentifier');
 // ⟪lane BM25⟫ the search's legs (keyword BM25, vector), their graph checks and their fusion: one module for both search verbs
 const { searchLegListFor, resolveSearchIndexes, searchAndFuse } = require('./lib/hybridRetrieval');
@@ -1331,15 +1333,16 @@ const unmappedFields = (session, params, callback) => {
 			callback('', standardFilter.refusal);
 			return;
 		}
-		resolveHubList(session, (hubError, hubInventory) => {
-			if (hubError) {
-				callback(hubError);
+		resolveHubList(session, (hubError, hubInventory) => resolveOntologySourceList(session, (ontologyError, ontologySourceList) => {
+			if (hubError || ontologyError) {
+				callback(hubError || ontologyError);
 				return;
 			}
 			const hubSourceList = hubSourceListOf(hubInventory.hubList);
+			// a named standard is listed whatever its kind; with none named, an ontology standard is not data awaiting mapping
 			runCypherQuery(session, `
 				MATCH (f:ForgedNode {role: 'DmeProperty'})
-				WHERE ($sourceList IS NULL OR f._source IN $sourceList)
+				WHERE ($sourceList IS NULL OR f._source IN $sourceList)${andNotOntologyNodeTextFor('f', searchExcludedSourceListFor({ namedSourceList: standardFilter.sourceList, ontologySourceList }))}
 				  AND ${hubPolicyPropertyFilter()}
 				  // ANY edge into a HubReference counts (only match edges point at hubs), so an element mapped by a
 				  // relation type this reader does not know is never reported as unmapped
@@ -1375,7 +1378,7 @@ const unmappedFields = (session, params, callback) => {
 					hubStandardList: hubSourceList,
 				});
 			});
-		});
+		}));
 	});
 };
 
