@@ -34,10 +34,10 @@ const { LAYER_LABEL, notLayerNodeText } = require('./lib/layerScope');
 // element lookups (a citation bears the cited element's name), and its own edges' properties are shown by explore
 const { useCaseNodeText, notUseCaseNodeText } = require('./lib/useCaseScope');
 // ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard (its card's standardKind) is out of the data populations unless named
-const { resolveOntologySourceList, andNotOntologyNodeTextFor, whereNotOntologyNodeTextFor, searchExcludedSourceListFor } = require('./lib/ontologyScope');
+const { resolveOntologySourceList, andNotOntologyNodeTextFor, whereNotOntologyNodeTextFor, searchExcludedSourceListFor, ontologySearchModeFor } = require('./lib/ontologyScope');
 const { NATIVE_IDENTIFIER_DECLARATION_CYPHER, nativeIdentifierDeclarationVerdictFor, nativeIdentifierPropertyNameListOf } = require('./lib/nativeIdentifier');
 // ⟪lane BM25⟫ the search's legs (keyword BM25, vector), their graph checks and their fusion: one module for both search verbs
-const { searchLegListFor, resolveSearchIndexes, searchAndFuse } = require('./lib/hybridRetrieval');
+const { searchLegListFor, resolveSearchIndexes, resolveLegIndexes, searchAndFuse } = require('./lib/hybridRetrieval');
 // W-D-1 (campaign P0, 2026-10-06): a refusal about the INPUT answers callback('', refusalFor(...)) and reaches stdout as
 // JSON with exit 0; an ERROR (the tool could not run) stays callback(errorText) -> stderr, exit 1 (supervisor ruling 1)
 const {
@@ -274,6 +274,10 @@ const RAW_CYPHER_ROW_CAP = 1000;
 // standard still fills it, and answers the §14 envelope. totalRowCount counts the distinct nodes the legs found inside
 // their windows (overFetchWindow each), the most the search can say; a short filtered page says so in shortPageNote.
 
+// ⟪S3⟫ said whenever the ontology rule ran a mode other than the one asked
+const ontologyTextLegNoteFor = ({ searchMode, searchModeRun, sourceList }) =>
+	`${sourceList.join(', ')} ${sourceList.length > 1 ? 'are ontology standards' : 'is an ontology standard'} (its card's standardKind): searchMode ${searchMode} ran as ${searchModeRun}, adding the embedText leg over its terms' embedded texts, definitions among them, so a phrase from a definition finds its term; name searchMode keyword or vector to run one leg`;
+
 // searchModeRefusalFor — '' when the mode names a leg list, else the refusal (with the valid modes)
 const searchModeRefusalFor = (verbName, searchMode) =>
 	searchLegListFor(searchMode) ? '' : refusalFor(verbName, 'invalidSearchMode', `${verbName} searchMode '${searchMode}' is not one of ${Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME).join(', ')}: hybrid fuses the keyword (BM25) and vector legs, keyword and vector run one; hybridWithText adds the embedText leg (each node's embedded texts, definitions among them), embedText runs it alone`, Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME));
@@ -318,6 +322,21 @@ const searchAllStandards = (session, query, config, params, callback) => {
 		}
 		resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList'));
 	});
+	// ⟪EDUcoreDmeOntology finish, S3⟫ a search naming only ontology standards in the default mode also runs the embedText leg
+	// (ontologyScopeRule.json); the added leg's index is checked here, the mode's own legs were checked above
+	taskList.push((args, next) => {
+		if (args.searchIndexes.refusal || args.standardFilter.refusal) {
+			next('', args);
+			return;
+		}
+		const searchModeRun = ontologySearchModeFor({ searchMode: params.searchMode, namedSourceList: args.standardFilter.sourceList, ontologySourceList: args.ontologySourceList });
+		const addedLegNameList = searchLegListFor(searchModeRun).filter((legName) => !searchLegListFor(params.searchMode).includes(legName));
+		if (!addedLegNameList.length) {
+			next('', { ...args, searchModeRun });
+			return;
+		}
+		resolveLegIndexes({ session, verbName: 'search', legNameList: addedLegNameList }, (indexError, addedIndexes) => (indexError ? next(indexError, args) : next('', { ...args, searchModeRun, searchIndexes: { ...args.searchIndexes, ...addedIndexes } })));
+	});
 	taskList.push((args, next) => {
 		if (args.searchIndexes.refusal || args.standardFilter.refusal) {
 			next('', args);
@@ -326,7 +345,7 @@ const searchAllStandards = (session, query, config, params, callback) => {
 		const { sourceList } = args.standardFilter;
 		const overFetchWindow = sourceList ? Math.min(SEARCH_PAGE_SIZE * SEARCH_OVER_FETCH_FACTOR, SEARCH_OVER_FETCH_CAP) : SEARCH_LEG_WINDOW_SIZE;
 		const excludedSourceList = searchExcludedSourceListFor({ namedSourceList: sourceList, ontologySourceList: args.ontologySourceList });
-		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: overFetchWindow, sourceList, excludedSourceList, vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName, embedTextIndexName: args.searchIndexes.embedTextIndexName }, (searchError, searchResult) =>
+		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: args.searchModeRun, legWindowSize: overFetchWindow, sourceList, excludedSourceList, vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName, embedTextIndexName: args.searchIndexes.embedTextIndexName }, (searchError, searchResult) =>
 			searchError ? next(searchError, args) : next('', { ...args, overFetchWindow, searchResult }));
 	});
 
@@ -357,6 +376,7 @@ const searchAllStandards = (session, query, config, params, callback) => {
 			scoreUnitByField: searchScoreUnitByFieldFor(Object.keys(legHitCountByName)),
 			overFetchWindow: args.overFetchWindow,
 			...familyExpansionFieldsFor(args.standardFilter),
+			...(args.searchModeRun !== params.searchMode ? { searchModeRun: args.searchModeRun, ontologyTextLegNote: ontologyTextLegNoteFor({ searchMode: params.searchMode, searchModeRun: args.searchModeRun, sourceList }) } : {}),
 		};
 		if (sourceList && resultList.length < SEARCH_PAGE_SIZE) {
 			searchPayload.shortPageNote = `only ${resultList.length} of the nodes the search legs found within their ${args.overFetchWindow}-node windows belong to ${sourceList.join(', ')}; the page is short, not the standard`;

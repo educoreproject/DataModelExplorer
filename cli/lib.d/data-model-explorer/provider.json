@@ -28,7 +28,7 @@
 								"hybridWithText",
 								"embedText"
 							],
-							"description": "Optional (default hybrid): hybrid fuses the keyword (BM25) and vector legs; keyword runs only the exact-word leg (no embedding); vector runs only the meaning leg; hybridWithText adds a third leg over each element's embedded texts (its name, description and definition, each embedded on its own), so a phrase from a definition finds the element; embedText runs that leg alone. Any other value is refused by name.",
+							"description": "Optional (default hybrid): hybrid fuses the keyword (BM25) and vector legs; keyword runs only the exact-word leg (no embedding); vector runs only the meaning leg; hybridWithText adds a third leg over each element's embedded texts (its name, description and definition, each embedded on its own), so a phrase from a definition finds the element; embedText runs that leg alone. A search whose standard is an ontology (its card's standardKind; the payload then carries searchModeRun and ontologyTextLegNote) runs hybrid as hybridWithText. Any other value is refused by name.",
 							"default": "hybrid"
 						}
 					},

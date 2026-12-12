@@ -21,6 +21,9 @@
 //   andNotOntologyNodeTextFor(variableName, ontologySourceList) -> '' | ` AND NOT <v>._source IN ['...']` (pure)
 //   whereNotOntologyNodeTextFor(variableName, ontologySourceList) -> '' | ` WHERE NOT <v>._source IN ['...']` (pure; for a MATCH with no WHERE)
 //   searchExcludedSourceListFor({ namedSourceList, ontologySourceList }) -> the sources a search leaves out (pure)
+//   ontologySearchModeFor({ searchMode, namedSourceList, ontologySourceList }) -> the mode the search runs (pure; S3): a search
+//       naming ONLY ontology standards runs searchModeWhenOntologyNamedByMode[searchMode] when the rule file maps that mode
+//       (hybrid -> hybridWithText: the embedText leg finds a term by a phrase of its definition); any other search runs its mode
 //
 // Async style: callback(errString, result); the driver's promises are met only in ./runCypherQuery.
 
@@ -31,6 +34,10 @@ if (!ontologyScopeRule || typeof ontologyScopeRule.standardKind !== 'string' || 
 	throw new Error('ontologyScope: lib/ontologyScopeRule.json declares no standardKind; the DME cannot tell an ontology standard from a data standard');
 }
 const ONTOLOGY_STANDARD_KIND = ontologyScopeRule.standardKind;
+const SEARCH_MODE_WHEN_ONTOLOGY_NAMED_BY_MODE = ontologyScopeRule.searchModeWhenOntologyNamedByMode;
+if (!SEARCH_MODE_WHEN_ONTOLOGY_NAMED_BY_MODE || typeof SEARCH_MODE_WHEN_ONTOLOGY_NAMED_BY_MODE !== 'object' || Object.values(SEARCH_MODE_WHEN_ONTOLOGY_NAMED_BY_MODE).some((modeName) => typeof modeName !== 'string')) {
+	throw new Error('ontologyScope: lib/ontologyScopeRule.json declares no searchModeWhenOntologyNamedByMode { mode: mode }; the DME cannot say how a search naming an ontology runs');
+}
 
 const STANDARD_CARD_LIST_CYPHER = 'MATCH (card:StandardDefinition) RETURN card.sourceKey AS sourceKey, card.standardKind AS standardKind ORDER BY sourceKey';
 
@@ -90,6 +97,14 @@ const searchExcludedSourceListFor = ({ namedSourceList, ontologySourceList }) =>
 	return namedSourceList ? [] : ontologySourceList.slice();
 };
 
+const ontologySearchModeFor = ({ searchMode, namedSourceList, ontologySourceList }) => {
+	if (!Array.isArray(ontologySourceList)) {
+		throw new Error(`ontologyScope.ontologySearchModeFor: ontologySourceList must be a list; got ${JSON.stringify(ontologySourceList)}`);
+	}
+	const namesOnlyOntology = Array.isArray(namedSourceList) && namedSourceList.length > 0 && namedSourceList.every((sourceName) => ontologySourceList.includes(sourceName));
+	return namesOnlyOntology && Object.prototype.hasOwnProperty.call(SEARCH_MODE_WHEN_ONTOLOGY_NAMED_BY_MODE, searchMode) ? SEARCH_MODE_WHEN_ONTOLOGY_NAMED_BY_MODE[searchMode] : searchMode;
+};
+
 module.exports = Object.freeze({
 	ONTOLOGY_STANDARD_KIND,
 	STANDARD_CARD_LIST_CYPHER,
@@ -99,4 +114,5 @@ module.exports = Object.freeze({
 	andNotOntologyNodeTextFor,
 	whereNotOntologyNodeTextFor,
 	searchExcludedSourceListFor,
+	ontologySearchModeFor,
 });

@@ -320,6 +320,15 @@ const resolveSearchIndexes = ({ session, verbName, searchMode }, callback) => {
 		callback(`hybridRetrieval.resolveSearchIndexes: searchMode '${searchMode}' is not one of ${Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME).join(', ')}`);
 		return;
 	}
+	resolveLegIndexes({ session, verbName, legNameList }, callback);
+};
+// resolveLegIndexes — the checks of the named legs (S3: the ontology rule adds a leg after the mode's own were checked)
+const resolveLegIndexes = ({ session, verbName, legNameList }, callback) => {
+	const uncheckableList = legNameList.filter((legName) => !INDEX_CHECK_BY_LEG[legName]);
+	if (uncheckableList.length) {
+		callback(`hybridRetrieval.resolveLegIndexes: no index check for leg(s) ${uncheckableList.join(', ')}`);
+		return;
+	}
 	const taskList = new taskListPlus();
 	legNameList.forEach((legName) => {
 		taskList.push((args, next) => {
@@ -350,5 +359,6 @@ const searchAndFuse = (searchSpecification, callback) => {
 
 module.exports = {
 	resolveSearchIndexes,
+	resolveLegIndexes,
 	searchAndFuse, searchLegListFor, embedQueryText, escapeLuceneQueryText, keywordQueryTextFor, fuseRankedLegs, checkFulltextIndex, runSearchLegs, KEYWORD_LEG_CYPHER, VECTOR_LEG_CYPHER, FULLTEXT_INDEX_CYPHER, LUCENE_SPECIAL_CHARACTER_PATTERN,
 	LEG_RUNNER_BY_NAME, EMBED_TEXT_LEG_INDEX_CYPHER, EMBED_TEXT_LEG_EXACT_CYPHER, checkEmbedTextIndex, INDEX_CHECK_BY_LEG };
