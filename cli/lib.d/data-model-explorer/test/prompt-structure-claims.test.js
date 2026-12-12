@@ -6,6 +6,10 @@
 // HAS_OPTION_SET in SIF). Each structural claim the paragraph now makes is checked against the live graph, so a forge
 // change that falsifies one reddens here first (campaign P3 restated the SIF, instance and rationale claims for its graph;
 // the prompt edits are evidence/P3/applyPromptEditsAtMerge.py in educoreForge, applied at the merge).
+// ⟪EDUcoreDmeOntology finish S1, 2026-12-12⟫ the <graph_model> block: one row per sentence that states a fact about the graph. The
+// counting recipe is run as the block words it and must equal the question set's judgmentCount figure (server/test/askMiloQuestionSet/
+// questionSet.json, its own Cypher); a guard row runs it without the standard in the key, which must equal it too: the day they differ,
+// the standard in the key is doing work and we want to know.
 //
 //   node cli/lib.d/data-model-explorer/test/prompt-structure-claims.test.js
 
@@ -13,6 +17,8 @@ const path = require('path');
 const fs = require('fs');
 const harness = require('./lib/liveGraphHarness')({ gateTitle: 'W-D-16 every structural claim in the prompt holds on the live graph' });
 const { assert, runQuery, finish, taskListPlus, pipeRunner } = harness;
+const QUESTION_SET = JSON.parse(fs.readFileSync(path.join(harness.codeRootPath, 'server', 'test', 'askMiloQuestionSet', 'questionSet.json'), 'utf8'));
+const figureCypherFor = (figureName) => QUESTION_SET.figureList.find((oneFigure) => oneFigure.figureName === figureName).figureCypher;
 const promptText = fs.readFileSync(path.join(harness.codeRootPath, '..', 'configs', 'instanceSpecific', '_globalPrompts', 'DataModelExplorer.ini'), 'utf8');
 
 // claim text in the prompt -> the Cypher count that must be zero (or positive) for the claim to hold
@@ -29,12 +35,33 @@ const PROMPT_CLAIM_LIST = [
 	{ claimText: 'They never carry mappings: the INSTANCE nodes that carry SIF\'s and PESC\'s mappings are DmeInstance', countCypher: "MATCH (:ForgedNode {role: 'DmeSupport'})-[r:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->() RETURN count(r) AS claimCount", expectation: 'zero' },
 	{ claimText: 'the INSTANCE nodes that carry SIF\'s and PESC\'s mappings are DmeInstance', countCypher: "MATCH (:ForgedNode {role: 'DmeInstance'})-[r:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->() RETURN count(r) AS claimCount", expectation: 'positive' },
 	{ claimText: 'mappingRationale — on judged edges, the judge\'s own stated reason', countCypher: "MATCH ()-[r:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->() WHERE r.mappingKind = 'inferred' AND r.mappingRationale IS NOT NULL RETURN count(r) AS claimCount", expectation: 'positive' },
+	// ⟪S1⟫ <graph_model>
+	{ claimText: "count distinct (the element's _source, coalesce(edge.judgedSubjectStableId, element.stableId), hub concept)", countCypher: 'MATCH (e)-[r:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->(h) WITH DISTINCT e._source AS standard, coalesce(r.judgedSubjectStableId, e.stableId) AS judged, h RETURN count(*) AS claimCount', expectation: 'equalsFigure', figureName: 'judgmentCount' },
+	{ claimText: "count distinct (the element's _source, coalesce(edge.judgedSubjectStableId, element.stableId), hub concept)", countCypher: 'MATCH (e)-[r:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->(h) WITH DISTINCT coalesce(r.judgedSubjectStableId, e.stableId) AS judged, h RETURN count(*) AS claimCount', expectation: 'equalsFigure', figureName: 'judgmentCount' },
+	{ claimText: 'A copied edge carries judgedSubjectStableId, the stableId of the element that was judged.', countCypher: 'MATCH ()-[r:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->() WHERE r.judgedSubjectStableId IS NOT NULL RETURN count(r) AS claimCount', expectation: 'positive' },
+	{ claimText: 'Each :UsagePattern node holds a question, the Cypher that answers it (cypher) and a caveat', countCypher: 'MATCH (c:UsagePattern) WHERE c.question IS NOT NULL AND c.cypher IS NOT NULL AND c.caveat IS NOT NULL RETURN count(c) AS claimCount', expectation: 'positive' },
+	{ claimText: 'A meaning is one of three kinds, in referenceTier: term, property or value.', countCypher: "MATCH (h:HubReference) WHERE h.referenceTier IS NULL OR NOT h.referenceTier IN ['term', 'property', 'value'] RETURN count(h) AS claimCount", expectation: 'zero' },
+	{ claimText: 'edc:cites is a use case pointing at an element and claims no shared meaning.', countCypher: "MATCH ()-[r:DECLARED_CORRESPONDENCE {sourcePredicate: 'edc:cites'}]->() RETURN count(r) AS claimCount", expectation: 'positive' },
+	{ claimText: 'edc:revisedAs links two editions of one row of the same standard.', countCypher: "MATCH ()-[r:DECLARED_CORRESPONDENCE {sourcePredicate: 'edc:revisedAs'}]->() RETURN count(r) AS claimCount", expectation: 'positive' },
 ];
+const EXPECTATION_HOLDS_BY_NAME = {
+	zero: (claimCount) => claimCount === 0,
+	positive: (claimCount) => claimCount > 0,
+	equalsFigure: (claimCount, figureCount) => typeof figureCount === 'number' && claimCount === figureCount,
+};
 const taskList = new taskListPlus();
-PROMPT_CLAIM_LIST.forEach(({ claimText, countCypher, expectation }) => taskList.push((args, next) => runQuery(countCypher, {}, (err, rowList) => {
+PROMPT_CLAIM_LIST.forEach(({ claimText, countCypher, expectation, figureName }) => taskList.push((args, next) => runQuery(countCypher, {}, (err, rowList) => {
 	if (err) { next(err, args); return; }
 	const claimCount = rowList[0].claimCount;
-	assert(`the prompt says "${claimText.slice(0, 70)}" and the graph agrees (${expectation}: ${claimCount})`, promptText.includes(claimText) && (expectation === 'zero' ? claimCount === 0 : claimCount > 0));
-	next('', args);
+	const assertClaim = (figureCount) => {
+		const figureText = figureName ? `, ${figureName} ${figureCount}` : '';
+		assert(`the prompt says "${claimText.slice(0, 70)}" and the graph agrees (${expectation}: ${claimCount}${figureText})`, promptText.includes(claimText) && EXPECTATION_HOLDS_BY_NAME[expectation](claimCount, figureCount));
+		next('', args);
+	};
+	if (expectation !== 'equalsFigure') { assertClaim(); return; }
+	runQuery(figureCypherFor(figureName), {}, (figureError, figureRowList) => {
+		if (figureError) { next(figureError, args); return; }
+		assertClaim(figureRowList[0][figureName]);
+	});
 })));
 pipeRunner(taskList.getList(), {}, (err) => finish(err));
