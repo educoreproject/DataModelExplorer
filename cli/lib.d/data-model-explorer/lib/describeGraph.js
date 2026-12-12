@@ -240,8 +240,10 @@ const renderCard = ({ passport, readerContractSha256, recipe, blocks, blockTotal
 	lines.push(`Embeddings: ${passport.embeddingBasis ? passport.embeddingBasis : `${passport.embeddingModelVersion} × ${passport.embeddingDims}`} · vector indexes ${passport.vectorIndexNameList.join(', ') || 'none'}`);
 	lines.push(`Judges: ${passport.judgeIdentityList.join(', ') || 'none'} · renderers ${passport.rendererVersionList.join(', ') || 'none'}`);
 	lines.push(`Content: ${passport.contentNodeCount} nodes · ${passport.contentEdgeCount} edges · ${passport.standardCount} standards (${passport.standardsIncluded.join(', ')})`);
-	lines.push(`Meaning: ${passport.meaningBearingEdgeCount} meaning-bearing edges · trustworthy ${flag(passport.trustworthyForMeaning)} (${passport.trustBasis}) — ${passport.trustNote}`);
-	lines.push(`  breakdown: ${passport.meaningTierBreakdown.map((oneRow) => `${oneRow.edgeType} ${oneRow.mappingKind || oneRow.provenanceTier}${oneRow.mappingSource ? ` ${oneRow.mappingSource}` : ''} ${oneRow.tierCount}`).join(' · ')}`);
+	// ⟪EDUcoreDmeOntology finish, S2⟫ the passport's figures, rendered, never recomputed; the words say what they count (the forge's
+	// passport-writer leaves citations out of the DECLARED_CORRESPONDENCE rows on purpose: their objectSource names no hub)
+	lines.push(`Meaning: ${passport.meaningBearingEdgeCount} meaning-bearing edges, as the passport defines them (every edge with a mappingKind plus every other edge with a non-structural provenanceTier; wider than the match edges) · trustworthy ${flag(passport.trustworthyForMeaning)} (${passport.trustBasis}) — ${passport.trustNote}`);
+	lines.push(`  breakdown (its DECLARED_CORRESPONDENCE rows are declarations into a hub; citations, whose objectSource names no hub, are not counted): ${passport.meaningTierBreakdown.map((oneRow) => `${oneRow.edgeType} ${oneRow.mappingKind || oneRow.provenanceTier}${oneRow.mappingSource ? ` ${oneRow.mappingSource}` : ''} ${oneRow.tierCount}`).join(' · ')}`);
 	lines.push(`Recipe identity: ${passport.recipeName} · hash ${shortText(passport.recipeHash, 12)}`);
 	lines.push(`Previous build: ${passport.previousManifestRefIdBasis}`);
 	lines.push(`Framework: ${passport.frameworkFingerprint ? shortText(passport.frameworkFingerprint, 12) : passport.frameworkFingerprintBasis}`);
