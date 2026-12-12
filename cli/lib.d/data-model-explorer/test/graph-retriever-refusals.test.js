@@ -99,7 +99,7 @@ const SEARCH_CASE_LIST = [
 		(errorText, searchResult) => assert('keyword leg failing → "the keyword (BM25) leg failed on stubFulltextIndex: stub fulltext query refused"', errorText === 'the keyword (BM25) leg failed on stubFulltextIndex: stub fulltext query refused', answerTextOf(errorText, searchResult))],
 	['an unknown searchMode is refused by name, not run as some leg',
 		(args, done) => hybridRetrieval.runSearchLegs(searchSpecificationOf({ session: rejectingSessionOf('unused'), embedder: stubEmbedder, searchMode: 'bm25' }), done),
-		(errorText, searchResult) => assert('searchMode bm25 → "hybridRetrieval.runSearchLegs: searchMode \'bm25\' is not one of hybrid, keyword, vector"', errorText === "hybridRetrieval.runSearchLegs: searchMode 'bm25' is not one of hybrid, keyword, vector", answerTextOf(errorText, searchResult))],
+		(errorText, searchResult) => assert('searchMode bm25 → "hybridRetrieval.runSearchLegs: searchMode \'bm25\' is not one of hybrid, keyword, vector, hybridWithText, embedText"', errorText === "hybridRetrieval.runSearchLegs: searchMode 'bm25' is not one of hybrid, keyword, vector, hybridWithText, embedText", answerTextOf(errorText, searchResult))],
 	['a graph with no fulltext index is refused by name (fulltextIndexAbsent)',
 		(args, done) => hybridRetrieval.checkFulltextIndex({ session: showIndexesSessionOf([]), verbName: 'search' }, done),
 		(errorText, checkResult) => assert('no FULLTEXT index → refusal fulltextIndexAbsent naming the declaration and "found: none"', !errorText && checkResult.refusal && checkResult.refusal.refusalName === 'fulltextIndexAbsent' && /found: none\) — the keyword \(BM25\) leg cannot run on it/.test(checkResult.refusal.reason), answerTextOf(errorText, checkResult))],
@@ -180,7 +180,7 @@ const VERB_CASE_LIST = [
 	['traversalMode (the never-built dynamic mode\'s switch) is refused by name', { query: 'birth date', limit: '3', searchMode: 'hybrid', traversalMode: 'dynamic' },
 		(errorText, searchResult) => assert('traversalMode supplied → { refusalName: traversalModeRemoved, reason: "graphRetriever traversalMode was removed…" }', !errorText && refusalOf(searchResult).refusalName === 'traversalModeRemoved' && /^graphRetriever traversalMode was removed/.test(refusalOf(searchResult).reason || ''), answerTextOf(errorText, searchResult))],
 	['searchMode bm25 is refused by name, with the valid modes', { query: 'birth date', limit: '3', searchMode: 'bm25' },
-		(errorText, searchResult) => assert('searchMode bm25 → { refusalName: invalidSearchMode, validValueList: [hybrid, keyword, vector] }', !errorText && refusalOf(searchResult).refusalName === 'invalidSearchMode' && JSON.stringify(refusalOf(searchResult).validValueList) === '["hybrid","keyword","vector"]', answerTextOf(errorText, searchResult))],
+		(errorText, searchResult) => assert('searchMode bm25 → { refusalName: invalidSearchMode, validValueList: [hybrid, keyword, vector, hybridWithText, embedText] }', !errorText && refusalOf(searchResult).refusalName === 'invalidSearchMode' && JSON.stringify(refusalOf(searchResult).validValueList) === '["hybrid","keyword","vector","hybridWithText","embedText"]', answerTextOf(errorText, searchResult))],
 ];
 VERB_CASE_LIST.forEach(([caseName, searchParams, assertionsOf]) => {
 	taskList.push((args, next) => {
