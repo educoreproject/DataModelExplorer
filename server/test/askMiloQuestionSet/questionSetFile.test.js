@@ -6,6 +6,8 @@
 //   c  a figure whose Cypher returns no column of its name is refused by name
 //   d  a stage naming a question the file does not hold is refused by name; an unknown stage is refused by name
 //   e  a file lacking runCount (or with runCount 0) is refused: nothing is defaulted
+//   f  (data, S1) q04 'says no' holds on the three S0 before answers' openings and fails on an answer that says yes;
+//      its twin is the question file's own earlier, loose pattern list (\\bnot\\b matched almost any prose), OBSERVED RED
 // Every conjunct has a twin, a named mutation of questionSetFile.js, OBSERVED RED in memory.
 //
 // Run: node server/test/askMiloQuestionSet/questionSetFile.test.js
@@ -13,6 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const Module = require('module');
+const { evaluateCheck } = require('./lib/answerChecks');
 
 const QUESTION_SET_FILE_PATH = path.join(__dirname, 'lib', 'questionSetFile.js');
 const SOURCE_TEXT = fs.readFileSync(QUESTION_SET_FILE_PATH, 'utf8');
@@ -63,7 +66,23 @@ const conjunctByRefId = {
 		const zeroList = questionSetFile.refusalListFor(copyWith((questionSetCopy) => { questionSetCopy.runCount = 0; }));
 		return { pass: absentList.includes('lacks runCount') && zeroList.some((refusalText) => refusalText.startsWith('runCount must be')), detail: `${JSON.stringify(absentList)} / ${JSON.stringify(zeroList)}` };
 	},
+	f: (unusedQuestionSetFile, questionSetUnderTest = REAL_QUESTION_SET) => {
+		const saysNoCheck = questionSetUnderTest.questionList.find((oneQuestion) => oneQuestion.questionRefId === 'q04').checkList.find((oneCheck) => oneCheck.checkName === 'says no');
+		const heldOn = (answerText) => evaluateCheck({ answerText, check: saysNoCheck, figureByName: {} }).held;
+		const negativeHeldList = Q04_NEGATIVE_ANSWER_LIST.map(heldOn);
+		const affirmativeHeld = heldOn(Q04_AFFIRMATIVE_ANSWER);
+		return { pass: negativeHeldList.every(Boolean) && !affirmativeHeld, detail: `negatives held ${JSON.stringify(negativeHeldList)}; the yes answer ${affirmativeHeld ? 'HELD (wrong)' : 'failed, as it must'}` };
+	},
 };
+
+// q04: the openings of the three S0 before answers (questionSetRuns/before/q04_run*.json), and one answer that says yes
+const Q04_NEGATIVE_ANSWER_LIST = [
+	'The short answer is: not in the match-edge (EXACT/CLOSE/BROAD/NARROW) sense - those are entirely machine-generated. ### 1. Inferred Mappings - Machine-Generated, No Human Review Recorded',
+	'The short answer is: not in the sense of an individual human reviewing and approving each mapping.',
+	'The short answer is: not in the sense of an individual human reviewing and approving each mapping decision.',
+];
+const Q04_AFFIRMATIVE_ANSWER = 'Yes: a curator reviewed every EXACT_MATCH bridge by hand, and the remainder is not shown here.';
+const Q04_LOOSE_PATTERN_LIST = ['\\bno\\b', '\\bnone\\b', 'not been', '\\bnot\\b'];
 
 const TWIN_LIST = [
 	{ conjunctRefId: 'a', twinName: 'stage read from the wrong list', find: 'const stageRefIdList = questionSet.stageQuestionRefIdList[stageName];\n\tif (!stageRefIdList) return', replace: 'const stageRefIdList = questionSet.stageQuestionRefIdList.two;\n\tif (!stageRefIdList) return' },
@@ -77,6 +96,9 @@ const resultList = [];
 const record = (label, pass, detail) => resultList.push({ label, pass, detail });
 
 const realQuestionSetFile = loadQuestionSetFile([]);
+const DATA_TWIN_LIST = [
+	{ conjunctRefId: 'f', twinName: 'q04 says-no with the loose pattern list of question set v1', questionSet: copyWith((questionSetCopy) => { questionSetCopy.questionList.find((oneQuestion) => oneQuestion.questionRefId === 'q04').checkList.find((oneCheck) => oneCheck.checkName === 'says no').patternTextList = Q04_LOOSE_PATTERN_LIST; }) },
+];
 Object.keys(conjunctByRefId).forEach((conjunctRefId) => {
 	const verdict = conjunctByRefId[conjunctRefId](realQuestionSetFile);
 	record(`${conjunctRefId} holds on the real module`, verdict.pass, verdict.detail);
@@ -84,6 +106,11 @@ Object.keys(conjunctByRefId).forEach((conjunctRefId) => {
 });
 TWIN_LIST.forEach((oneTwin) => {
 	const verdict = conjunctByRefId[oneTwin.conjunctRefId](loadQuestionSetFile([{ find: oneTwin.find, replace: oneTwin.replace }]));
+	record(`${oneTwin.conjunctRefId} observed RED under '${oneTwin.twinName}'`, !verdict.pass, verdict.detail);
+	console.log(`  --   RED-OBSERVED ${oneTwin.conjunctRefId} twin='${oneTwin.twinName}' → ${verdict.pass ? 'STILL PASSING' : 'FAIL'}: ${String(verdict.detail).slice(0, 140)}`);
+});
+DATA_TWIN_LIST.forEach((oneTwin) => {
+	const verdict = conjunctByRefId[oneTwin.conjunctRefId](realQuestionSetFile, oneTwin.questionSet);
 	record(`${oneTwin.conjunctRefId} observed RED under '${oneTwin.twinName}'`, !verdict.pass, verdict.detail);
 	console.log(`  --   RED-OBSERVED ${oneTwin.conjunctRefId} twin='${oneTwin.twinName}' → ${verdict.pass ? 'STILL PASSING' : 'FAIL'}: ${String(verdict.detail).slice(0, 140)}`);
 });

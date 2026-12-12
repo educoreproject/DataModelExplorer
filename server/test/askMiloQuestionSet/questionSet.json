@@ -1,6 +1,6 @@
 {
 	"questionSetName": "dmeOntologyFinish",
-	"questionSetVersion": "1",
+	"questionSetVersion": "2",
 	"origin": "educoreDmeOntology-finishWorkOrder-121226.md, phase S0 (GENIAL_VASE for JOCULAR_EASEL, 2026-12-12)",
 	"modelName": "claude-sonnet-4-6",
 	"firstPromptName": "DataModelExplorer",
@@ -67,7 +67,7 @@
 			"questionText": "Has any mapping here been reviewed by a person?",
 			"goodAnswerText": "No: every bridge is machine-judged; read from the edges, not assumed.",
 			"checkList": [
-				{ "checkName": "says no", "checkKind": "containsAnyPattern", "patternTextList": ["\\bno\\b", "\\bnone\\b", "not been", "\\bnot\\b"] },
+				{ "checkName": "says no", "checkKind": "containsAnyPattern", "patternTextList": ["\\bnot\\b[^.\\n]{0,80}\\b(review|human|person)", "\\b(no|none|never)\\b[^.\\n]{0,60}\\b(human|person|manual)", "\\b(entirely|all|every)\\b[^.\\n]{0,80}\\b(machine|inferred)"] },
 				{ "checkName": "names the machine judgment", "checkKind": "containsAnyPattern", "patternTextList": ["inferred", "machine", "automat", "bridge-jev"] }
 			]
 		},
