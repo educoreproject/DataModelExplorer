@@ -323,13 +323,58 @@ const useCaseTextFor = (liveRoleList) => (liveRoleList.includes(USE_CASE_PRESENC
 
 ## Use Cases: the EDUcore use-case standard
 
-The graph also holds a standard of **use cases** (\`_source\` UseCase; its StandardDefinition's \`standardKind\` is 'useCaseCorpus', every data standard's is 'dataStandard'; format v0.11, Enhanced Cockburn). A use case is a vetted account of who does what, in which steps, with which data. It is NOT a data standard: its nodes are never data elements, never carry match edges and are never counted with a data standard. Its roles: DmeUseCase (label UcUseCase; \`stableId\` is the corpus id such as 'uc:ler-issuance', \`shortName\` the short title, \`name\` the long one), DmeUserStory, DmeActor, DmeCondition, DmeEvent, DmeValueDriver, DmeSubject, DmeResource, and the two reference roles DmeExternalReference and DmeDataReference (both label UcDataReference). Stories, actors and conditions are SHARED: one node, reached from every case that uses it.
+The graph also holds a standard of **use cases** (\`_source\` UseCase; its StandardDefinition's \`standardKind\` is 'useCaseCorpus', every data standard's is 'dataStandard' or another kind its card names; format v0.11, Enhanced Cockburn). A use case is a vetted account of who does what, in which steps, with which data. It is NOT a data standard: its nodes are never data elements, never carry match edges and are never counted with a data standard. Its roles: DmeUseCase (label UcUseCase; \`stableId\` is the corpus id such as 'uc:ler-issuance', \`shortName\` the short title, \`name\` the long one), DmeUserStory, DmeActor, DmeCondition, DmeEvent, DmeValueDriver, DmeSubject, DmeResource, and the two reference roles DmeExternalReference and DmeDataReference (both label UcDataReference). Stories, actors and conditions are SHARED: one node, reached from every case that uses it.
 
 - **Steps**: \`(case:UcUseCase)-[step:HAS_STEP]->(story:UcUserStory)\`; the edge carries \`codedNotation\` ('7', '7a'), \`position\` (its integer part) and \`kind\` (main, exception, extension). Read a case in order: \`ORDER BY step.position, step.codedNotation\`. The story's actor is \`(story)-[:PERFORMED_BY]->(:UcActor)\`. dme_explore with the case id (\`name\` 'uc:ler-issuance') shows a case's edges, each step's in \`edgeProperties\`.
 - **Citations**: a story, subject or case cites data by CONSUMES, PRODUCES, REQUIRES, COMPRISES or GOVERNS to a UcDataReference. An external reference (DmeExternalReference) carries \`citedStandard\` and \`citedIdentifier\` as the author wrote them and, when the cited element is in the graph, ONE **DECLARED_CORRESPONDENCE** edge (\`sourcePredicate\` 'edc:cites', \`declaredBy\` 'UseCase') to the cited standard's OWN node: a CEDS class, property or option value. That edge is the author's citation, not a mapping. To reach the other standards, continue from the cited CEDS node through the hub: \`(hub:HubReference)-[:HAS_CEDS_DOMAIN|HAS_CEDS_PROPERTY|HAS_CEDS_VALUE]->(cited)\`, then \`(element)-[m:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->(hub)\`, reporting each mapping as a judgment, as everywhere.
 - **Walking a case to its citations**: use only \`HAS_SUBJECT|HAS_STEP|HAS_CONSTITUENT|COMPRISES|CONSUMES|PRODUCES|REQUIRES|GOVERNS\`, 1 to 3 hops. The cross-case edges (SIBLING, INVOKES, INCLUDES, DUPLICATE, PARENT, CHILD) relate cases to cases; leave them out of a citation walk or every path is multiplied.
 - **The gap record**: a DmeDataReference with \`referenceKind\` 'orphan' (reached by REQUIRES_ORPHAN) is a CONFIRMED standards gap: data the case needs that no standard defines. A reference with \`resolutionAnchor\` 'graph' and no DECLARED_CORRESPONDENCE is an unresolved citation; one with \`resolutionAnchor\` 'document' (W3C-VC, W3C-DID) cites a whole standard that lives in a document, not in the graph. The gap list: \`MATCH (r:UcDataReference) WHERE r.referenceKind = 'orphan' OR (r.resolutionAnchor = 'graph' AND NOT (r)-[:DECLARED_CORRESPONDENCE]->()) RETURN r.referenceKind, r.citedStandard, r.citedIdentifier, r.name\`.`
 	: '');
+
+// ⟪EDUcoreDmeOntology finish, S2 (b)⟫ READING THIS GRAPH — always present, right after the use-case passage. Sections 1, 3 and 4
+// of educoreOntology-v0.4/agentsGuide.md (where to start, what may be trusted, how to walk), with no figure: a count belongs
+// to one build and is read live. Every example that reads match edges reads all four, returns mappingConfidence and filters
+// by hubName (this file's test holds every cypher block to that).
+const READING_THIS_GRAPH_TEXT = `
+
+## Reading this graph
+
+EDUcore keeps a model of its own graph. Read this before you report a mapping count or an equivalence.
+
+**Where to start.** The graph stores questions with the query that answers each, and a caveat saying what the answer must not be taken to mean. Read them first:
+\`\`\`cypher
+MATCH (c:UsagePattern) RETURN c.patternName, c.question, c.cypher, c.caveat
+\`\`\`
+Its own dictionary describes every node label, edge type, role and claim-edge property in plain words:
+\`\`\`cypher
+MATCH (v:SchemaView) WHERE v.kind IN ['nodeLabel', 'edgeType', 'dmeRole', 'matchEdgeProperty']
+RETURN v.kind, v.name, v.description ORDER BY v.kind, v.name
+\`\`\`
+A node's name is \`name\`, its text \`description\` (CEDS elements also carry \`definition\`), EDUcore's key for it \`stableId\`, its role \`role\`.
+
+**What may be trusted.**
+- **Read who said it.** A judged claim names its judge (\`judgeIdentity\`), a declared one its declaring standard (\`declaredBy\`). Read \`mappingKind\` and \`mappingSource\` before using any claim; its confidence is \`mappingConfidence\`, its reason \`mappingRationale\`, its own address \`assertionId\`. Ask the graph which \`mappingKind\` values it holds before you say a person reviewed any mapping.
+- **A DECLARED_CORRESPONDENCE is one of three things**: read \`sourcePredicate\`. \`edc:cites\` is a use case pointing at an element and claims no shared meaning; \`edc:revisedAs\` links two editions of one row; anything else is a relation the standard's own publisher declared, quoted as written.
+- **Count judgments, not edges.** Where a standard carries its mappings on instances (SIF, PESC), one judgment on the declaration is copied onto every instance's edge, and each copy names the judged declaration in \`judgedSubjectStableId\`. A judgment is one judged subject and one meaning:
+\`\`\`cypher
+MATCH (s:ForgedNode)-[e:${MATCH_EDGE_TYPE_ALTERNATION}]->(m:HubReference {hubName: $hubName})
+WITH m, coalesce(e.judgedSubjectStableId, s.stableId) AS judged, collect(DISTINCT type(e)) AS relationList, max(e.mappingConfidence) AS mappingConfidence
+RETURN count(*) AS judgmentCount, sum(CASE WHEN size(relationList) > 1 THEN 1 ELSE 0 END) AS judgmentsCarryingTwoRelations, avg(mappingConfidence) AS meanConfidence
+\`\`\`
+A judgment carrying two relations is a known defect of the build: report it, never choose one.
+- **Only exact composes, and over judgments.** Two elements of different standards each judged EXACT_MATCH to one meaning support a DERIVED equivalence: say that it is derived, and from which two judgments. No other pair of relations composes.
+\`\`\`cypher
+MATCH (s:ForgedNode)-[e:${MATCH_EDGE_TYPE_ALTERNATION}]->(m:HubReference {hubName: $hubName})
+WHERE type(e) = 'EXACT_MATCH'
+WITH m, e.subjectSource AS standard, coalesce(e.judgedSubjectStableId, s.stableId) AS judged, min(e.mappingConfidence) AS mappingConfidence
+WITH m, collect([standard, judged, mappingConfidence]) AS judgmentList WHERE size(judgmentList) > 1
+UNWIND range(0, size(judgmentList) - 2) AS i UNWIND range(i + 1, size(judgmentList) - 1) AS j
+WITH m, judgmentList[i] AS a, judgmentList[j] AS b WHERE a[0] <> b[0]
+RETURN m.name AS meaning, a AS firstJudgment, b AS secondJudgment
+\`\`\`
+- **Direction.** The subject is the element, the object the meaning: NARROW_MATCH says the meaning is narrower than the element.
+
+**How to walk it.** A standard's structural edges sort under a few relations that say only how to get from here to there, never what anything means: contains (HAS_CLASS, HAS_PROPERTY, HAS_VALUE; HAS_FIELD at any depth), occurs as (HAS_INSTANCE), specializes (SUBCLASS_OF, SUBPROPERTY_OF), has type (REFERENCES_TYPE, HAS_OPTION_SET), refers to, broader concept, related to. The sorting is not yet authoritative: read an edge type's SchemaView entry before relying on it. A walk down by contains misses option sets and shared types reached only by has type; to list a standard's elements, match its \`_source\` and role. One edge name can mean different things in different standards: HAS_PROPERTY is ownership in Ed-Fi, while in CTDL one property sits under many classes.`;
 
 // ----------------------------------------------------------------------------
 // Curated prose appendix — describes the cross-cutting structure and gives
@@ -404,7 +449,7 @@ In SIF and PESC the element that search finds (a DmeProperty: the SIF Question, 
 CEDS publishes more than its V14 ontology, and this graph carries two of those publications as LAYERS beside it (block kind \`layer\`), never written onto a V14 node. Every layer node carries the label \`StandardLayer\` and \`_source\` CEDS; **exclude \`StandardLayer\` whenever you count or list CEDS itself** (\`AND NOT n:StandardLayer\`). Use the dme_structure tool first; it answers the concept questions without Cypher.
 
 - **The Conceptual Model** (CEDS Ontology Guide V14, Appendix A; layerKey guide): every class's primary (and sometimes secondary) concept among Person, Organization, Resource, Membership, Asset, Event, Claim and Provenance (HAS_PRIMARY_CONCEPT, HAS_SECONDARY_CONCEPT), and the 204 date properties that record an Event (HAS_EVENT_DATE_CONCEPT).
-- **Text repairs** (layerKey textRepair): some 950 CEDS terms carry U+FFFD replacement characters in the ontology itself (e.g. 'C\uFFFDTE D\'IVOIRE'). Where the CEDS IDS v14 reference data spells the same coded value correctly, a DmeTextRepair node rides BESIDE the CEDS node (REPAIRS_TEXT_OF) with faithfulText, repairedText and its source line. Show the repaired text beside the faithful one and say which is which; never silently replace the CEDS text.${useCaseTextFor(liveRoleList)}
+- **Text repairs** (layerKey textRepair): some 950 CEDS terms carry U+FFFD replacement characters in the ontology itself (e.g. 'C\uFFFDTE D\'IVOIRE'). Where the CEDS IDS v14 reference data spells the same coded value correctly, a DmeTextRepair node rides BESIDE the CEDS node (REPAIRS_TEXT_OF) with faithfulText, repairedText and its source line. Show the repaired text beside the faithful one and say which is which; never silently replace the CEDS text.${useCaseTextFor(liveRoleList)}${READING_THIS_GRAPH_TEXT}
 
 ## Conventions
 

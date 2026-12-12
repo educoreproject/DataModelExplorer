@@ -179,6 +179,12 @@ schemaProvider({ neo4jDb: undefined })((absentDbError) => {
 			'Every example that reads match edges returns mappingConfidence',
 			mappingExampleList.every((queryText) => queryText.includes('mappingConfidence')),
 		);
+		// ⟪EDUcoreDmeOntology finish, S2 (b)⟫ 'Reading this graph' is always there, and sits after the CEDS layers (where the use-case
+		// passage goes when the graph holds one) and before the conventions
+		const headingList = schemaText.split('\n').filter((oneLine) => oneLine.startsWith('## '));
+		const readingHeadingIndex = headingList.indexOf('## Reading this graph');
+		assert('S2: getSchema has the heading "## Reading this graph" (graph with no use cases)', readingHeadingIndex > -1);
+		assert('S2: it follows the CEDS layers passage and precedes Conventions', readingHeadingIndex > 0 && headingList[readingHeadingIndex - 1].startsWith('## CEDS Layers') && headingList[readingHeadingIndex + 1] === '## Conventions');
 		// ⟪ctdlHub P7⟫ the hub prose is generated from the graph, and every hub-reading example filters by hubName
 		assert('one hub: the anchor sentence names it with its version', schemaText.includes('anchored on 1 hub: CEDS 14.0.0.0'));
 		assert('matchBasis is named as where the authority lies, with the live values', crossSection.includes('`matchBasis`') && crossSection.includes('live values: derived') && /edge TYPE never carries authority/.test(crossSection));
@@ -215,11 +221,31 @@ function twoHubChecks() {
 		assert('a slot edge the graph does not hold is not named (CTDL here holds no QUALIFIER edge)', !text.includes('HAS_CTDL_QUALIFIER'));
 		assert('a graph holding HAS_TERM_REFERENCE gets the term-tier passage', text.includes('**HAS_TERM_REFERENCE**'));
 		assert('a graph holding DECLARED_CORRESPONDENCE is told it is NOT a match edge', text.includes('**DECLARED_CORRESPONDENCE** is NOT a match edge'));
+		useCaseChecks(() => {
 		const noHubStubDb = { runQuery: (queryText, queryParams, callback) => (queryText.includes('MATCH (h:HubDefinition)') ? callback('', []) : stubNeo4jDb.runQuery(queryText, queryParams, callback)) };
 		schemaProvider({ neo4jDb: noHubStubDb })((noHubError) => {
 			assert('a graph holding no :HubDefinition is refused by name', /holds no :HubDefinition node/.test(noHubError || ''));
 			finish();
 		});
+		});
+	});
+}
+
+// ⟪EDUcoreDmeOntology finish, S2 (b)⟫ a graph holding use cases: 'Reading this graph' sits right after the use-case passage, and
+// the use-case passage no longer says every other standard is a data standard
+function useCaseChecks(callback) {
+	const useCaseStubDb = {
+		runQuery: (queryText, queryParams, callback2) => (queryText.includes('DISTINCT n.role')
+			? callback2('', [{ role: 'DmeProperty' }, { role: 'HubReference' }, { role: 'DmeUseCase' }])
+			: stubNeo4jDb.runQuery(queryText, queryParams, callback2)),
+	};
+	schemaProvider({ neo4jDb: useCaseStubDb })((useCaseError, useCaseText) => {
+		const headingList = `${useCaseText}`.split('\n').filter((oneLine) => oneLine.startsWith('## '));
+		const readingHeadingIndex = headingList.indexOf('## Reading this graph');
+		assert(`S2 use cases: renders without error (${useCaseError || 'none'})`, !useCaseError);
+		assert('S2 use cases: "## Reading this graph" comes right after the use-case passage, before Conventions', readingHeadingIndex > 0 && headingList[readingHeadingIndex - 1].startsWith('## Use Cases') && headingList[readingHeadingIndex + 1] === '## Conventions');
+		assert('S2 use cases: the kind sentence allows another kind its card names', `${useCaseText}`.includes("every data standard's is 'dataStandard' or another kind its card names"));
+		callback();
 	});
 }
 
