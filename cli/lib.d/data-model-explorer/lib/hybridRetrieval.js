@@ -34,7 +34,11 @@
 //   keywordQueryTextFor(queryText) -> the Lucene query the keyword leg runs: each word escaped, joined with AND (pure)
 //   fuseRankedLegs({ legRowListByName, rrfConstant }) -> fused rows (pure)
 //   checkFulltextIndex({ session, verbName }, callback(err, { fulltextIndexName } | { refusal }))
-//   resolveSearchIndexes({ session, verbName, searchMode }, callback(err, { vectorIndexName?, fulltextIndexName? } | { refusal }))
+//   checkEmbedTextIndex({ session, verbName }, callback(err, { embedTextIndexName } | { refusal }))
+//       the embedText leg's check: everything the vector leg's check proves (passport, embedder), then exactly one VECTOR
+//       index on the contract's textEmbedding slot (:DmeEmbedText(textEmbedding)), named <graph><slot suffix> and named by
+//       the passport; anything else refuses by name (vectorIndexNotInPassport)
+//   resolveSearchIndexes({ session, verbName, searchMode }, callback(err, { vectorIndexName?, fulltextIndexName?, embedTextIndexName? } | { refusal }))
 //       the checks the mode's legs need, before anything is embedded: a vector leg needs graphEmbeddingContract (passport,
 //       embedder, the passport-named vector index), a keyword leg needs checkFulltextIndex; a keyword-only mode still has
 //       its passport read (passportReader's refusals), so no mode runs on a graph of another contract
@@ -51,7 +55,7 @@ const { pipeRunner, taskListPlus } = new (require('qtools-asynchronous-pipe-plus
 const { runCypherQuery } = require('./runCypherQuery');
 const { contract } = require('./graphContract');
 const { refusalFor, SEARCH_MODE_LEG_LIST_BY_NAME, SEARCH_RRF_CONSTANT, EMBED_TEXT_WINDOW_FACTOR } = require('./toolPayloadContract');
-const { checkGraphEmbeddingContract } = require('./graphEmbeddingContract');
+const { checkGraphEmbeddingContract, VECTOR_INDEX_CYPHER } = require('./graphEmbeddingContract');
 const { readPassport } = require('./passportReader');
 // ⟪lane DES, 2026-10-12⟫ a LAYER node is out of search by declaration (design Q3), not merely by carrying no vector today
 const { notLayerNodeText } = require('./layerScope');
@@ -60,6 +64,13 @@ const { andNotOntologyNodeTextFor } = require('./ontologyScope');
 const FULLTEXT_INDEX_DECLARATION = contract.fulltextIndexDeclaration;
 if (!FULLTEXT_INDEX_DECLARATION || !Array.isArray(FULLTEXT_INDEX_DECLARATION.propertyNameList)) {
 	throw new Error('hybridRetrieval: contract/graphContract.json declares no fulltextIndexDeclaration (graph-contract §10b) — re-emit it from educoreForge');
+}
+
+// ⟪S3⟫ the embedText leg's index: the contract's textEmbedding vector slot (graph-contract vectorIndexSlotTable)
+const EMBED_TEXT_SLOT_PROPERTY_NAME = 'textEmbedding';
+const EMBED_TEXT_SLOT = (contract.vectorIndexSlotTable || {})[EMBED_TEXT_SLOT_PROPERTY_NAME];
+if (!EMBED_TEXT_SLOT || !EMBED_TEXT_SLOT.label || !EMBED_TEXT_SLOT.indexNameSuffix) {
+	throw new Error(`hybridRetrieval: contract/graphContract.json declares no vectorIndexSlotTable.${EMBED_TEXT_SLOT_PROPERTY_NAME} { label, indexNameSuffix } — re-emit it from educoreForge`);
 }
 
 // the row both legs return for a node: the fields the search has always shown, read the same way by both legs
@@ -249,6 +260,41 @@ const runSearchLegs = (searchSpecification, callback) => {
 	pipeRunner(taskList.getList(), { legRowListByName: {} }, (err, args) => (err ? callback(err) : callback('', { legRowListByName: args.legRowListByName })));
 };
 
+const checkEmbedTextIndex = ({ session, verbName }, callback) => {
+	checkGraphEmbeddingContract({ session, verbName }, (contractError, contractVerdict) => {
+		if (contractError) {
+			callback(contractError);
+			return;
+		}
+		if (contractVerdict.refusal) {
+			callback('', { refusal: contractVerdict.refusal });
+			return;
+		}
+		readPassport({ session, verbName }, (passportError, passportRead) => {
+			if (passportError) {
+				callback(passportError);
+				return;
+			}
+			runCypherQuery(session, VECTOR_INDEX_CYPHER, {}, (indexError, indexResult) => {
+				if (indexError) {
+					callback(`listing the graph's indexes failed: ${indexError}`);
+					return;
+				}
+				const { vectorIndexNameList, graphName } = passportRead.passport;
+				const discoveredNameList = indexResult.records
+					.filter((oneRecord) => oneRecord.get('type') === 'VECTOR' && oneRecord.get('entityType') === 'NODE' && (oneRecord.get('labelsOrTypes') || []).includes(EMBED_TEXT_SLOT.label) && (oneRecord.get('properties') || []).includes(EMBED_TEXT_SLOT_PROPERTY_NAME))
+					.map((oneRecord) => oneRecord.get('name'));
+				const declaredName = `${graphName}${EMBED_TEXT_SLOT.indexNameSuffix}`;
+				if (discoveredNameList.length !== 1 || discoveredNameList[0] !== declaredName || vectorIndexNameList.indexOf(declaredName) === -1) {
+					callback('', { refusal: refusalFor(verbName, 'vectorIndexNotInPassport', `the graph's VECTOR index(es) on :${EMBED_TEXT_SLOT.label}(${EMBED_TEXT_SLOT_PROPERTY_NAME}) [${discoveredNameList.join(', ') || 'none'}] are not exactly the one the contract declares (${declaredName}) and the passport names (${vectorIndexNameList.join(', ')}) — the embedText leg cannot run on it; searchMode 'hybrid' can`, Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME)) });
+					return;
+				}
+				callback('', { embedTextIndexName: declaredName });
+			});
+		});
+	});
+};
+
 // INDEX_CHECK_BY_LEG — what each leg needs proven about the graph, and the index name it hands the leg
 const INDEX_CHECK_BY_LEG = Object.freeze({
 	vector: ({ session, verbName }, callback) =>
@@ -265,6 +311,7 @@ const INDEX_CHECK_BY_LEG = Object.freeze({
 			}
 			checkFulltextIndex({ session, verbName }, callback);
 		}),
+	embedText: checkEmbedTextIndex,
 });
 
 const resolveSearchIndexes = ({ session, verbName, searchMode }, callback) => {
@@ -304,4 +351,4 @@ const searchAndFuse = (searchSpecification, callback) => {
 module.exports = {
 	resolveSearchIndexes,
 	searchAndFuse, searchLegListFor, embedQueryText, escapeLuceneQueryText, keywordQueryTextFor, fuseRankedLegs, checkFulltextIndex, runSearchLegs, KEYWORD_LEG_CYPHER, VECTOR_LEG_CYPHER, FULLTEXT_INDEX_CYPHER, LUCENE_SPECIAL_CHARACTER_PATTERN,
-	LEG_RUNNER_BY_NAME, EMBED_TEXT_LEG_INDEX_CYPHER, EMBED_TEXT_LEG_EXACT_CYPHER };
+	LEG_RUNNER_BY_NAME, EMBED_TEXT_LEG_INDEX_CYPHER, EMBED_TEXT_LEG_EXACT_CYPHER, checkEmbedTextIndex, INDEX_CHECK_BY_LEG };
