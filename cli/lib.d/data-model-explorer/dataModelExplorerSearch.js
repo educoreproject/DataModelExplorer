@@ -1142,9 +1142,11 @@ const compareCodesets = (session, name, reportRowStableIdList, callback) => {
 	}
 	const taskList = new taskListPlus();
 	taskList.push((args, next) => resolveHubList(session, mergeArgs(args, next, 'hubInventory')));
+	// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard's option sets are out of all four name scans below
+	taskList.push((args, next) => resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList')));
 	taskList.push((args, next) => runCypherQuery(session, `
 		MATCH (os:ForgedNode {role: 'DmeOptionSet'})
-		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList
+		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList${andNotOntologyNodeTextFor('os', args.ontologySourceList)}
 		RETURN count(os) AS matchedOptionSetCount
 	`, { name, hubSourceList: hubSourceListOf(args.hubInventory.hubList) }, (err, countResult) => {
 		if (err) {
@@ -1162,7 +1164,7 @@ const compareCodesets = (session, name, reportRowStableIdList, callback) => {
 	}));
 	taskList.push((args, next) => runCypherQuery(session, `
 		MATCH (os:ForgedNode {role: 'DmeOptionSet'})
-		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList
+		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList${andNotOntologyNodeTextFor('os', args.ontologySourceList)}
 		MATCH (os)-[:HAS_VALUE]->(v:ForgedNode {role: 'DmeOptionValue'})-[m:${MATCH_EDGE_PATTERN}]->(card:HubReference)
 		WHERE ${valueCardPredicateTextFor('card')}
 		RETURN count(m) AS valueTierJudgmentCount
@@ -1184,7 +1186,7 @@ const compareCodesets = (session, name, reportRowStableIdList, callback) => {
 	}));
 	taskList.push((args, next) => runCypherQuery(session, `
 		MATCH (os:ForgedNode {role: 'DmeOptionSet'})
-		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList
+		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList${andNotOntologyNodeTextFor('os', args.ontologySourceList)}
 		MATCH (os)-[:HAS_VALUE]->(:ForgedNode {role: 'DmeOptionValue'})-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)
 		WHERE ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')}
 		RETURN count(declaredEdge) AS declaredValueCorrespondenceCount
@@ -1209,7 +1211,7 @@ const compareCodesets = (session, name, reportRowStableIdList, callback) => {
 		const valueSlotEdgeTypeText = hubValueSlotEdgeTypeListOf(args.hubInventory.hubList).join('|');
 		runCypherQuery(session, `
 			MATCH (os:ForgedNode {role: 'DmeOptionSet'})
-			WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList
+			WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList${andNotOntologyNodeTextFor('os', args.ontologySourceList)}
 			MATCH (os)-[:HAS_VALUE]->(v:ForgedNode {role: 'DmeOptionValue'})
 			OPTIONAL MATCH (v)-[m:${MATCH_EDGE_PATTERN}]->(hub:HubReference)
 			WHERE ${valueCardPredicateTextFor('hub')}
