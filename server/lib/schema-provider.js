@@ -22,6 +22,8 @@ const { pipeRunner, taskListPlus } =
 	new (require('qtools-asynchronous-pipe-plus'))();
 // W-D-17 (campaign P1, 2026-10-06): the live _source list is the DME's one declared query, shared with every dme_* verb
 const { LIVE_SOURCE_LIST_CYPHER, OPTION_SET_EDGE_TYPE_LIST, HUB_LIST_CYPHER, HUB_DECOMPOSITION_SLOT_LIST, hubDecompositionEdgeTypeList } = require('../../cli/lib.d/data-model-explorer/lib/toolPayloadContract');
+// ⟪EDUcoreDmeOntology finish, S3⟫ the ONE reader of the ontology kind word (the standard cards), shared with the dme_* verbs
+const { STANDARD_CARD_LIST_CYPHER, ontologySourceListOf } = require('../../cli/lib.d/data-model-explorer/lib/ontologyScope');
 // ⟪ctdlHub P7⟫ the hubs are read from the graph (every :HubDefinition), and the hub prose is generated from them: a graph
 // may hold several (CEDS and CTDL), each a peer; an equivalence runs through ONE card, so never across hubs
 // ⟪lane zbE, E2-3⟫ every matchBasis value the graph carries: the match edges' AND DECLARED_CORRESPONDENCE's (whose value is
@@ -83,7 +85,7 @@ const STRUCTURAL_EDGE_MEANING_BY_TYPE = {
 	HAS_PROPERTY: 'a class owns a property (CEDS, Ed-Fi; PESC from DmeSupport); in SIF the root owns each Question',
 	HAS_OPTION_SET: 'a property owns its code list (CEDS, Ed-Fi, PESC); in SIF the Question\'s instance Field points at its Codeset (read SIF code lists through the instances), and the root owns each Codeset',
 	HAS_VALUE: 'an option set owns its values',
-	HAS_SUPPORT: 'from a standard root only, to its support/type scaffolding',
+	HAS_SUPPORT: 'from a standard root, or from a support node that owns other support nodes, to support/type scaffolding',
 	REFERENCES: MEANING_FROM_GRAPH_SCHEMA_VIEW,
 	REFERENCES_TYPE: 'a property refers to its type (Ed-Fi, PESC)',
 	REFERENCES_OBJECT: 'SIF: a Field refers to the Object it holds',
@@ -120,6 +122,8 @@ const STANDARD_GROUPS = [
 		name: 'UseCase Library',
 		prefixes: ['UseCase', 'DataReference', 'DataCategory'],
 	},
+	// ⟪EDUcoreDmeOntology finish, S3⟫ so the ontology's labels leave "Other"; a graph without them shows no such group
+	{ name: 'EDUcore DME ontology', prefixes: ['Educoredmeontology'] },
 ];
 
 const INFRASTRUCTURE_LABELS = new Set([
@@ -217,6 +221,8 @@ const renderSchema = ({
 	hubList,
 	liveMatchBasisList,
 	graphDefinedMeaningByEdgeType,
+	ontologySourceList,
+	ontologyRoleLabelRowList,
 }) => {
 	const { grouped, infrastructure, other } = groupLabels(labels);
 
@@ -294,7 +300,7 @@ const renderSchema = ({
 	const structuralEdgeLineList = Object.keys(STRUCTURAL_EDGE_MEANING_BY_TYPE)
 		.filter((edgeType) => relationshipTypes.includes(edgeType))
 		.map((edgeType) => `- **${edgeType}** — ${STRUCTURAL_EDGE_MEANING_BY_TYPE[edgeType] === MEANING_FROM_GRAPH_SCHEMA_VIEW ? graphDefinedMeaningByEdgeType[edgeType] : STRUCTURAL_EDGE_MEANING_BY_TYPE[edgeType]}`);
-	lines.push(curatedGuidanceFor({ liveRoleList, liveSourceList, sampleLabelList, structuralEdgeLineList, hubList, liveMatchBasisList, relationshipTypes }));
+	lines.push(curatedGuidanceFor({ liveRoleList, liveSourceList, sampleLabelList, structuralEdgeLineList, hubList, liveMatchBasisList, relationshipTypes, ontologySourceList, ontologyRoleLabelRowList }));
 
 	return lines.join('\n');
 };
@@ -333,6 +339,40 @@ The graph also holds a standard of **use cases** (\`_source\` UseCase; its Stand
 - **Walking a case to its citations**: use only \`HAS_SUBJECT|HAS_STEP|HAS_CONSTITUENT|COMPRISES|CONSUMES|PRODUCES|REQUIRES|GOVERNS\`, 1 to 3 hops. The cross-case edges (SIBLING, INVOKES, INCLUDES, DUPLICATE, PARENT, CHILD) relate cases to cases; leave them out of a citation walk or every path is multiplied.
 - **The gap record**: a DmeDataReference with \`referenceKind\` 'orphan' (reached by REQUIRES_ORPHAN) is a CONFIRMED standards gap: data the case needs that no standard defines. A reference with \`resolutionAnchor\` 'graph' and no DECLARED_CORRESPONDENCE is an unresolved citation; one with \`resolutionAnchor\` 'document' (W3C-VC, W3C-DID) cites a whole standard that lives in a document, not in the graph. The gap list: \`MATCH (r:UcDataReference) WHERE r.referenceKind = 'orphan' OR (r.resolutionAnchor = 'graph' AND NOT (r)-[:DECLARED_CORRESPONDENCE]->()) RETURN r.referenceKind, r.citedStandard, r.citedIdentifier, r.name\`.`
 	: '');
+
+// ⟪EDUcoreDmeOntology finish, S3, plan item 3⟫ THE EDUCORE DME ONTOLOGY — present only when a live standard card says 'ontology'
+// (ontologyScope), so a graph without one is described exactly as before. Its roles and labels are read live; no figure.
+const ONTOLOGY_GENERIC_LABEL_LIST = Object.freeze(['ForgedNode', 'StandardBase']);
+const ONTOLOGY_ROLE_LABEL_CYPHER = `MATCH (n:ForgedNode) WHERE n._source IN $ontologySourceList
+	UNWIND [labelName IN labels(n) WHERE NOT labelName IN $genericLabelList AND labelName <> n.role] AS ownLabel
+	WITH n.role AS role, ownLabel ORDER BY ownLabel
+	RETURN role, collect(DISTINCT ownLabel) AS labelList ORDER BY role`;
+const ontologyStandardTextFor = ({ ontologySourceList, ontologyRoleLabelRowList }) => {
+	if (!ontologySourceList.length) return '';
+	const ontologySourceText = ontologySourceList.join(', ');
+	const exampleSource = ontologySourceList[0];
+	const roleLabelText = ontologyRoleLabelRowList.map((roleRow) => `${roleRow.role} (${roleRow.labelList.join(', ')})`).join('; ');
+	return `
+
+## The EDUcore DME ontology
+
+\`_source\` ${ontologySourceText} is EDUcore's own ontology: the definition of this graph's model (its StandardDefinition's \`standardKind\` is 'ontology'), not education data. Never report its nodes as data elements; it carries no match edges, it is left out of the mapped and unmapped figures, and dme_search leaves it out unless the search names it (a search that names it also reads each term's definition text).
+
+- **Roles and labels** (live): ${roleLabelText}. The rules are the nodes labelled …NodeShape and …PropertyShape; a rule's text is in \`statesRule\`.
+- **Identity**: a term's \`stableId\` is its CURIE (e.g. edc:Judgment) and \`termIri\` its full IRI (e.g. https://w3id.org/EDUcore/Judgment). Its definition is \`description\`; \`comment\` adds notes. Quote a definition as written and name the term.
+- **Edges**: SUBCLASS_OF (class to parent class), SUBPROPERTY_OF (property to parent property) and REFERENCES, whose \`locator\` is the full IRI of the RDF predicate the edge stands for (rdfs:domain, rdfs:range, sh:targetClass, sh:path, sh:class and others).
+- **A term's definition**:
+\`\`\`cypher
+MATCH (term:ForgedNode {_source: '${exampleSource}', stableId: 'edc:Judgment'})
+RETURN term.stableId, term.termIri, term.description, term.comment
+\`\`\`
+- **The rules that target a class**:
+\`\`\`cypher
+MATCH (shape:ForgedNode {_source: '${exampleSource}'})-[ref:REFERENCES {locator: 'http://www.w3.org/ns/shacl#targetClass'}]->(term:ForgedNode {stableId: 'edc:Judgment'})
+RETURN shape.stableId, shape.statesRule
+\`\`\`
+- **Addresses**: a term's own IRI does not resolve yet. When you give a term's address, quote the \`uri\` the tools give; never build one from the CURIE.`;
+};
 
 // ⟪EDUcoreDmeOntology finish, S2 (b)⟫ READING THIS GRAPH — always present, right after the use-case passage. Sections 1, 3 and 4
 // of educoreOntology-v0.4/agentsGuide.md (where to start, what may be trusted, how to walk), with no figure: a count belongs
@@ -383,7 +423,7 @@ RETURN m.name AS meaning, a AS firstJudgment, b AS secondJudgment
 // Curated prose appendix — describes the cross-cutting structure and gives
 // canonical query patterns. Hand-edited; survives forge additions.
 
-const curatedGuidanceFor = ({ liveRoleList, liveSourceList, sampleLabelList, structuralEdgeLineList, hubList, liveMatchBasisList, relationshipTypes }) => `## The Universal Forge Contract
+const curatedGuidanceFor = ({ liveRoleList, liveSourceList, sampleLabelList, structuralEdgeLineList, hubList, liveMatchBasisList, relationshipTypes, ontologySourceList, ontologyRoleLabelRowList }) => `## The Universal Forge Contract
 
 Every node in the graph carries a uniform contract:
 
@@ -452,7 +492,7 @@ In SIF and PESC the element that search finds (a DmeProperty: the SIF Question, 
 CEDS publishes more than its V14 ontology, and this graph carries two of those publications as LAYERS beside it (block kind \`layer\`), never written onto a V14 node. Every layer node carries the label \`StandardLayer\` and \`_source\` CEDS; **exclude \`StandardLayer\` whenever you count or list CEDS itself** (\`AND NOT n:StandardLayer\`). Use the dme_structure tool first; it answers the concept questions without Cypher.
 
 - **The Conceptual Model** (CEDS Ontology Guide V14, Appendix A; layerKey guide): every class's primary (and sometimes secondary) concept among Person, Organization, Resource, Membership, Asset, Event, Claim and Provenance (HAS_PRIMARY_CONCEPT, HAS_SECONDARY_CONCEPT), and the 204 date properties that record an Event (HAS_EVENT_DATE_CONCEPT).
-- **Text repairs** (layerKey textRepair): some 950 CEDS terms carry U+FFFD replacement characters in the ontology itself (e.g. 'C\uFFFDTE D\'IVOIRE'). Where the CEDS IDS v14 reference data spells the same coded value correctly, a DmeTextRepair node rides BESIDE the CEDS node (REPAIRS_TEXT_OF) with faithfulText, repairedText and its source line. Show the repaired text beside the faithful one and say which is which; never silently replace the CEDS text.${useCaseTextFor(liveRoleList)}${READING_THIS_GRAPH_TEXT}
+- **Text repairs** (layerKey textRepair): some 950 CEDS terms carry U+FFFD replacement characters in the ontology itself (e.g. 'C\uFFFDTE D\'IVOIRE'). Where the CEDS IDS v14 reference data spells the same coded value correctly, a DmeTextRepair node rides BESIDE the CEDS node (REPAIRS_TEXT_OF) with faithfulText, repairedText and its source line. Show the repaired text beside the faithful one and say which is which; never silently replace the CEDS text.${useCaseTextFor(liveRoleList)}${READING_THIS_GRAPH_TEXT}${ontologyStandardTextFor({ ontologySourceList, ontologyRoleLabelRowList })}
 
 ## Conventions
 
@@ -657,6 +697,32 @@ const moduleFunction = ({ neo4jDb }) => {
 				return;
 			}
 			next('', { ...args, liveSourceList: records.map((r) => r.source) });
+		});
+	});
+
+	// ⟪S3⟫ the ontology standards (by their cards) and, when there are any, their roles and labels
+	taskList.push((args, next) => {
+		neo4jDb.runQuery(STANDARD_CARD_LIST_CYPHER, {}, (err, records) => {
+			if (err) {
+				next(`schema-provider: standard card list failed: ${err}`, args);
+				return;
+			}
+			const ontologyRead = ontologySourceListOf(records);
+			if (ontologyRead.refusalText) {
+				next(`schema-provider: ${ontologyRead.refusalText}`, args);
+				return;
+			}
+			if (!ontologyRead.ontologySourceList.length) {
+				next('', { ...args, ontologySourceList: [], ontologyRoleLabelRowList: [] });
+				return;
+			}
+			neo4jDb.runQuery(ONTOLOGY_ROLE_LABEL_CYPHER, { ontologySourceList: ontologyRead.ontologySourceList, genericLabelList: ONTOLOGY_GENERIC_LABEL_LIST }, (roleError, roleRecords) => {
+				if (roleError) {
+					next(`schema-provider: ontology role list failed: ${roleError}`, args);
+					return;
+				}
+				next('', { ...args, ontologySourceList: ontologyRead.ontologySourceList, ontologyRoleLabelRowList: roleRecords.map((r) => ({ role: r.role, labelList: r.labelList })) });
+			});
 		});
 	});
 

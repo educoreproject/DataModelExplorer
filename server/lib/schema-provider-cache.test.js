@@ -45,6 +45,8 @@ const countingStubFor = (passportHolder, labelText) => {
 		{ queryFragment: 'DISTINCT n.role', recordsOf: () => [{ role: 'DmeProperty' }] },
 		{ queryFragment: 'DISTINCT n._source', recordsOf: () => [{ source: 'CEDS' }] },
 		{ queryFragment: 'MATCH (h:HubDefinition)', recordsOf: () => [{ hubName: 'CEDS', hubSource: 'CEDS', hubVersion: '14.0.0.0', canonicalKeyName: 'CEDS Global ID' }] },
+		// ⟪S3⟫ the standard cards (schema-provider reads them for the ontology passage); no ontology card here
+		{ queryFragment: 'MATCH (card:StandardDefinition)', recordsOf: () => [{ sourceKey: 'CEDS', standardKind: 'dataStandard' }] },
 		{ queryFragment: 'AS matchBasis', recordsOf: () => [{ matchBasis: 'derived' }] },
 	];
 	return {

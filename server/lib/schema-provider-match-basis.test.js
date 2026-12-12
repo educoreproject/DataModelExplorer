@@ -37,6 +37,8 @@ const stubNeo4jDbFor = (liveMatchBasisList) => {
 		{ queryFragment: 'DISTINCT n.role', records: [{ role: 'DmeProperty' }] },
 		{ queryFragment: 'DISTINCT n._source', records: [{ source: 'CEDS' }] },
 		{ queryFragment: 'MATCH (h:HubDefinition)', records: [{ hubName: 'CEDS', hubSource: 'CEDS', hubVersion: '14.0.0.0', canonicalKeyName: 'CEDS Global ID' }] },
+		// ⟪S3⟫ the standard cards (schema-provider reads them for the ontology passage); no ontology card here
+		{ queryFragment: 'MATCH (card:StandardDefinition)', records: [{ sourceKey: 'CEDS', standardKind: 'dataStandard' }] },
 		{ queryFragment: 'AS matchBasis', records: liveMatchBasisList.map((matchBasis) => ({ matchBasis })) },
 	];
 	return {
