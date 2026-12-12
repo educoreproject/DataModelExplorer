@@ -29,7 +29,10 @@
 //       the checks the mode's legs need, before anything is embedded: a vector leg needs graphEmbeddingContract (passport,
 //       embedder, the passport-named vector index), a keyword leg needs checkFulltextIndex; a keyword-only mode still has
 //       its passport read (passportReader's refusals), so no mode runs on a graph of another contract
-//   runSearchLegs({ session, queryText, embedder, searchMode, legWindowSize, sourceList, vectorIndexName, fulltextIndexName }, callback(err, { legRowListByName }))
+//   runSearchLegs({ session, queryText, embedder, searchMode, legWindowSize, sourceList, excludedSourceList, vectorIndexName, fulltextIndexName }, callback(err, { legRowListByName }))
+//       excludedSourceList (required, an array; S2 c): standards no leg returns, the caller's ontology scope. Written into the leg's
+//       text as literals, so an empty list runs the exact KEYWORD_LEG_CYPHER / VECTOR_LEG_CYPHER text. The vector leg filters
+//       after its top-k, as it does for sourceList: an excluded standard's nodes take window places and the leg returns fewer.
 //   searchAndFuse(same specification, callback(err, { legRowListByName, fusedRowList, legHitCountByName }))
 //
 // Async style: callback(errString, result); neo4j-driver promises are met only in ./runCypherQuery.
@@ -43,6 +46,7 @@ const { checkGraphEmbeddingContract } = require('./graphEmbeddingContract');
 const { readPassport } = require('./passportReader');
 // ⟪lane DES, 2026-10-12⟫ a LAYER node is out of search by declaration (design Q3), not merely by carrying no vector today
 const { notLayerNodeText } = require('./layerScope');
+const { andNotOntologyNodeTextFor } = require('./ontologyScope');
 
 const FULLTEXT_INDEX_DECLARATION = contract.fulltextIndexDeclaration;
 if (!FULLTEXT_INDEX_DECLARATION || !Array.isArray(FULLTEXT_INDEX_DECLARATION.propertyNameList)) {
@@ -157,10 +161,13 @@ const embedQueryText = (queryText, embedder, callback) => {
 // (every runner, and any leg added later): runner(searchSpecification, callback(errorText, rowList)) where rowList is best
 // first, one row per node, each { standard, id, stableId, role, labels, name, description, legScore }; a leg's failure is
 // errorText naming the leg and its index, never an empty list. A new leg also needs its INDEX_CHECK_BY_LEG row and its
+// the leg's text with the excluded standards written in after its sourceList test (the anchor both legs share)
+const SOURCE_LIST_ANCHOR_TEXT = '($sourceList IS NULL OR node._source IN $sourceList)';
+const legCypherFor = (legCypherText, excludedSourceList) => legCypherText.replace(SOURCE_LIST_ANCHOR_TEXT, `${SOURCE_LIST_ANCHOR_TEXT}${andNotOntologyNodeTextFor('node', excludedSourceList)}`);
 // <leg>Rank / <leg>Score fields in fuseRankedLegs' row and SEARCH_SCORE_UNIT_BY_FIELD.
 const LEG_RUNNER_BY_NAME = Object.freeze({
-	keyword: ({ session, queryText, legWindowSize, sourceList, fulltextIndexName }, callback) => {
-		runCypherQuery(session, KEYWORD_LEG_CYPHER, {
+	keyword: ({ session, queryText, legWindowSize, sourceList, excludedSourceList, fulltextIndexName }, callback) => {
+		runCypherQuery(session, legCypherFor(KEYWORD_LEG_CYPHER, excludedSourceList), {
 			fulltextIndexName,
 			luceneQueryText: keywordQueryTextFor(queryText),
 			searchedVectorSlotPropertyName: FULLTEXT_INDEX_DECLARATION.searchedVectorSlotPropertyName,
@@ -168,13 +175,13 @@ const LEG_RUNNER_BY_NAME = Object.freeze({
 			legWindowSize: neo4j.int(legWindowSize),
 		}, (queryError, queryResult) => (queryError ? callback(`the keyword (BM25) leg failed on ${fulltextIndexName}: ${queryError}`) : callback('', queryResult.records[0].get('rowList'))));
 	},
-	vector: ({ session, queryText, embedder, legWindowSize, sourceList, vectorIndexName }, callback) => {
+	vector: ({ session, queryText, embedder, legWindowSize, sourceList, excludedSourceList, vectorIndexName }, callback) => {
 		embedQueryText(queryText, embedder, (embedError, embedding) => {
 			if (embedError) {
 				callback(embedError);
 				return;
 			}
-			runCypherQuery(session, VECTOR_LEG_CYPHER, { vectorIndexName, legWindowSize: neo4j.int(legWindowSize), embedding, sourceList }, (queryError, queryResult) =>
+			runCypherQuery(session, legCypherFor(VECTOR_LEG_CYPHER, excludedSourceList), { vectorIndexName, legWindowSize: neo4j.int(legWindowSize), embedding, sourceList }, (queryError, queryResult) =>
 				queryError ? callback(`the vector leg failed on ${vectorIndexName}: ${queryError}`) : callback('', queryResult.records[0].get('rowList')));
 		});
 	},
@@ -184,6 +191,10 @@ const runSearchLegs = (searchSpecification, callback) => {
 	const legNameList = searchLegListFor(searchSpecification.searchMode);
 	if (!legNameList) {
 		callback(`hybridRetrieval.runSearchLegs: searchMode '${searchSpecification.searchMode}' is not one of ${Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME).join(', ')}`);
+		return;
+	}
+	if (!Array.isArray(searchSpecification.excludedSourceList)) {
+		callback(`hybridRetrieval.runSearchLegs: excludedSourceList must be an array (the caller's ontology scope; [] for none), got ${JSON.stringify(searchSpecification.excludedSourceList)}`);
 		return;
 	}
 	const taskList = new taskListPlus();

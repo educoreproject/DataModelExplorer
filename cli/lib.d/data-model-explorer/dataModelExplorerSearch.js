@@ -305,6 +305,14 @@ const searchAllStandards = (session, query, config, params, callback) => {
 		}
 		resolveStandardFilter(session, 'search', params.standard, (filterError, standardFilter) => (filterError ? next(filterError, args) : next('', { ...args, standardFilter })));
 	});
+	// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard is searched only when named in standard
+	taskList.push((args, next) => {
+		if (args.searchIndexes.refusal || args.standardFilter.refusal) {
+			next('', args);
+			return;
+		}
+		resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList'));
+	});
 	taskList.push((args, next) => {
 		if (args.searchIndexes.refusal || args.standardFilter.refusal) {
 			next('', args);
@@ -312,7 +320,8 @@ const searchAllStandards = (session, query, config, params, callback) => {
 		}
 		const { sourceList } = args.standardFilter;
 		const overFetchWindow = sourceList ? Math.min(SEARCH_PAGE_SIZE * SEARCH_OVER_FETCH_FACTOR, SEARCH_OVER_FETCH_CAP) : SEARCH_LEG_WINDOW_SIZE;
-		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: overFetchWindow, sourceList, vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName }, (searchError, searchResult) =>
+		const excludedSourceList = searchExcludedSourceListFor({ namedSourceList: sourceList, ontologySourceList: args.ontologySourceList });
+		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: overFetchWindow, sourceList, excludedSourceList, vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName }, (searchError, searchResult) =>
 			searchError ? next(searchError, args) : next('', { ...args, overFetchWindow, searchResult }));
 	});
 
@@ -2102,12 +2111,20 @@ const graphRetriever = (session, query, config, params, callback) => {
 		}
 		resolveHubList(session, mergeArgs(args, next, 'hubInventory'));
 	});
+	// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ graphRetriever names no standard, so an ontology standard is never among its seeds
 	taskList.push((args, next) => {
 		if (args.searchIndexes.refusal) {
 			next('', args);
 			return;
 		}
-		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: Math.max(SEARCH_LEG_WINDOW_SIZE, limitNumber), sourceList: null, vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName }, (searchError, searchResult) =>
+		resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList'));
+	});
+	taskList.push((args, next) => {
+		if (args.searchIndexes.refusal) {
+			next('', args);
+			return;
+		}
+		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: Math.max(SEARCH_LEG_WINDOW_SIZE, limitNumber), sourceList: null, excludedSourceList: searchExcludedSourceListFor({ namedSourceList: null, ontologySourceList: args.ontologySourceList }), vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName }, (searchError, searchResult) =>
 			searchError ? next(searchError, args) : next('', { ...args, searchResult }));
 	});
 	taskList.push((args, next) => {

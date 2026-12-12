@@ -50,7 +50,8 @@ const declaration = require(path.join(dmeDirPath, 'lib', 'graphContract.js')).co
 const declaredFulltextRow = (indexName) => ({ name: indexName, entityType: 'NODE', labelsOrTypes: [declaration.label], properties: declaration.propertyNameList.slice(), analyzer: declaration.analyzer });
 const failingEmbedder = { embed: (textList, callback) => callback('stub embedder down') };
 const stubEmbedder = { embed: (textList, callback) => callback('', [[0.1, 0.2]]) };
-const searchSpecificationOf = (overrideByName) => ({ queryText: 'birth date', legWindowSize: 10, sourceList: null, vectorIndexName: 'stubVectorIndex', fulltextIndexName: 'stubFulltextIndex', ...overrideByName });
+// excludedSourceList: the caller's ontology scope, required by runSearchLegs since EDUcoreDmeOntology finish S2 (c); none here
+const searchSpecificationOf = (overrideByName) => ({ queryText: 'birth date', legWindowSize: 10, sourceList: null, excludedSourceList: [], vectorIndexName: 'stubVectorIndex', fulltextIndexName: 'stubFulltextIndex', ...overrideByName });
 
 // ---- live ------------------------------------------------------------------------------------------------------
 const driver = neo4j.driver(connection.boltUri, neo4j.auth.basic(connection.user, connection.password));
