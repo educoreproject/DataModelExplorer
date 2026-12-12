@@ -527,7 +527,8 @@ const instanceContextSegmentListOf = (nodeVariable) => `CASE ${INSTANCE_CONTEXT_
 	`WHEN ${nodeVariable}.${pathFieldName} IS NOT NULL THEN split(${nodeVariable}.${pathFieldName}, '/')[${leadingSegmentDropCount}..-1]`).join(' ')} ELSE [] END`;
 const instanceContextPathPredicateFor = (nodeVariable) =>
 	`(${nodeVariable}.role = 'DmeInstance' AND any(contextSegment IN ${instanceContextSegmentListOf(nodeVariable)} WHERE toLower(contextSegment) CONTAINS toLower($name)))`;
-const findMappingsMatchPredicateFor = (nodeVariable, identifierFieldList) => `(${notLayerNodeText(nodeVariable)} AND ${notUseCaseNodeText(nodeVariable)} AND (${findMappingsNameOrIdentifierPredicateFor(nodeVariable, identifierFieldList)} OR ${instanceContextPathPredicateFor(nodeVariable)}))`;
+// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard's names are out of the scan (empty text when the graph holds none)
+const findMappingsMatchPredicateFor = (nodeVariable, identifierFieldList, ontologySourceList) => `(${notLayerNodeText(nodeVariable)} AND ${notUseCaseNodeText(nodeVariable)}${andNotOntologyNodeTextFor(nodeVariable, ontologySourceList)} AND (${findMappingsNameOrIdentifierPredicateFor(nodeVariable, identifierFieldList)} OR ${instanceContextPathPredicateFor(nodeVariable)}))`;
 
 // ⟪standardsQueryService P1.1⟫ AN EXACT STABLEID NEEDS NO SCAN. The predicate above reads every node, 8 to 10 s a time on the demo server's vCPU and three times a call (CPU-bound, measured: no disk reads
 // during a scan). An input carrying '/' that IS a stableId answers by the index instead: a context segment cannot hold a '/', and on this graph no name or other identifier holds such a stableId
@@ -536,8 +537,8 @@ const findMappingsMatchPredicateFor = (nodeVariable, identifierFieldList) => `($
 // list follow the order the PLAN delivers nodes in, stated nowhere. Tried, and 'race' and 'name' changed bytes: IN with an index, ORDER BY id(n), and IN with USING SCAN. So only the exact form changes plan.
 const EXACT_STABLE_ID_MARK = '/';
 const matchedNodeByStableIdPredicateFor = (nodeVariable) => `${nodeVariable}.stableId IN $matchedStableIdList`;
-const scanForMatchedNodes = (session, nameOrId, identifierFieldList, callback) => {
-	runCypherQuery(session, `MATCH (n:ForgedNode) WHERE ${findMappingsMatchPredicateFor('n', identifierFieldList)}
+const scanForMatchedNodes = (session, nameOrId, identifierFieldList, ontologySourceList, callback) => {
+	runCypherQuery(session, `MATCH (n:ForgedNode) WHERE ${findMappingsMatchPredicateFor('n', identifierFieldList, ontologySourceList)}
 		RETURN count(n) AS matchedNodeCount, count(CASE WHEN ${findMappingsNameOrIdentifierPredicateFor('n', identifierFieldList)} THEN null ELSE 1 END) AS instancePathMatchedNodeCount, collect(n.stableId) AS matchedStableIdList`,
 		{ name: nameOrId }, (scanError, scanResult) => {
 			if (scanError) {
@@ -554,13 +555,13 @@ const scanForMatchedNodes = (session, nameOrId, identifierFieldList, callback) =
 };
 // admitScan, when given (the standards query core), is asked before a scan and may refuse it: an exact element never scans, so it never counts against the core's cap on scans.
 const SCAN_NOT_ADMITTED_TEXT = 'scanNotAdmitted';
-const resolveMatchedNodes = (session, nameOrId, identifierFieldList, admitScan, callback) => {
+const resolveMatchedNodes = (session, nameOrId, identifierFieldList, ontologySourceList, admitScan, callback) => {
 	const scanIfAdmitted = () => {
 		if (admitScan && !admitScan()) {
 			callback(SCAN_NOT_ADMITTED_TEXT);
 			return;
 		}
-		scanForMatchedNodes(session, nameOrId, identifierFieldList, callback);
+		scanForMatchedNodes(session, nameOrId, identifierFieldList, ontologySourceList, callback);
 	};
 	const isEdcUriInput = EDC_URI_INPUT_PREFIX_LIST.some((onePrefix) => nameOrId.startsWith(onePrefix));
 	if (!isEdcUriInput && !nameOrId.includes(EXACT_STABLE_ID_MARK)) {
@@ -606,7 +607,8 @@ const findMappings = (session, nameOrId, reportMatchedStableIdList, admitScan, c
 		}
 		next('', { ...args, identifierFieldList: findMappingsIdentifierFieldListFor(verdict.declarationList) });
 	}));
-	taskList.push((args, next) => resolveMatchedNodes(session, nameOrId, args.identifierFieldList, admitScan, (resolveError, matched) => {
+	taskList.push((args, next) => resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList')));
+	taskList.push((args, next) => resolveMatchedNodes(session, nameOrId, args.identifierFieldList, args.ontologySourceList, admitScan, (resolveError, matched) => {
 		if (resolveError) {
 			next(resolveError, args);
 			return;
@@ -616,7 +618,7 @@ const findMappings = (session, nameOrId, reportMatchedStableIdList, admitScan, c
 		}
 		next('', {
 			...args,
-			matchPredicateFor: matched.isExactStableId ? matchedNodeByStableIdPredicateFor : (nodeVariable) => findMappingsMatchPredicateFor(nodeVariable, args.identifierFieldList),
+			matchPredicateFor: matched.isExactStableId ? matchedNodeByStableIdPredicateFor : (nodeVariable) => findMappingsMatchPredicateFor(nodeVariable, args.identifierFieldList, args.ontologySourceList),
 			matchQueryParameters: matched.isExactStableId ? { matchedStableIdList: matched.matchedStableIdList } : { name: nameOrId },
 			matchedNodeCount: matched.matchedNodeCount,
 			instancePathMatchedNodeCount: matched.instancePathMatchedNodeCount,
@@ -2270,7 +2272,14 @@ const findMappingsMatchedNodeList = (session, nameOrId, admitScan, callback) => 
 			callback(verdict.reason);
 			return;
 		}
-		resolveMatchedNodes(session, nameOrId, findMappingsIdentifierFieldListFor(verdict.declarationList), admitScan, (resolveError, matched) => (resolveError ? callback(resolveError) : findMappingsMatchedNodeDetailList(session, matched.matchedStableIdList, callback)));
+		// the same scan as the verb's, so the same ontology scope (S2 c): the pair operation and findMappings never disagree on what a name matched
+		resolveOntologySourceList(session, (ontologyError, ontologySourceList) => {
+			if (ontologyError) {
+				callback(ontologyError);
+				return;
+			}
+			resolveMatchedNodes(session, nameOrId, findMappingsIdentifierFieldListFor(verdict.declarationList), ontologySourceList, admitScan, (resolveError, matched) => (resolveError ? callback(resolveError) : findMappingsMatchedNodeDetailList(session, matched.matchedStableIdList, callback)));
+		});
 	});
 };
 
