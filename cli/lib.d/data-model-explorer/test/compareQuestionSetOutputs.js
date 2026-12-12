@@ -96,9 +96,36 @@ const laneR6NormalisedBaselineOf = (baselineValue, laneR6ChangeCount) => {
 	return baselineValue;
 };
 const TEXT_ANSWER_CHANGE_ALLOWED_BY_FILE_NAME = Object.freeze({
-	'getSchemaText.txt': 'step 4: hub paragraph generated from HubDefinition, hubName filters in examples, matchBasis authority',
-	'mcpInstructionText.txt': 'step 4: hub-neutral instructions',
+	'getSchemaText.txt': 'step 4: hub paragraph generated from HubDefinition, hubName filters in examples, matchBasis authority; EDUcoreDmeOntology finish S2: on DEMO_currentAll_261206 the S2 baseline is a REFUSAL (matchBasis declaredNodeIdentity had no sentence) and the after-run is the text, with that sentence, the passage "Reading this graph", and the use-case kind sentence allowing another kind its card names',
+	'mcpInstructionText.txt': 'step 4: hub-neutral instructions; EDUcoreDmeOntology finish S2 (a): three lines pointing at getSchema\'s "Reading this graph"',
 });
+// ⟪EDUcoreDmeOntology finish, S2⟫ a JSON answer whose text field the work order re-worded: ONLY the card lines starting with a named
+// prefix may differ, each line still in its place; every other line of the field, and every other field, must be identical.
+const CARD_LINE_CHANGE_ALLOWED_BY_FILE_NAME = Object.freeze({
+	'describeGraph.json': {
+		fieldName: 'card',
+		linePrefixList: ['Meaning: ', '  breakdown'],
+		reason: 'EDUcoreDmeOntology finish S2 (JOCULAR_EASEL, after the forge lead read passport-writer.js): the Meaning lines say what the passport\'s figures count; the figures are unchanged',
+	},
+});
+// the after-answer with each allowed card line put back to the baseline's, when its prefix is named and it stands in the same
+// place; changedLineCount says how many were put back
+const cardLinesRestoredOf = (afterAnswer, baselineAnswer, allowance, changedLineList) => {
+	if (!afterAnswer || !baselineAnswer || typeof afterAnswer[allowance.fieldName] !== 'string' || typeof baselineAnswer[allowance.fieldName] !== 'string') {
+		return afterAnswer;
+	}
+	const baselineLineList = baselineAnswer[allowance.fieldName].split('\n');
+	const restoredLineList = afterAnswer[allowance.fieldName].split('\n').map((afterLine, lineIndex) => {
+		const baselineLine = baselineLineList[lineIndex];
+		const namedPrefix = allowance.linePrefixList.find((linePrefix) => afterLine.startsWith(linePrefix) && `${baselineLine}`.startsWith(linePrefix));
+		if (afterLine === baselineLine || !namedPrefix) {
+			return afterLine;
+		}
+		changedLineList.push(`line ${lineIndex + 1}: ${JSON.stringify(afterLine.slice(0, 160))}`);
+		return baselineLine;
+	});
+	return { ...afterAnswer, [allowance.fieldName]: restoredLineList.join('\n') };
+};
 
 const [baselineDirectoryPath, afterDirectoryPath] = process.argv.slice(2);
 if (!baselineDirectoryPath || !afterDirectoryPath) {
@@ -175,7 +202,10 @@ baselineFileNameList.forEach((fileName) => {
 	}
 	const addedNameCount = {};
 	const unexpectedPathList = [];
-	const strippedText = `${JSON.stringify(strippedOfNamedAdditions(JSON.parse(afterText), JSON.parse(baselineText), addedNameCount, unexpectedPathList, '$'), null, 2)}\n`;
+	const cardAllowance = CARD_LINE_CHANGE_ALLOWED_BY_FILE_NAME[fileName.replace(/^\d\d-/, '')];
+	const changedCardLineList = [];
+	const afterAnswer = cardAllowance ? cardLinesRestoredOf(JSON.parse(afterText), JSON.parse(baselineText), cardAllowance, changedCardLineList) : JSON.parse(afterText);
+	const strippedText = `${JSON.stringify(strippedOfNamedAdditions(afterAnswer, JSON.parse(baselineText), addedNameCount, unexpectedPathList, '$'), null, 2)}\n`;
 	if (unexpectedPathList.length > 0) {
 		failureCount++;
 		reportLine('FAIL unnamed field added', fileName, unexpectedPathList.slice(0, 5).join(', '));
@@ -184,6 +214,11 @@ baselineFileNameList.forEach((fileName) => {
 	if (strippedText !== baselineText) {
 		failureCount++;
 		reportLine('FAIL differs', fileName, firstDifferingLineOf(baselineText, strippedText));
+		return;
+	}
+	if (changedCardLineList.length > 0) {
+		reportLine('CARD LINES CHANGED (named)', fileName, cardAllowance.reason);
+		console.log(changedCardLineList.map((changedLine) => `      ${changedLine}`).join('\n'));
 		return;
 	}
 	reportLine(laneR6ChangeText ? 'IDENTICAL after named R6 changes' : 'IDENTICAL after named additions', fileName, `${Object.keys(addedNameCount).map((fieldName) => `${fieldName}×${addedNameCount[fieldName]}`).join(' ')}${laneR6ChangeText}`);
