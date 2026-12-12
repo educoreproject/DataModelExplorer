@@ -82,6 +82,8 @@ const {
 	SEARCH_RRF_CONSTANT,
 	SEARCH_LEG_WINDOW_SIZE,
 	SEARCH_SCORE_UNIT_BY_FIELD,
+	queryEmbeddingLegListFor,
+	searchScoreUnitByFieldFor,
 	EXPLORE_EDGE_CAP,
 	NAME_MATCH_MODE_LIST,
 	CALCULATE_OPERATION_ARITY_BY_NAME,
@@ -264,7 +266,8 @@ const RAW_CYPHER_ROW_CAP = 1000;
 //
 // TQ: "No BM25/fulltext is a bug." The forge graph now carries a fulltext index beside the vector index (graph-contract
 // §10b); lib/hybridRetrieval.js runs the legs a searchMode names and fuses them by reciprocal rank. searchMode is INPUT
-// with a declared default (VERB_FLAG_DEFAULT_BY_VERB: hybrid); keyword and vector run one leg. Every row says which leg
+// with a declared default (VERB_FLAG_DEFAULT_BY_VERB: hybrid); keyword and vector run one leg; ⟪S3⟫ hybridWithText adds the
+// embedText leg (each node's embedded texts) and embedText runs it alone. Every row says which leg
 // found it, and both legs' ranks and raw scores; the payload carries what each score is measured in.
 //
 // W-D-10 (campaign P1): a filtered search over-fetches SEARCH_OVER_FETCH_FACTOR x the page (capped) in EACH leg so a small
@@ -273,11 +276,13 @@ const RAW_CYPHER_ROW_CAP = 1000;
 
 // searchModeRefusalFor — '' when the mode names a leg list, else the refusal (with the valid modes)
 const searchModeRefusalFor = (verbName, searchMode) =>
-	searchLegListFor(searchMode) ? '' : refusalFor(verbName, 'invalidSearchMode', `${verbName} searchMode '${searchMode}' is not one of ${Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME).join(', ')}: hybrid fuses the keyword (BM25) and vector legs, keyword and vector run one`, Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME));
+	searchLegListFor(searchMode) ? '' : refusalFor(verbName, 'invalidSearchMode', `${verbName} searchMode '${searchMode}' is not one of ${Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME).join(', ')}: hybrid fuses the keyword (BM25) and vector legs, keyword and vector run one; hybridWithText adds the embedText leg (each node's embedded texts, definitions among them), embedText runs it alone`, Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME));
 
-// the vector leg cannot run without the query embedder; a keyword-only search needs none
-const embedderErrorFor = (searchMode, config) =>
-	searchLegListFor(searchMode).includes('vector') && !config.embedder ? 'No embedder configured — the vector leg cannot run. Check voyageApiKey in dataModelExplorerSearch.ini (searchMode keyword needs none).' : '';
+// a leg that embeds the query (vector, embedText) cannot run without the query embedder; a keyword-only search needs none
+const embedderErrorFor = (searchMode, config) => {
+	const embeddingLegList = queryEmbeddingLegListFor(searchLegListFor(searchMode));
+	return embeddingLegList.length && !config.embedder ? `No embedder configured — the ${embeddingLegList.join(' and ')} leg${embeddingLegList.length > 1 ? 's' : ''} cannot run. Check voyageApiKey in dataModelExplorerSearch.ini (searchMode keyword needs none).` : '';
+};
 
 const searchAllStandards = (session, query, config, params, callback) => {
 	const emptyQueryRefusal = emptyArgumentRefusal(query, '-search'); // L8
@@ -321,7 +326,7 @@ const searchAllStandards = (session, query, config, params, callback) => {
 		const { sourceList } = args.standardFilter;
 		const overFetchWindow = sourceList ? Math.min(SEARCH_PAGE_SIZE * SEARCH_OVER_FETCH_FACTOR, SEARCH_OVER_FETCH_CAP) : SEARCH_LEG_WINDOW_SIZE;
 		const excludedSourceList = searchExcludedSourceListFor({ namedSourceList: sourceList, ontologySourceList: args.ontologySourceList });
-		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: overFetchWindow, sourceList, excludedSourceList, vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName }, (searchError, searchResult) =>
+		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: overFetchWindow, sourceList, excludedSourceList, vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName, embedTextIndexName: args.searchIndexes.embedTextIndexName }, (searchError, searchResult) =>
 			searchError ? next(searchError, args) : next('', { ...args, overFetchWindow, searchResult }));
 	});
 
@@ -349,7 +354,7 @@ const searchAllStandards = (session, query, config, params, callback) => {
 			searchMode: params.searchMode,
 			legHitCountByName,
 			rrfConstant: SEARCH_RRF_CONSTANT,
-			scoreUnitByField: SEARCH_SCORE_UNIT_BY_FIELD,
+			scoreUnitByField: searchScoreUnitByFieldFor(Object.keys(legHitCountByName)),
 			overFetchWindow: args.overFetchWindow,
 			...familyExpansionFieldsFor(args.standardFilter),
 		};
@@ -2124,7 +2129,7 @@ const graphRetriever = (session, query, config, params, callback) => {
 			next('', args);
 			return;
 		}
-		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: Math.max(SEARCH_LEG_WINDOW_SIZE, limitNumber), sourceList: null, excludedSourceList: searchExcludedSourceListFor({ namedSourceList: null, ontologySourceList: args.ontologySourceList }), vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName }, (searchError, searchResult) =>
+		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: Math.max(SEARCH_LEG_WINDOW_SIZE, limitNumber), sourceList: null, excludedSourceList: searchExcludedSourceListFor({ namedSourceList: null, ontologySourceList: args.ontologySourceList }), vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName, embedTextIndexName: args.searchIndexes.embedTextIndexName }, (searchError, searchResult) =>
 			searchError ? next(searchError, args) : next('', { ...args, searchResult }));
 	});
 	taskList.push((args, next) => {
@@ -2145,7 +2150,7 @@ const graphRetriever = (session, query, config, params, callback) => {
 			callback('', args.searchIndexes.refusal);
 			return;
 		}
-		callback('', { ...args.retrievedResult, searchMode: params.searchMode, legHitCountByName: args.searchResult.legHitCountByName, rrfConstant: SEARCH_RRF_CONSTANT, scoreUnitByField: SEARCH_SCORE_UNIT_BY_FIELD });
+		callback('', { ...args.retrievedResult, searchMode: params.searchMode, legHitCountByName: args.searchResult.legHitCountByName, rrfConstant: SEARCH_RRF_CONSTANT, scoreUnitByField: searchScoreUnitByFieldFor(Object.keys(args.searchResult.legHitCountByName)) });
 	});
 };
 
