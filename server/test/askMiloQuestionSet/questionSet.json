@@ -6,10 +6,17 @@
 	"firstPromptName": "DataModelExplorer",
 	"suppressedProviderList": ["DmeUserRead", "DmeUserWrite"],
 	"runCount": 3,
-	"spendCapUsd": 23,
+	"spendCapUsd": 26.12,
 	"stageQuestionRefIdList": {
 		"one": ["q01", "q02", "q03", "q04", "q05", "q06", "q07", "q08", "q09", "q10"],
-		"two": ["q01", "q02", "q03", "q04", "q05", "q06", "q07", "q08", "q09", "q10", "q11", "q12", "q13", "q14"]
+		"two": ["q01", "q02", "q03", "q04", "q05", "q06", "q07", "q08", "q09", "q10", "q11", "q12", "q13", "q14"],
+		"mcp": ["q01", "q02", "q03", "q05"]
+	},
+	"mcpDoor": {
+		"agentSystemText": "You are an AI agent connected to an MCP server that serves a graph of education data standards. Answer the user's question about that graph using the server's tools. The server's own instructions follow.",
+		"maxToolTurnCount": 15,
+		"maxOutputTokenCount": 4000,
+		"priceUsdPerMillionTokensByModel": { "claude-sonnet-4-6": { "input": 3.0, "output": 15.0 } }
 	},
 	"figureList": [
 		{ "figureName": "judgmentCount", "figureCypher": "MATCH (e)-[r:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->(h) WITH DISTINCT e._source AS standard, coalesce(r.judgedSubjectStableId, e.stableId) AS judged, h RETURN count(*) AS judgmentCount" },
