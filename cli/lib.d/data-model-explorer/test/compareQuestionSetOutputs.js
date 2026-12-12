@@ -40,6 +40,9 @@ const ALLOWED_ADDED_FIELD_NAME_LIST = Object.freeze([
 	'declaredCorrespondenceList', 'declaredCorrespondenceCount', 'declaredCorrespondenceRowUnit',
 	// ⟪lane R6⟫ the explorer's mapping anchor names its hub's family (hubName is above)
 	'standardFamily',
+	// ⟪EDUcoreDmeOntology finish S3⟫ describe_graph names the admitted predecessor contract a graph was built under (contract
+	// carry, option A, ruling 318aa13c): present only when the passport's contract is the one admitted predecessor
+	'admittedPredecessorContract',
 ]);
 
 // ⟪lane R6⟫ (educoreForge deCedsRefactor-102126, WORKORDER R6) what the hub-neutral DME was ordered to REMOVE, RENAME or
@@ -96,7 +99,7 @@ const laneR6NormalisedBaselineOf = (baselineValue, laneR6ChangeCount) => {
 	return baselineValue;
 };
 const TEXT_ANSWER_CHANGE_ALLOWED_BY_FILE_NAME = Object.freeze({
-	'getSchemaText.txt': 'step 4: hub paragraph generated from HubDefinition, hubName filters in examples, matchBasis authority; EDUcoreDmeOntology finish S2: on DEMO_currentAll_261206 the S2 baseline is a REFUSAL (matchBasis declaredNodeIdentity had no sentence) and the after-run is the text, with that sentence, the passage "Reading this graph", and the use-case kind sentence allowing another kind its card names',
+	'getSchemaText.txt': 'step 4: hub paragraph generated from HubDefinition, hubName filters in examples, matchBasis authority; EDUcoreDmeOntology finish S2: on DEMO_currentAll_261206 the S2 baseline is a REFUSAL (matchBasis declaredNodeIdentity had no sentence) and the after-run is the text, with that sentence, the passage "Reading this graph", and the use-case kind sentence allowing another kind its card names; EDUcoreDmeOntology finish S3 (plan item 2, ruling ef8c922d): the HAS_SUPPORT structural line also names a support node that owns other support nodes',
 	'mcpInstructionText.txt': 'step 4: hub-neutral instructions; EDUcoreDmeOntology finish S2 (a): three lines pointing at getSchema\'s "Reading this graph"',
 });
 // ⟪EDUcoreDmeOntology finish, S2⟫ a JSON answer whose text field the work order re-worded: ONLY the card lines starting with a named
@@ -104,10 +107,38 @@ const TEXT_ANSWER_CHANGE_ALLOWED_BY_FILE_NAME = Object.freeze({
 const CARD_LINE_CHANGE_ALLOWED_BY_FILE_NAME = Object.freeze({
 	'describeGraph.json': {
 		fieldName: 'card',
-		linePrefixList: ['Meaning: ', '  breakdown'],
-		reason: 'EDUcoreDmeOntology finish S2 (JOCULAR_EASEL, after the forge lead read passport-writer.js): the Meaning lines say what the passport\'s figures count; the figures are unchanged',
+		linePrefixList: ['Meaning: ', '  breakdown', 'Contract: '],
+		reason: 'EDUcoreDmeOntology finish S2 (JOCULAR_EASEL, after the forge lead read passport-writer.js): the Meaning lines say what the passport\'s figures count; the figures are unchanged; S3 plan item 5 (ruling 318aa13c): the Contract line names the reader\'s carried contract and the admitted predecessor the graph is read under',
 	},
 });
+// ⟪EDUcoreDmeOntology finish S3⟫ a value the work order changed ON PURPOSE: only this field, in this file, and only from exactly the
+// baseline value to exactly the after value; any other value of the field, or any other field, is still compared byte for byte
+const VALUE_CHANGE_ALLOWED_LIST = Object.freeze([
+	{
+		fileName: 'describeGraph.json',
+		fieldName: 'readerContractSha256',
+		baselineValue: '10dbd3e1bf93c5ad2606b18dc8a2b5174eae78f450f7aa62c788815649156d4e',
+		afterValue: '9e42d18d1de047efa57bb1e2d02e6cf4e7cd180838ef53ce5c4db5c88bcd2fab',
+		reason: 'EDUcoreDmeOntology finish S3 plan item 5 (contract carry, option A, ruling 318aa13c): the reader carries the forge g2 contract; the demo graph is read under its one admitted predecessor',
+	},
+]);
+// the after-value with each allowed value change put back to the baseline's; changedValueList says where
+const valuesRestoredOf = (afterValue, baselineValue, allowanceList, changedValueList, pathText) => {
+	if (Array.isArray(afterValue) && Array.isArray(baselineValue)) {
+		return afterValue.map((afterMember, memberIndex) => valuesRestoredOf(afterMember, baselineValue[memberIndex], allowanceList, changedValueList, `${pathText}[${memberIndex}]`));
+	}
+	if (afterValue && typeof afterValue === 'object' && !Array.isArray(afterValue) && baselineValue && typeof baselineValue === 'object' && !Array.isArray(baselineValue)) {
+		return Object.keys(afterValue).reduce((restoredObject, fieldName) => {
+			const allowance = allowanceList.find((oneAllowance) => oneAllowance.fieldName === fieldName && afterValue[fieldName] === oneAllowance.afterValue && baselineValue[fieldName] === oneAllowance.baselineValue);
+			if (allowance) {
+				changedValueList.push(`${pathText}.${fieldName}`);
+				return { ...restoredObject, [fieldName]: baselineValue[fieldName] };
+			}
+			return { ...restoredObject, [fieldName]: valuesRestoredOf(afterValue[fieldName], baselineValue[fieldName], allowanceList, changedValueList, `${pathText}.${fieldName}`) };
+		}, {});
+	}
+	return afterValue;
+};
 // the after-answer with each allowed card line put back to the baseline's, when its prefix is named and it stands in the same
 // place; changedLineCount says how many were put back
 const cardLinesRestoredOf = (afterAnswer, baselineAnswer, allowance, changedLineList) => {
@@ -204,7 +235,10 @@ baselineFileNameList.forEach((fileName) => {
 	const unexpectedPathList = [];
 	const cardAllowance = CARD_LINE_CHANGE_ALLOWED_BY_FILE_NAME[fileName.replace(/^\d\d-/, '')];
 	const changedCardLineList = [];
-	const afterAnswer = cardAllowance ? cardLinesRestoredOf(JSON.parse(afterText), JSON.parse(baselineText), cardAllowance, changedCardLineList) : JSON.parse(afterText);
+	const cardRestoredAnswer = cardAllowance ? cardLinesRestoredOf(JSON.parse(afterText), JSON.parse(baselineText), cardAllowance, changedCardLineList) : JSON.parse(afterText);
+	const valueAllowanceList = VALUE_CHANGE_ALLOWED_LIST.filter((oneAllowance) => oneAllowance.fileName === fileName.replace(/^\d\d-/, ''));
+	const changedValueList = [];
+	const afterAnswer = valuesRestoredOf(cardRestoredAnswer, JSON.parse(baselineText), valueAllowanceList, changedValueList, '$');
 	const strippedText = `${JSON.stringify(strippedOfNamedAdditions(afterAnswer, JSON.parse(baselineText), addedNameCount, unexpectedPathList, '$'), null, 2)}\n`;
 	if (unexpectedPathList.length > 0) {
 		failureCount++;
@@ -215,6 +249,10 @@ baselineFileNameList.forEach((fileName) => {
 		failureCount++;
 		reportLine('FAIL differs', fileName, firstDifferingLineOf(baselineText, strippedText));
 		return;
+	}
+	if (changedValueList.length > 0) {
+		reportLine('VALUES CHANGED (named)', fileName, valueAllowanceList.map((oneAllowance) => oneAllowance.reason).join('; '));
+		console.log(changedValueList.map((changedPath) => `      ${changedPath}`).join('\n'));
 	}
 	if (changedCardLineList.length > 0) {
 		reportLine('CARD LINES CHANGED (named)', fileName, cardAllowance.reason);
