@@ -88,6 +88,19 @@ const andNotOntologyNodeTextFor = (variableName, ontologySourceList) => {
 };
 const whereNotOntologyNodeTextFor = (variableName, ontologySourceList) => andNotOntologyNodeTextFor(variableName, ontologySourceList).replace(/^ AND /, ' WHERE ');
 
+// ⟪S3, the fifth callers⟫ for a statement that runs without first reading the cards (the Spec Viewer searches, Slack's /dme,
+// the equivalents panel each build one statement): the node is no ontology standard's, judged INSIDE the statement by the cards.
+// Put it where the rows are already few (after the name or role filters, behind a WITH): before a name filter over every node
+// it took the Slack count from 0.36 s to 4.2 s on DEV_gb_materialize_41748_1 (measured); after one, 0.36 s. A card that lacks
+// its standardKind is not refused here, unlike ontologySourceListOf: it simply is not an ontology card.
+const NODE_VARIABLE_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/;
+const notOntologyNodeInStatementTextFor = (variableName) => {
+	if (!NODE_VARIABLE_NAME_PATTERN.test(variableName)) {
+		throw new Error(`ontologyScope.notOntologyNodeInStatementTextFor: ${JSON.stringify(variableName)} is not a node variable name`);
+	}
+	return `NOT EXISTS { MATCH (ontologyCard:StandardDefinition {standardKind: '${ONTOLOGY_STANDARD_KIND}'}) WHERE ontologyCard.sourceKey = ${variableName}._source }`;
+};
+
 // a search that names its standards searches exactly those (an ontology among them included); one that names none leaves the
 // ontology standards out
 const searchExcludedSourceListFor = ({ namedSourceList, ontologySourceList }) => {
@@ -113,6 +126,7 @@ module.exports = Object.freeze({
 	resolveOntologySourceList,
 	andNotOntologyNodeTextFor,
 	whereNotOntologyNodeTextFor,
+	notOntologyNodeInStatementTextFor,
 	searchExcludedSourceListFor,
 	ontologySearchModeFor,
 });
