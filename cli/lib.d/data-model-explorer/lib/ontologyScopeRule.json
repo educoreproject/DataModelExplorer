@@ -1,0 +1,5 @@
+{
+	"rule": "a standard whose StandardDefinition card says this standardKind is a model of the graph itself (EDUcore's DME ontology), not education data: leave it out of default search, the unmapped-field list, the mapping coverage figure and the name scans of findMappings and compareCodesets, unless the caller names that standard",
+	"standardKind": "ontology",
+	"provenance": "educoreForge lib/vocabulary/vocabulary.js STANDARD_KIND.ONTOLOGY on branch educoreOntologyForge-p3forge (2026-12-12); educore's graphContract.json carries no ontology rule yet, so the word is held here until the forge emits one"
+}
