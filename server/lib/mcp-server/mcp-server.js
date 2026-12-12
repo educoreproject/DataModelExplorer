@@ -130,6 +130,12 @@ const moduleFunction = ({ expressApp, accessPointsDotD }) => {
 					'Always use parameterized queries ($param syntax) when filtering by',
 					'user-provided values.',
 					'',
+					// ⟪EDUcoreDmeOntology finish, S2 (a)⟫ the work order's text, line for line
+					"EDUcore has a model of its own graph. getSchema's section 'Reading this graph'",
+					'says what may be trusted and how to count; read it before you report a mapping',
+					"count or an equivalence. When the graph holds the EDUcore DME ontology, getSchema",
+					'says so and how to query it.',
+					'',
 					...instructionLineList,
 				].join('\n'),
 			},
