@@ -32,6 +32,9 @@ const MATCH_BASIS_MEANING_BY_VALUE = Object.freeze({
 	standard: 'the source standard\'s own published mapping',
 	declaredIdentity: 'the same IRI declared on both sides',
 	declared: 'on DECLARED_CORRESPONDENCE only: a published statement carried verbatim from its source, never a mapping and never an \'authored mapping\'',
+	// ⟪EDUcoreDmeOntology finish, S2⟫ the declared node identities (toolPayloadContract DECLARED_NODE_IDENTITY_MATCH_BASIS); without
+	// this sentence getSchema refused on DEMO_currentAll_261206
+	declaredNodeIdentity: 'on DECLARED_CORRESPONDENCE only: the source standard publishes its term AS the hub standard\'s own node (owl:sameAs), a declared identity carried from its source and never a judgment',
 });
 
 // ⟪lane zbE, E2-4⟫ each label's property names, from the nodes themselves. It replaces CALL db.schema.nodeTypeProperties(),
