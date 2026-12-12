@@ -11,6 +11,7 @@ const commandLineParser = require('qtools-parse-command-line');
 const { pipeRunner, taskListPlus } = new (require('qtools-asynchronous-pipe-plus'))();
 const { readQuestionSet, questionListForStage } = require('./lib/questionSetFile');
 const { readFigures, codeRootPath } = require('./lib/graphFigureReader');
+const { resumeRefusalFor, answerIsAlreadyPresent, answerFileNameFor } = require('./lib/runResume');
 
 const ASK_MILO_FILE_PATH = path.join(codeRootPath, 'server', 'data-model', 'lib', 'ask-milo-multitool', 'askMilo.js');
 const DEFAULT_QUESTION_SET_FILE_PATH = path.join(__dirname, 'questionSet.json');
@@ -26,7 +27,7 @@ NAME
 
 SYNOPSIS
     node runQuestionSet.js --stage=one|two --label=LABEL [--questionSetFile=PATH] [--runsDirPath=PATH]
-                           [--questionRefIdList=q01,q09] [-figuresOnly] [-mockApi] [-help]
+                           [--questionRefIdList=q01,q09] [-figuresOnly] [-mockApi] [-resume] [-help]
 
 DESCRIPTION
     For each question of the stage, runs askMilo.js (this checkout's, so this checkout's configs and prompt) as the
@@ -52,6 +53,9 @@ OPTIONS
                              folder holding this checkout's code folder.
     --questionRefIdList=LIST optional; ask only these questions of the stage (comma separated), for a trial.
     -figuresOnly             read and print the figures, write nothing, ask nothing.
+    -resume                  go on with a label that exists (a run stopped by the spend cap): answer files already
+                             there are kept and not asked again. Refused unless the graph, every figure, the model,
+                             the prompt name and every question and check equal the label's own records.
     -mockApi                 pass -mockApi to askMilo: canned answers, no API call, no spend. For trying the runner.
     -help, --help, -h        print this page.
 
@@ -60,6 +64,8 @@ EXAMPLES
         prints every figure read from the graph; writes nothing
     node runQuestionSet.js --stage=one --label=mockTrial -mockApi --questionRefIdList=q01
         WRITES <runsDirPath>/mockTrial/ with three canned answers; spends nothing
+    node runQuestionSet.js --stage=one --label=afterS1 -resume
+        WRITES the answer files afterS1 lacks, after a stop at the spend cap; SPENDS
     node runQuestionSet.js --stage=one --label=before
         WRITES <runsDirPath>/before/: questions 1 to 10, three runs each, through the real model; SPENDS
 
@@ -157,6 +163,17 @@ const askOnce = ({ questionSet, question, runNumber, mockApi }, callback) => {
 	child.stdin.end(JSON.stringify(askMiloInput));
 };
 
+// ---- resume: read the stopped run's own records for lib/runResume.js
+
+const readRunRecordsFor = () => {
+	const figuresFilePath = path.join(labelDirPath, 'figures.json');
+	const snapshotFilePath = path.join(labelDirPath, 'questionSet.snapshot.json');
+	return {
+		runFigures: fs.existsSync(figuresFilePath) ? JSON.parse(fs.readFileSync(figuresFilePath, 'utf8')) : null,
+		runQuestionSet: fs.existsSync(snapshotFilePath) ? JSON.parse(fs.readFileSync(snapshotFilePath, 'utf8')) : null,
+	};
+};
+
 // ---- the run
 
 const taskList = new taskListPlus();
@@ -178,7 +195,13 @@ taskList.push((args, next) => readFigures({ figureList: args.questionSet.figureL
 
 taskList.push((args, next) => {
 	if (switches.figuresOnly) { next('', { ...args, figuresOnlyDone: true }); return; }
-	if (fs.existsSync(labelDirPath)) { next(`label folder ${labelDirPath} already exists; a label is never overwritten`, args); return; }
+	if (switches.resume) {
+		const refusalText = resumeRefusalFor({ ...readRunRecordsFor(), questionSet: args.questionSet, figureByName: args.figureByName, goldenContainerName: args.goldenContainerName, stageName });
+		if (refusalText) { next(`-resume refused: ${refusalText}`, args); return; }
+		next('', args);
+		return;
+	}
+	if (fs.existsSync(labelDirPath)) { next(`label folder ${labelDirPath} already exists; a label is never overwritten (-resume goes on with a stopped run)`, args); return; }
 	fs.mkdirSync(labelDirPath, { recursive: true });
 	fs.writeFileSync(path.join(labelDirPath, 'figures.json'), JSON.stringify({
 		goldenContainerName: args.goldenContainerName, readAt: new Date().toISOString(), questionSetFilePath, stageName, figureByName: args.figureByName,
@@ -194,6 +217,8 @@ taskList.push((args, next) => {
 	args.askedQuestionList.forEach((question) => {
 		for (let runNumber = 1; runNumber <= args.questionSet.runCount; runNumber++) {
 			askTaskList.push((askArgs, askNext) => {
+				const presentFileNameList = fs.existsSync(labelDirPath) ? fs.readdirSync(labelDirPath) : [];
+				if (answerIsAlreadyPresent({ resume: switches.resume === true, presentFileNameList, questionRefId: question.questionRefId, runNumber })) { askNext('', askArgs); return; }
 				const { totalUsd, dearestUsd } = readSpendLedger();
 				if (!switches.mockApi && totalUsd + dearestUsd > args.questionSet.spendCapUsd) {
 					askNext(`spend cap: the ledger holds $${totalUsd.toFixed(4)} and the dearest answer so far cost $${dearestUsd.toFixed(4)}; the next would pass spendCapUsd $${args.questionSet.spendCapUsd}. Stopped before ${question.questionRefId} run ${runNumber}.`, askArgs);
@@ -201,7 +226,7 @@ taskList.push((args, next) => {
 				}
 				askOnce({ questionSet: args.questionSet, question, runNumber, mockApi: switches.mockApi }, (err, answerRecord) => {
 					if (err) { askNext(err, askArgs); return; }
-					const answerFileName = `${question.questionRefId}_run${runNumber}.json`;
+					const answerFileName = answerFileNameFor({ questionRefId: question.questionRefId, runNumber });
 					fs.writeFileSync(path.join(labelDirPath, answerFileName), JSON.stringify(answerRecord, null, '\t') + '\n');
 					writtenFileNameList.push(answerFileName);
 					if (!switches.mockApi) {
