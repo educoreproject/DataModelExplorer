@@ -169,6 +169,8 @@ const describeGraph = (session, params, callback) => {
 			lineage: { basedOnManifestRefId: recipe ? recipe.basedOnManifestRefId || null : null, basedOnManifestRefIdBasis: recipe ? recipe.basedOnManifestRefIdBasis || null : null, ancestorManifestRefIdList },
 			standards,
 			attestations,
+			// ⟪S3 ruling A⟫ present only when the graph was built under an admitted predecessor contract
+			...(passportRead.admittedPredecessorContract ? { admittedPredecessorContract: passportRead.admittedPredecessorContract } : {}),
 		};
 		structured.card = renderCard(structured);
 		callback('', structured);
@@ -232,7 +234,7 @@ const attestationDetailText = (oneAttestation) =>
 		.map((oneField) => `${oneField.name} ${oneField.name === 'evidenceSha256' ? shortText(oneAttestation[oneField.name], 12) : oneAttestation[oneField.name]}`)
 		.join(', ');
 
-const renderCard = ({ passport, readerContractSha256, recipe, blocks, blockTotal, blocksTruncated, lineage, standards, attestations }) => {
+const renderCard = ({ passport, readerContractSha256, recipe, blocks, blockTotal, blocksTruncated, lineage, standards, attestations, admittedPredecessorContract }) => {
 	const lines = [];
 	const engineVersions = passport.engineVersions;
 	lines.push(`Graph: ${passport.graphName} · structural version ${passport.structuralVersion} · scratch ${passport.scratchGraphName || 'not yet stamped'} · built ${passport.builtAt} · manifest ${shortText(passport.manifestRefId, 8)}`);
@@ -247,7 +249,7 @@ const renderCard = ({ passport, readerContractSha256, recipe, blocks, blockTotal
 	lines.push(`Recipe identity: ${passport.recipeName} · hash ${shortText(passport.recipeHash, 12)}`);
 	lines.push(`Previous build: ${passport.previousManifestRefIdBasis}`);
 	lines.push(`Framework: ${passport.frameworkFingerprint ? shortText(passport.frameworkFingerprint, 12) : passport.frameworkFingerprintBasis}`);
-	lines.push(`Contract: graphContract ${shortText(passport.graphContractSha256, 12)} (reader ${shortText(readerContractSha256, 12)})`);
+	lines.push(`Contract: graphContract ${shortText(passport.graphContractSha256, 12)} (reader ${shortText(readerContractSha256, 12)})${admittedPredecessorContract ? ` · read as an ADMITTED PREDECESSOR of the reader's contract (admitted ${admittedPredecessorContract.admittedOn} by ${admittedPredecessorContract.admittedBy}): ${admittedPredecessorContract.reason}` : ''}`);
 
 	if (standards.length) {
 		lines.push(`Standards (${standards.length}):`);
