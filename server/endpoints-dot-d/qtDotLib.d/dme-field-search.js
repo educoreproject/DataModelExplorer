@@ -31,6 +31,8 @@ const makeRefId = require('../../lib/make-ref-id');
 const { sourceIdentifierCypherTextFor } = require('../../../cli/lib.d/data-model-explorer/lib/nativeIdentifier');
 const { readNativeIdentifierDeclarations } = require('../../lib/native-identifier-declarations');
 const { resolveVoyageApiKey, embedQueryText } = require('../../data-model/lib/voyage-query-embed');
+// ⟪EDUcoreDmeOntology finish S3⟫ an ontology standard's terms are the graph's model, not data: left out unless the search's target names one
+const { notOntologyNodeInStatementTextFor } = require('../../../cli/lib.d/data-model-explorer/lib/ontologyScope');
 
 //START OF moduleFunction() ============================================================
 
@@ -51,6 +53,7 @@ const moduleFunction = function ({ dotD: endpointsDotD, passThroughParameters })
 		  AND ($target = '' OR n._source = $target)
 		  AND ($exclude = '' OR n._source <> $exclude)
 		  AND n.role IN $roles
+		  AND ($target <> '' OR ${notOntologyNodeInStatementTextFor('n')})
 	`;
 
 	// ⟪lane zbE, E1-1⟫ the RETURN names each node's sourceId by its OWN standard's declared identifier, read from the graph per

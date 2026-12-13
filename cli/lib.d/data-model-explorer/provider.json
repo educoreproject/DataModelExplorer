@@ -7,7 +7,7 @@
 		{
 			"definition": {
 				"name": "dme_search",
-				"description": "Search across ALL standards in the unified graph (the live inventory comes from dme_list_standards). Hybrid by default: a keyword (BM25) leg over element names and descriptions — every word of the query must appear, so an exact element name or code (NCESId, localId, a PESC element name) is found even when the meaning search ranks it low — fused with a vector (meaning) leg by reciprocal rank; searchMode keyword or vector runs one leg. Accepts an optional standard (a `source` value from dme_list_standards). RETURNS AN OBJECT: resultList (at most 20 rows, best fused rank first, each with stableId, fusedScore, foundByLegList ('keyword', 'vector' or both) and each leg's rank and raw score, null where that leg did not find the node), totalRowCount (distinct nodes the legs found inside their overFetchWindow-node windows), returnedRowCount, truncatedRowCount, searchMode, legHitCountByName, rrfConstant and scoreUnitByField (what each score is measured in — say which leg found a result when it matters); a filtered page that is short carries shortPageNote — the page is short, not the standard. Before searching, the graph is checked: a refusal named embedderMismatch, graphHasNoVectors, vectorIndexNotInPassport, fulltextIndexAbsent or graphContractMismatch is an answer about the GRAPH (it cannot be searched that way), not 'no results'. If the result is an object carrying refusedByName, your input matched nothing valid: read its reason (and validValueList when present) and say what was refused; it is NOT \"no such data\".",
+				"description": "Search across ALL standards in the unified graph (the live inventory comes from dme_list_standards). Hybrid by default: a keyword (BM25) leg over element names and descriptions — every word of the query must appear, so an exact element name or code (NCESId, localId, a PESC element name) is found even when the meaning search ranks it low — fused with a vector (meaning) leg by reciprocal rank; searchMode keyword or vector runs one leg. Accepts an optional standard (a `source` value from dme_list_standards). RETURNS AN OBJECT: resultList (at most 20 rows, best fused rank first, each with stableId, fusedScore, foundByLegList ('keyword', 'vector' or both; 'embedText' too when that leg ran) and each leg's rank and raw score, null where that leg did not find the node), totalRowCount (distinct nodes the legs found inside their overFetchWindow-node windows), returnedRowCount, truncatedRowCount, searchMode, legHitCountByName, rrfConstant and scoreUnitByField (what each score is measured in — say which leg found a result when it matters); a filtered page that is short carries shortPageNote — the page is short, not the standard. Before searching, the graph is checked: a refusal named embedderMismatch, graphHasNoVectors, vectorIndexNotInPassport, fulltextIndexAbsent or graphContractMismatch is an answer about the GRAPH (it cannot be searched that way), not 'no results'. If the result is an object carrying refusedByName, your input matched nothing valid: read its reason (and validValueList when present) and say what was refused; it is NOT \"no such data\".",
 				"input_schema": {
 					"type": "object",
 					"properties": {
@@ -24,9 +24,11 @@
 							"enum": [
 								"hybrid",
 								"keyword",
-								"vector"
+								"vector",
+								"hybridWithText",
+								"embedText"
 							],
-							"description": "Optional (default hybrid): hybrid fuses the keyword (BM25) and vector legs; keyword runs only the exact-word leg (no embedding); vector runs only the meaning leg. Any other value is refused by name.",
+							"description": "Optional (default hybrid): hybrid fuses the keyword (BM25) and vector legs; keyword runs only the exact-word leg (no embedding); vector runs only the meaning leg; hybridWithText adds a third leg over each element's embedded texts (its name, description and definition, each embedded on its own), so a phrase from a definition finds the element; embedText runs that leg alone. A search whose standard is an ontology (its card's standardKind; the payload then carries searchModeRun and ontologyTextLegNote) runs hybrid as hybridWithText. Any other value is refused by name.",
 							"default": "hybrid"
 						}
 					},
@@ -163,9 +165,11 @@
 							"enum": [
 								"hybrid",
 								"keyword",
-								"vector"
+								"vector",
+								"hybridWithText",
+								"embedText"
 							],
-							"description": "Optional (default hybrid): hybrid fuses the keyword (BM25) and vector legs; keyword runs only the exact-word leg; vector runs only the meaning leg. Any other value is refused by name.",
+							"description": "Optional (default hybrid): hybrid fuses the keyword (BM25) and vector legs; keyword runs only the exact-word leg; vector runs only the meaning leg; hybridWithText adds a third leg over each element's embedded texts (its name, description and definition, each embedded on its own), so a phrase from a definition finds the element; embedText runs that leg alone. Any other value is refused by name.",
 							"default": "hybrid"
 						}
 					},

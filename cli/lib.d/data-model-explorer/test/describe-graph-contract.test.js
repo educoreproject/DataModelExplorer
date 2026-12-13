@@ -144,7 +144,7 @@ const conjunctByName = {
 };
 const TWIN_LIST = [
 	{ conjunctName: 'b_missingFieldRefused', twinName: 'requiredCheckRemoved', mutationList: { passportReader: [{ find: '	if (missingNameList.length) {\n		return { refusalName', replace: '	if (false) {\n		return { refusalName' }] } },
-	{ conjunctName: 'c_contractMismatchRefused', twinName: 'shaCheckRemoved', mutationList: { passportReader: [{ find: '	if (storedSha !== readerSha256) {', replace: '	if (false) {' }] } },
+	{ conjunctName: 'c_contractMismatchRefused', twinName: 'shaCheckRemoved', mutationList: { passportReader: [{ find: '	if (storedSha !== readerSha256 && !admittedPredecessorContract) {', replace: '	if (false) {' }] } },
 	{ conjunctName: 'd_scalarListRefused', twinName: 'listCheckRemoved', mutationList: { describeGraph: [{ find: "oneField.type === 'stringList' && storedMap[oneField.name] !== null", replace: "false && storedMap[oneField.name] !== null" }] } },
 	{ conjunctName: 'f_embedderChecked', twinName: 'embedderComparisonRemoved', mutationList: { graphEmbeddingContract: [{ find: '		if (passport.embeddingModelVersion !== QUERY_EMBEDDER_CONTRACT.model || passport.embeddingDims !== QUERY_EMBEDDER_CONTRACT.dimension) {', replace: '		if (false) {' }] } },
 ];

@@ -687,7 +687,7 @@
 		}
 	],
 	"producerLocalLabelPatternSourceList": [
-		"^(Ceds|Edfi|Sif|Sif260928|Pesc[A-Za-z0-9]+|Ctdl|Ctdlasn|Ctdlqdata|OpenBadges|Jedx|Lif|Clr|Case|Eduapi|Sedm|Scd|Scd2022|Dcterms|Oneroster|Medbiq|Uc)[A-Z]",
+		"^(Ceds|Edfi|Sif|Sif260928|Pesc[A-Za-z0-9]+|Ctdl|Ctdlasn|Ctdlqdata|OpenBadges|Jedx|Lif|Clr|Case|Eduapi|Sedm|Scd|Scd2022|Dcterms|Educoredmeontology|Oneroster|Medbiq|Uc)[A-Z]",
 		"^StandardBase$",
 		"^StandardLayer$",
 		"^BridgedRelation_"

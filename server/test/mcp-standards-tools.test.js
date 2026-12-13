@@ -38,6 +38,11 @@ taskList.push((args, next) => mountMcpForTest({ mcpConfigValues: { sessionCapPer
 taskList.push((args, next) => initializeSession({ port: args.harness.port, isLoopback: true }, (initError, initResult) => {
 	const instructionText = initResult.rpcMessage.result.instructions;
 	ok('instructions: the old graph text is still there', /Use cypherQuery to execute read-only Cypher queries/.test(instructionText));
+	// ⟪EDUcoreDmeOntology finish, S2 (a)⟫ the three lines pointing a client at getSchema's 'Reading this graph', after the parameterized-query lines
+	// the text as the finish work order (§S2 a) gives it, line for line
+	const readingThisGraphText = 'EDUcore has a model of its own graph. getSchema\'s section \'Reading this graph\'\nsays what may be trusted and how to count; read it before you report a mapping\ncount or an equivalence. When the graph holds the EDUcore DME ontology, getSchema\nsays so and how to query it.';
+	ok('instructions (S2): the Reading-this-graph lines are there, verbatim', instructionText.includes(readingThisGraphText));
+	ok('instructions (S2): they follow the parameterized-query lines and the old lines are still there', instructionText.indexOf('user-provided values.') > -1 && instructionText.indexOf(readingThisGraphText) > instructionText.indexOf('user-provided values.') && /Always use parameterized queries \(\$param syntax\)/.test(instructionText));
 	ok('instructions: the shared refusal paragraph is there', /it is NOT "no such data"/.test(instructionText) && /refusedByName, refusalName and reason/.test(instructionText));
 	ok('instructions: an internal name is translated', /dme_list_standards is standards_standards/.test(instructionText) && /dme_find_mappings is standards_mappings/.test(instructionText) && /dme_graph_retriever is standards_neighbourhood/.test(instructionText));
 	ok('instructions: no internal tool without a counterpart is translated', !/dme_raw_cypher|dme_calculate|dme_history/.test(instructionText));

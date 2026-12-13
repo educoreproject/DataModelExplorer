@@ -101,7 +101,7 @@ const structureParagraphOf = (promptText) => (promptText.match(/\n- DmeClass nod
 Object.entries(promptTextByFileName).forEach(([oneFileName, promptText]) => {
 	assert(`${oneFileName}: carries the A4 numbers rule verbatim`, promptText.includes(NUMBERS_RULE_PARAGRAPH));
 	assert('  and sends arithmetic on numbers it holds to dme_calculate (A14)', /dme_calculate/.test(promptText));
-	assert('  structure: no DmeProperty line claims HAS_SUPPORT; HAS_SUPPORT starts only at a standard root; the card says the per-standard shape', !/DmeProperty nodes[^\n]*\(HAS_SUPPORT\)/.test(promptText) && /HAS_SUPPORT edges start only at a DmeStandardRoot/.test(promptText) && /the card says/.test(structureParagraphOf(promptText)));
+	assert('  structure: no DmeProperty line claims HAS_SUPPORT; HAS_SUPPORT starts at a standard root or a support node owning support nodes (S3 plan item 2); the card says the per-standard shape', !/DmeProperty nodes[^\n]*\(HAS_SUPPORT\)/.test(promptText) && /HAS_SUPPORT edges start at a DmeStandardRoot, or at a support node that owns other support nodes\./.test(promptText) && /the card says/.test(structureParagraphOf(promptText)));
 	assert('  the standard filter takes a source from dme_list_standards (W-D-2)', /the value is a `source` from dme_list_standards/.test(promptText));
 	assert('  an exact lookup with case variants widens (W-D-12)', /caseVariantNodeCount/.test(promptText));
 	assert('  no absent per-standard tools are promised (W-D-19)', /Per-standard tools exist only for standards in the live inventory/.test(promptText) && !/usecase_\* tools/.test(promptText));

@@ -169,6 +169,8 @@ const describeGraph = (session, params, callback) => {
 			lineage: { basedOnManifestRefId: recipe ? recipe.basedOnManifestRefId || null : null, basedOnManifestRefIdBasis: recipe ? recipe.basedOnManifestRefIdBasis || null : null, ancestorManifestRefIdList },
 			standards,
 			attestations,
+			// ⟪S3 ruling A⟫ present only when the graph was built under an admitted predecessor contract
+			...(passportRead.admittedPredecessorContract ? { admittedPredecessorContract: passportRead.admittedPredecessorContract } : {}),
 		};
 		structured.card = renderCard(structured);
 		callback('', structured);
@@ -232,7 +234,7 @@ const attestationDetailText = (oneAttestation) =>
 		.map((oneField) => `${oneField.name} ${oneField.name === 'evidenceSha256' ? shortText(oneAttestation[oneField.name], 12) : oneAttestation[oneField.name]}`)
 		.join(', ');
 
-const renderCard = ({ passport, readerContractSha256, recipe, blocks, blockTotal, blocksTruncated, lineage, standards, attestations }) => {
+const renderCard = ({ passport, readerContractSha256, recipe, blocks, blockTotal, blocksTruncated, lineage, standards, attestations, admittedPredecessorContract }) => {
 	const lines = [];
 	const engineVersions = passport.engineVersions;
 	lines.push(`Graph: ${passport.graphName} · structural version ${passport.structuralVersion} · scratch ${passport.scratchGraphName || 'not yet stamped'} · built ${passport.builtAt} · manifest ${shortText(passport.manifestRefId, 8)}`);
@@ -240,12 +242,14 @@ const renderCard = ({ passport, readerContractSha256, recipe, blocks, blockTotal
 	lines.push(`Embeddings: ${passport.embeddingBasis ? passport.embeddingBasis : `${passport.embeddingModelVersion} × ${passport.embeddingDims}`} · vector indexes ${passport.vectorIndexNameList.join(', ') || 'none'}`);
 	lines.push(`Judges: ${passport.judgeIdentityList.join(', ') || 'none'} · renderers ${passport.rendererVersionList.join(', ') || 'none'}`);
 	lines.push(`Content: ${passport.contentNodeCount} nodes · ${passport.contentEdgeCount} edges · ${passport.standardCount} standards (${passport.standardsIncluded.join(', ')})`);
-	lines.push(`Meaning: ${passport.meaningBearingEdgeCount} meaning-bearing edges · trustworthy ${flag(passport.trustworthyForMeaning)} (${passport.trustBasis}) — ${passport.trustNote}`);
-	lines.push(`  breakdown: ${passport.meaningTierBreakdown.map((oneRow) => `${oneRow.edgeType} ${oneRow.mappingKind || oneRow.provenanceTier}${oneRow.mappingSource ? ` ${oneRow.mappingSource}` : ''} ${oneRow.tierCount}`).join(' · ')}`);
+	// ⟪EDUcoreDmeOntology finish, S2⟫ the passport's figures, rendered, never recomputed; the words say what they count (the forge's
+	// passport-writer leaves citations out of the DECLARED_CORRESPONDENCE rows on purpose: their objectSource names no hub)
+	lines.push(`Meaning: ${passport.meaningBearingEdgeCount} meaning-bearing edges, as the passport defines them (every edge with a mappingKind plus every other edge with a non-structural provenanceTier; wider than the match edges) · trustworthy ${flag(passport.trustworthyForMeaning)} (${passport.trustBasis}) — ${passport.trustNote}`);
+	lines.push(`  breakdown (its DECLARED_CORRESPONDENCE rows are declarations into a hub; citations, whose objectSource names no hub, are not counted): ${passport.meaningTierBreakdown.map((oneRow) => `${oneRow.edgeType} ${oneRow.mappingKind || oneRow.provenanceTier}${oneRow.mappingSource ? ` ${oneRow.mappingSource}` : ''} ${oneRow.tierCount}`).join(' · ')}`);
 	lines.push(`Recipe identity: ${passport.recipeName} · hash ${shortText(passport.recipeHash, 12)}`);
 	lines.push(`Previous build: ${passport.previousManifestRefIdBasis}`);
 	lines.push(`Framework: ${passport.frameworkFingerprint ? shortText(passport.frameworkFingerprint, 12) : passport.frameworkFingerprintBasis}`);
-	lines.push(`Contract: graphContract ${shortText(passport.graphContractSha256, 12)} (reader ${shortText(readerContractSha256, 12)})`);
+	lines.push(`Contract: graphContract ${shortText(passport.graphContractSha256, 12)} (reader ${shortText(readerContractSha256, 12)})${admittedPredecessorContract ? ` · read as an ADMITTED PREDECESSOR of the reader's contract (admitted ${admittedPredecessorContract.admittedOn} by ${admittedPredecessorContract.admittedBy}): ${admittedPredecessorContract.reason}` : ''}`);
 
 	if (standards.length) {
 		lines.push(`Standards (${standards.length}):`);

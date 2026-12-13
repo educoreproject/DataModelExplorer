@@ -1,0 +1,15 @@
+{
+	"rule": "A graph whose passport names one of these graph contracts is read as if it named the current one. Each entry says how the current contract differs from it (statedChange: replace currentText by predecessorText, once, in the current file's bytes, and the sha256 must come out as graphContractSha256), when, by whom and why it is compatible. An entry without all of them is refused when the DME loads.",
+	"admittedPredecessorList": [
+		{
+			"graphContractSha256": "10dbd3e1bf93c5ad2606b18dc8a2b5174eae78f450f7aa62c788815649156d4e",
+			"admittedOn": "2026-12-12",
+			"admittedBy": "JOCULAR_EASEL (educore Project Lead), S3 ruling A",
+			"reason": "The forge g2 contract differs from it only by adding Educoredmeontology to the producer label-prefix pattern, a superset that no educore reader depends on, so a graph built under it (DEMO_currentAll_261206) reads the same.",
+			"statedChange": {
+				"currentText": "Dcterms|Educoredmeontology|Oneroster",
+				"predecessorText": "Dcterms|Oneroster"
+			}
+		}
+	]
+}

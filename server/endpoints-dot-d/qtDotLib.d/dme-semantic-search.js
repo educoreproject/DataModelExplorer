@@ -31,6 +31,8 @@ const { pipeRunner, taskListPlus, mergeArgs, forwardArgs } = new require(
 const makeRefId = require('../../lib/make-ref-id');
 const { sourceIdentifierCypherTextFor } = require('../../../cli/lib.d/data-model-explorer/lib/nativeIdentifier');
 const { readNativeIdentifierDeclarations } = require('../../lib/native-identifier-declarations');
+// ⟪EDUcoreDmeOntology finish S3⟫ an ontology standard's terms are the graph's model, not data: no candidate unless the target names one
+const { notOntologyNodeInStatementTextFor } = require('../../../cli/lib.d/data-model-explorer/lib/ontologyScope');
 
 //START OF moduleFunction() ============================================================
 
@@ -63,6 +65,7 @@ const moduleFunction = function ({ dotD: endpointsDotD, passThroughParameters })
 		  AND n._source <> $source
 		  AND ($target = '' OR n._source = $target)
 		  AND n.role IN $roles
+		  AND ($target <> '' OR ${notOntologyNodeInStatementTextFor('n')})
 		  AND ($q = ''
 		       OR toLower(coalesce(n.name, '')) CONTAINS $q
 		       OR toLower(reduce(descriptionText = '', descriptionPart IN CASE WHEN n.description IS :: LIST<ANY> THEN n.description ELSE [coalesce(n.description, '')] END | descriptionText + ' ' + toString(descriptionPart))) CONTAINS $q

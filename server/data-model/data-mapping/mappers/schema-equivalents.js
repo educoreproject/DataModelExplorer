@@ -33,6 +33,9 @@ const MATCH_EDGE_TYPE_TEXT = 'EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH';
 // its card's hub (hubName)
 const { cardHubSlotEdgeTypeTextFor, HUB_SOURCE_LIST_CYPHER_TEXT } = require('../../../../cli/lib.d/data-model-explorer/lib/toolPayloadContract');
 const { sourceIdentifierCypherTextFor } = require('../../../../cli/lib.d/data-model-explorer/lib/nativeIdentifier');
+// ⟪EDUcoreDmeOntology finish S3⟫ an ontology standard's terms are the graph's model, not data; the panel cannot name a standard, so
+// they are never candidates (judged after the name-word filter, where the rows are few)
+const { notOntologyNodeInStatementTextFor } = require('../../../../cli/lib.d/data-model-explorer/lib/ontologyScope');
 const CARD_PROPERTY_SLOT_EDGE_TYPE_TEXT = cardHubSlotEdgeTypeTextFor('hubCard', 'PROPERTY');
 
 //START OF moduleFunction() ============================================================
@@ -57,6 +60,7 @@ const moduleFunction =
 					WITH candidate,
 					     size([oneWord IN wordList WHERE toLower(coalesce(candidate.name, '')) CONTAINS oneWord]) AS hitCount,
 					     size(split(trim(toLower(coalesce(candidate.name, ''))), ' ')) AS candidateWordCount
+					WHERE ${notOntologyNodeInStatementTextFor('candidate')}
 					WITH candidate,
 					     hitCount * 100
 					       + toInteger(round(10.0 * hitCount / (CASE WHEN candidateWordCount > hitCount THEN candidateWordCount ELSE hitCount END)))

@@ -7,6 +7,8 @@
 //   passportShapeNotRecognised  — more than one passport; a required field missing; a field not of its declared type
 //   graphContractMismatch       — the passport's graphContractSha256 is not this reader's (absent: the graph was finished
 //                                 before the graph contract existed; rebuild it, or read it with a pre-contract reader)
+//                                 and not an ADMITTED PREDECESSOR (graphContract.js, S3 ruling A); an admitted one is read, and
+//                                 the verdict carries admittedPredecessorContract so describeGraph's Contract line says so
 // There is no '?', no '(none)', no 'predates' line any more: a missing required value never reaches a renderer, and an
 // optional absent value is rendered from its declared basis field (embeddingBasis, frameworkFingerprintBasis).
 //
@@ -17,7 +19,7 @@
 
 const { runCypherQuery } = require('./runCypherQuery');
 const { refusalFor } = require('./toolPayloadContract');
-const { contract, readerSha256, PASSPORT_PARSER_BY_TYPE } = require('./graphContract');
+const { contract, readerSha256, PASSPORT_PARSER_BY_TYPE, ADMITTED_PREDECESSOR_BY_SHA256 } = require('./graphContract');
 
 const PASSPORT_CYPHER = 'MATCH (p:GraphProvenance) RETURN properties(p) AS passport LIMIT 5';
 // the declared alternatives: when the basis field is present, the fields it stands for are absent BY DECLARATION
@@ -54,7 +56,8 @@ const parsedOrFault = (typeName, storedText) => {
 // passportVerdictFor — PURE: the stored property map -> { passport } | { refusalName, reason }
 const passportVerdictFor = (storedPassport) => {
 	const storedSha = storedPassport.graphContractSha256;
-	if (storedSha !== readerSha256) {
+	const admittedPredecessorContract = storedSha !== readerSha256 && Object.prototype.hasOwnProperty.call(ADMITTED_PREDECESSOR_BY_SHA256, storedSha) ? ADMITTED_PREDECESSOR_BY_SHA256[storedSha] : null;
+	if (storedSha !== readerSha256 && !admittedPredecessorContract) {
 		return {
 			refusalName: 'graphContractMismatch',
 			reason: `graph contract ${storedSha || '(absent: this graph was finished before the graph contract existed)'} is not the contract this reader was built against (${readerSha256}) — rebuild the graph with the current educoreForge, or read it with a reader from its own era`,
@@ -96,7 +99,7 @@ const passportVerdictFor = (storedPassport) => {
 	if (typeFaultList.length) {
 		return { refusalName: 'passportShapeNotRecognised', reason: `passport field(s) not of their declared type: ${typeFaultList.join('; ')}` };
 	}
-	return { passport };
+	return admittedPredecessorContract ? { passport, admittedPredecessorContract } : { passport };
 };
 
 const readPassport = ({ session, verbName }, callback) => {
@@ -119,7 +122,7 @@ const readPassport = ({ session, verbName }, callback) => {
 			callback('', { refusal: refusalFor(verbName, verdict.refusalName, verdict.reason) });
 			return;
 		}
-		callback('', { passport: verdict.passport });
+		callback('', verdict.admittedPredecessorContract ? { passport: verdict.passport, admittedPredecessorContract: verdict.admittedPredecessorContract } : { passport: verdict.passport });
 	});
 };
 
