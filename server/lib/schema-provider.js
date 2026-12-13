@@ -356,9 +356,9 @@ const ontologyStandardTextFor = ({ ontologySourceList, ontologyRoleLabelRowList 
 
 ## The EDUcore DME ontology
 
-\`_source\` ${ontologySourceText} is EDUcore's own ontology: the definition of this graph's model (its StandardDefinition's \`standardKind\` is 'ontology'), not education data. Never report its nodes as data elements; it carries no match edges, it is left out of the mapped and unmapped figures, and dme_search leaves it out unless the search names it (a search that names it also reads each term's definition text).
+\`_source\` ${ontologySourceText} is EDUcore's own ontology: the written definition of this graph's model, its terms and its rules (its StandardDefinition's \`standardKind\` is 'ontology'). It is loaded the way a standard is loaded, so its terms carry the usual roles, but it is not education data. Never report its nodes as data elements; it carries no match edges, it is left out of the mapped and unmapped figures, and dme_search leaves it out unless the search names it (a search that names it also reads each term's definition text). Use it to answer what a word of the model means and what rules hold.
 
-- **Roles and labels** (live): ${roleLabelText}. The rules are the nodes labelled …NodeShape and …PropertyShape; a rule's text is in \`statesRule\`.
+- **Roles and labels** (live): ${roleLabelText}. The shape nodes are those labelled …NodeShape and …PropertyShape. A shape that carries \`statesRule\` is a rule: a statement that every node or edge of some kind must satisfy. The other shapes are its parts. A rule's plain sentence is in \`shapeMessage\`, on the rule or on a part of it; some rules carry none, and none may be composed. \`proof\` records a check made on a reference graph, not necessarily this one ('data': the rule held by query on that whole graph; 'sample': the shape was also run on a sample of it; 'unproven': nothing yet exists to check it on), so quote its figures as that graph's. \`statesRule\` points into a design document that is not in the graph. A rule names what it governs by a REFERENCES edge whose \`locator\` ends in targetClass (a class) or targetSubjectsOf (everything that has a property).
 - **Identity**: a term's \`stableId\` is its CURIE (e.g. edc:Judgment) and \`termIri\` its full IRI (e.g. https://w3id.org/EDUcore/Judgment). Its definition is \`description\`; \`comment\` adds notes. Quote a definition as written and name the term.
 - **Edges**: SUBCLASS_OF (class to parent class), SUBPROPERTY_OF (property to parent property) and REFERENCES, whose \`locator\` is the full IRI of the RDF predicate the edge stands for (rdfs:domain, rdfs:range, sh:targetClass, sh:path, sh:class and others).
 - **A term's definition**:
@@ -368,8 +368,9 @@ RETURN term.stableId, term.termIri, term.description, term.comment
 \`\`\`
 - **The rules that target a class**:
 \`\`\`cypher
-MATCH (shape:ForgedNode {_source: '${exampleSource}'})-[ref:REFERENCES {locator: 'http://www.w3.org/ns/shacl#targetClass'}]->(term:ForgedNode {stableId: 'edc:Judgment'})
-RETURN shape.stableId, shape.statesRule
+MATCH (rule:ForgedNode {_source: '${exampleSource}'})-[ref:REFERENCES {locator: 'http://www.w3.org/ns/shacl#targetClass'}]->(term:ForgedNode {stableId: 'edc:Assertion'})
+OPTIONAL MATCH (rule)-[:REFERENCES]->(part:ForgedNode) WHERE part.shapeMessage IS NOT NULL
+RETURN rule.stableId, rule.shapeMessage, collect(part.shapeMessage) AS partSentenceList, rule.proof
 \`\`\`
 - **Addresses**: a term's own IRI does not resolve yet. When you give a term's address, quote the \`uri\` the tools give; never build one from the CURIE.`;
 };
@@ -384,6 +385,8 @@ const READING_THIS_GRAPH_TEXT = `
 
 EDUcore keeps a model of its own graph. Read this before you report a mapping count or an equivalence.
 
+**The idea.** A hub standard supplies shared ideas, each called a meaning (a \`HubReference\` node). A judge looks at one element of a standard and one meaning and decides how they relate. That recorded decision is a judgment; a match edge reports one.
+
 **Where to start.** The graph stores questions with the query that answers each, and a caveat saying what the answer must not be taken to mean. Read them first:
 \`\`\`cypher
 MATCH (c:UsagePattern) RETURN c.patternName, c.question, c.cypher, c.caveat
@@ -396,16 +399,16 @@ RETURN v.kind, v.name, v.description ORDER BY v.kind, v.name
 A node's name is \`name\`, its text \`description\` (CEDS elements also carry \`definition\`), EDUcore's key for it \`stableId\`, its role \`role\`.
 
 **What may be trusted.**
-- **Read who said it.** A judged claim names its judge (\`judgeIdentity\`), a declared one its declaring standard (\`declaredBy\`). Read \`mappingKind\` and \`mappingSource\` before using any claim; its confidence is \`mappingConfidence\`, its reason \`mappingRationale\`, its own address \`assertionId\`. Ask the graph which \`mappingKind\` values it holds before you say a person reviewed any mapping.
-- **A DECLARED_CORRESPONDENCE is one of three things**: read \`sourcePredicate\`. \`edc:cites\` is a use case pointing at an element and claims no shared meaning; \`edc:revisedAs\` links two editions of one row; anything else is a relation the standard's own publisher declared, quoted as written.
-- **Count judgments, not edges.** Where a standard carries its mappings on instances (SIF, PESC), one judgment on the declaration is copied onto every instance's edge, and each copy names the judged declaration in \`judgedSubjectStableId\`. A judgment is one judged subject and one meaning:
+- **Read who said it.** A claim is an edge that carries its own evidence, because the same relation is worth much or little depending on who made it. A judged claim names its judge (\`judgeIdentity\`), a declared one its declaring standard (\`declaredBy\`). Read \`mappingKind\` and \`mappingSource\` before using any claim; its confidence is \`mappingConfidence\`, its reason \`mappingRationale\`, its own address \`assertionId\`. Ask the graph which \`mappingKind\` values it holds before you say a person reviewed any mapping.
+- **A DECLARED_CORRESPONDENCE is one of three things.** It joins an element to an element. Someone stated it and no judge weighed it. Read \`sourcePredicate\`. \`edc:cites\` is a use case pointing at an element and claims no shared meaning; \`edc:revisedAs\` links an element of one edition of a standard to the element it became in a later edition, and is EDUcore's own statement; anything else is a relation the standard's own publisher declared, quoted as written.
+- **Count judgments, not edges.** Some standards declare a thing once and use it in many places. The judge decided once, about the declaration, and the build copies that decision onto every use. One judgment is then many edges. Where a standard carries its mappings on instances (SIF, PESC), one judgment on the declaration is copied onto every instance's edge, and each copy names the judged declaration in \`judgedSubjectStableId\`. A judgment is one judged subject and one meaning:
 \`\`\`cypher
 MATCH (s:ForgedNode)-[e:${MATCH_EDGE_TYPE_ALTERNATION}]->(m:HubReference {hubName: $hubName})
 WITH m, coalesce(e.judgedSubjectStableId, s.stableId) AS judged, collect(DISTINCT type(e)) AS relationList, max(e.mappingConfidence) AS mappingConfidence
 RETURN count(*) AS judgmentCount, sum(CASE WHEN size(relationList) > 1 THEN 1 ELSE 0 END) AS judgmentsCarryingTwoRelations, avg(mappingConfidence) AS meanConfidence
 \`\`\`
-A judgment carrying two relations is a known defect of the build: report it, never choose one.
-- **Only exact composes, and over judgments.** Two elements of different standards each judged EXACT_MATCH to one meaning support a DERIVED equivalence: say that it is derived, and from which two judgments. No other pair of relations composes.
+A judgment holds one relation. One that carries two is a known defect of the build: report it, never choose one.
+- **Only exact composes, and over judgments.** No edge says that an element of one standard equals an element of another; that is worked out from two judgments that land on one meaning. Two elements of different standards each judged EXACT_MATCH to one meaning support a DERIVED equivalence: say that it is derived, and from which two judgments. No other pair of relations composes.
 \`\`\`cypher
 MATCH (s:ForgedNode)-[e:${MATCH_EDGE_TYPE_ALTERNATION}]->(m:HubReference {hubName: $hubName})
 WHERE type(e) = 'EXACT_MATCH'
@@ -417,7 +420,7 @@ RETURN m.name AS meaning, a AS firstJudgment, b AS secondJudgment
 \`\`\`
 - **Direction.** The subject is the element, the object the meaning: NARROW_MATCH says the meaning is narrower than the element.
 
-**How to walk it.** A standard's structural edges sort under a few relations that say only how to get from here to there, never what anything means: contains (HAS_CLASS, HAS_PROPERTY, HAS_VALUE; HAS_FIELD at any depth), occurs as (HAS_INSTANCE), specializes (SUBCLASS_OF, SUBPROPERTY_OF), has type (REFERENCES_TYPE, HAS_OPTION_SET), refers to, broader concept, related to. The sorting is not yet authoritative: read an edge type's SchemaView entry before relying on it. A walk down by contains misses option sets and shared types reached only by has type; to list a standard's elements, match its \`_source\` and role. One edge name can mean different things in different standards: HAS_PROPERTY is ownership in Ed-Fi, while in CTDL one property sits under many classes.`;
+**How to walk it.** A standard is not one tree: some of its option sets and shared types are reached only from the properties that use them. A standard's structural edges sort under a few relations that say only how to get from here to there, never what anything means: contains (HAS_CLASS, HAS_PROPERTY, HAS_VALUE; HAS_FIELD at any depth), occurs as (HAS_INSTANCE), specializes (SUBCLASS_OF, SUBPROPERTY_OF), has type (REFERENCES_TYPE, HAS_OPTION_SET), refers to, broader concept, related to. The sorting is not yet authoritative: read an edge type's SchemaView entry before relying on it. A walk down by contains misses option sets and shared types reached only by has type; to list a standard's elements, match its \`_source\` and role. One edge name can mean different things in different standards: HAS_PROPERTY is ownership in Ed-Fi, while in CTDL one property sits under many classes.`;
 
 // ----------------------------------------------------------------------------
 // Curated prose appendix — describes the cross-cutting structure and gives
