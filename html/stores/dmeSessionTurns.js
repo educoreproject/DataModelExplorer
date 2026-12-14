@@ -7,8 +7,10 @@
 //   resumePlanOf(turnList)               { resumeSessionName, resumeProof, isRebuildNeeded } for a session just loaded
 //   savedTurnListOf(turnList)            the turns as they are POSTed to dmeSessionSave (controlHtml left out)
 //   priorTurnListOf(turnList)            the prompt and answer of each turn, sent to the server after a reload until a save is confirmed
-//   controlStringOf(stdoutText)          a turn's <control> blocks, joined as EdunatorPanel's splitContent joins them
+//   controlStringOf(stdoutText)          a turn's <control> blocks, split by askMiloAnswerParts as EdunatorPanel's splitContent splits them
 //   turnIndexListNeedingControlHtmlOf(turnList)  turns with control blocks but no controlHtml (unviewed since loading)
+
+import { answerPartsOf } from './askMiloAnswerParts.js';
 
 export const ASKMILO_SESSION_SAVED_PATTERN = /Session saved:\s*(\S+)/;
 
@@ -81,8 +83,7 @@ export const priorTurnListOf = (turnList) => {
 export const messageByteLengthOf = (messageText) => new TextEncoder().encode(messageText).length;
 
 // '\x00' before each block's inner text, exactly as EdunatorPanel splits stdout for the right-hand panel
-export const controlStringOf = (stdoutText) =>
-	[...String(stdoutText || '').matchAll(/<control[^>]*>([\s\S]*?)<\/control>/g)].map((controlMatch) => '\x00' + controlMatch[1]).join('');
+export const controlStringOf = (stdoutText) => answerPartsOf(stdoutText, { isResponseComplete: true }).control;
 
 // Saved sessions do not carry controlHtml, so after a load only the turns viewed have it; Save All draws the rest
 export const turnIndexListNeedingControlHtmlOf = (turnList) =>
