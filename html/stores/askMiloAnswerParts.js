@@ -21,7 +21,7 @@ export const ANSWER_START_TEXT = '**re:';
 
 const CONTROL_CLOSE_TEXT = '</control>';
 const WORKING_CLOSE_TEXT = '</working>';
-const BLOCK_OPEN_PATTERN = /<(control|working)\b[^>]*>/g;
+const BLOCK_OPEN_PATTERN_SOURCE = '<(control|working)\\b[^>]*>';
 const STRAY_WORKING_CLOSE_PATTERN = /<\/working>/g;
 const HELD_BACK_TAG_TEXT_LIST = ['<control>', '<working>'];
 
@@ -44,10 +44,11 @@ export const answerPartsOf = (stdoutText, partsOptions) => {
 	const workingList = [];
 	let control = '';
 	let scanIndex = 0;
+	const blockOpenPattern = new RegExp(BLOCK_OPEN_PATTERN_SOURCE, 'g'); // per call: a shared /g pattern carries lastIndex between calls
 
 	while (scanIndex < rawText.length) {
-		BLOCK_OPEN_PATTERN.lastIndex = scanIndex;
-		const openMatch = BLOCK_OPEN_PATTERN.exec(rawText);
+		blockOpenPattern.lastIndex = scanIndex;
+		const openMatch = blockOpenPattern.exec(rawText);
 		if (!openMatch) {
 			responsePieceList.push(rawText.slice(scanIndex));
 			break;
