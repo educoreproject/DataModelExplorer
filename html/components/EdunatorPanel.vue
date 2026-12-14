@@ -14,6 +14,7 @@ import { vizLoading } from '../composables/useVizRenderer.js';
 import { buildZip } from './buildZip.js';
 import { controlStringOf, turnIndexListNeedingControlHtmlOf } from '../stores/dmeSessionTurns.js';
 import { answerPartsOf } from '../stores/askMiloAnswerParts.js';
+import { activityPartsOf } from '../stores/askMiloActivityParts.js';
 
 // Configure marked for streaming-friendly rendering
 marked.setOptions({
@@ -365,7 +366,7 @@ const handleKeydown = (event) => {
 const stdoutPanel = ref(null);
 const stderrPanel = ref(null);
 const stderrExpanded = ref(true);
-const fullscreenPanel = ref(null); // null | 'response' | 'visualization'
+const fullscreenPanel = ref(null); // null | 'response' | 'activity' | 'visualization'
 const controlPanel = ref(null);
 const controlPanelRef = ref(null);
 const outputRow = ref(null);
@@ -577,6 +578,9 @@ const onNewSessionToggle = (checked) => {
 // Computed helpers for template readability
 const currentControlHtml = computed(() => graphStore.value.currentResponse?.controlHtml ?? '');
 const currentStderr = computed(() => graphStore.value.currentResponse?.stderr ?? '');
+// The Activity panel's log around the working notes: cost line and "Session saved" last, heartbeats folded into
+// one count line once a note has appeared. The rules live in stores/askMiloActivityParts.js.
+const activityParts = computed(() => activityPartsOf(currentStderr.value, { hasWorkingNotes: splitContent.value.workingList.length > 0 }));
 const showLoadingIndicator = computed(() => graphStore.value.loading && graphStore.value.isViewingLatest);
 const controlPending = computed(() => graphStore.value.loading && splitContent.value.control.length > 0);
 
@@ -680,10 +684,10 @@ defineExpose({ submitPrompt, promptText });
 			<!-- ── Response (left) column ── -->
 			<div
 				class="left-column"
-				:style="{ flex: fullscreenPanel === 'response' ? '1 1 100%' : `0 0 calc(${leftPanelPct}% - 4px)` }"
+				:style="{ flex: fullscreenPanel === 'response' || fullscreenPanel === 'activity' ? '1 1 100%' : `0 0 calc(${leftPanelPct}% - 4px)` }"
 				v-show="fullscreenPanel !== 'visualization'"
 			>
-				<div class="output-panel" :class="{ 'panel-loading': showLoadingIndicator }" style="flex: 1; min-height: 0; position: relative;">
+				<div v-show="fullscreenPanel !== 'activity'" class="output-panel" :class="{ 'panel-loading': showLoadingIndicator }" style="flex: 1; min-height: 0; position: relative;">
 					<!-- Left chevron: inside Response panel, left edge -->
 					<div
 						v-if="graphStore.canNavigatePrev"
@@ -755,13 +759,29 @@ defineExpose({ submitPrompt, promptText });
 						</div>
 					</div>
 				</div>
-				<div v-if="!fullscreenPanel" class="output-panel stderr-panel" :class="{ 'stderr-collapsed': !stderrExpanded }">
+				<div
+					v-if="!fullscreenPanel || fullscreenPanel === 'activity'"
+					class="output-panel stderr-panel"
+					:class="{ 'stderr-collapsed': !stderrExpanded && fullscreenPanel !== 'activity', 'stderr-fullscreen': fullscreenPanel === 'activity' }"
+				>
 					<div class="panel-header" style="cursor: pointer;" @click="stderrExpanded = !stderrExpanded">
 						Activity
 						<v-icon size="14" class="ml-1" style="vertical-align: middle;">{{ stderrExpanded ? 'mdi-chevron-down' : 'mdi-chevron-up' }}</v-icon>
+						<!-- .stop: the header itself toggles collapse; full view must not also collapse it -->
+						<v-btn
+							icon
+							variant="text"
+							size="x-small"
+							class="save-all-button"
+							data-testid="activity-fullscreen-button"
+							:title="fullscreenPanel === 'activity' ? 'Exit fullscreen' : 'Fullscreen'"
+							@click.stop="fullscreenPanel = fullscreenPanel === 'activity' ? null : 'activity'"
+						>
+							<v-icon size="small">{{ fullscreenPanel === 'activity' ? 'mdi-fullscreen-exit' : 'mdi-fullscreen' }}</v-icon>
+						</v-btn>
 					</div>
-					<div v-show="stderrExpanded" ref="stderrPanel" class="panel-content">
-						<pre v-if="currentStderr" v-html="currentStderr"></pre>
+					<div v-show="stderrExpanded || fullscreenPanel === 'activity'" ref="stderrPanel" class="panel-content">
+						<pre v-if="activityParts.leadingLogHtml" v-html="activityParts.leadingLogHtml" data-testid="activity-leading-log"></pre>
 						<!-- askMilo's <working> thinking: model text, so text interpolation (escaped), never v-html -->
 						<div
 							v-for="(workingText, workingIndex) in splitContent.workingList"
@@ -772,6 +792,8 @@ defineExpose({ submitPrompt, promptText });
 							<div class="activity-working-label">Milo is working</div>
 							<div class="activity-working-text">{{ workingText }}</div>
 						</div>
+						<!-- askMilo's cost line, query log and "Session saved": always the end of the panel -->
+						<pre v-if="activityParts.closingLogHtml" v-html="activityParts.closingLogHtml" data-testid="activity-closing-log"></pre>
 						<span v-if="!currentStderr && splitContent.workingList.length === 0" class="text-medium-emphasis">Process activity will appear here...</span>
 					</div>
 				</div>
@@ -783,7 +805,7 @@ defineExpose({ submitPrompt, promptText });
 				class="output-panel"
 				:style="{ flex: fullscreenPanel === 'visualization' ? '1 1 100%' : `0 0 calc(${100 - leftPanelPct}% - 4px)` }"
 				style="position: relative;"
-				v-show="fullscreenPanel !== 'response'"
+				v-show="fullscreenPanel !== 'response' && fullscreenPanel !== 'activity'"
 			>
 				<!-- Right chevron: inside Visualization panel, right edge -->
 				<div
@@ -1234,6 +1256,12 @@ defineExpose({ submitPrompt, promptText });
 	max-height: 110px;
 }
 
+.stderr-fullscreen {
+	flex: 1 1 auto;
+	max-height: none;
+	min-height: 0;
+}
+
 .stderr-collapsed {
 	max-height: none;
 	flex: 0 0 auto;
@@ -1252,6 +1280,12 @@ defineExpose({ submitPrompt, promptText });
 .stderr-panel :deep(pre) {
 	white-space: pre-wrap;
 	word-break: break-word;
+}
+
+/* the line that stands in for the heartbeats once Milo has written a working note */
+.stderr-panel :deep(.activity-heartbeat-count) {
+	opacity: 0.6;
+	font-style: italic;
 }
 
 /* askMilo's <working> thinking, set apart from the process log lines above it */
