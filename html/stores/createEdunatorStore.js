@@ -41,6 +41,10 @@ export function createEdunatorStore({
 	// Replaces the previous hardcoded loginStore import so the canonical layer
 	// has no dependency on a consumer's @ alias resolution.
 	getAuthHeaders = null,
+
+	// The server opens the askMilo socket only with a single-use ticket, fetched (with the login token) from this
+	// endpoint just before each connect and reconnect (BRIEF-askMiloSocketAuth-121326; server lib/ws-connection-gate.js).
+	ticketEndpoint = '/api/wsTicket',
 } = {}) {
 	// Cached most-recent auth headers, so a synchronous unload handler (pagehide) can read the
 	// bearer token without awaiting — sendBeacon must fire synchronously as the page is torn down.
@@ -58,6 +62,9 @@ export function createEdunatorStore({
 			return {};
 		}
 	};
+
+	// one ticket request at a time: connect() can be called again (reconnect timer, panel mount) while one is out
+	let isTicketFetchInFlight = false;
 
 	// Synchronous bearer-token accessor for the unload beacon (no await possible at pagehide).
 	const currentBearerToken = () => {
@@ -169,8 +176,56 @@ export function createEdunatorStore({
 				this.roleResolved = true;
 			},
 
-			connect() {
+			// Reconnect with exponential backoff unless disconnect() was called explicitly. Used when the socket closes
+			// and when a ticket cannot be had (logged out, server down), so the page keeps trying as it always has.
+			_scheduleReconnect() {
+				if (this._intentionalClose) return;
+				const attempt = (this._reconnectAttempt || 0) + 1;
+				this._reconnectAttempt = attempt;
+				const delay = Math.min(30000, 1000 * Math.pow(2, attempt - 1));
+				console.log(`[${storeId}] reconnect attempt ${attempt} in ${delay}ms`);
+				setTimeout(() => {
+					if (!this._intentionalClose) this.connect();
+				}, delay);
+			},
+
+			// A ticket for ONE socket, valid about a minute; '' when none could be had (statusMsg says why)
+			async _fetchSocketTicket() {
+				try {
+					const authHeaders = await resolveAuthHeaders();
+					const response = await axios.post(ticketEndpoint, {}, { headers: { ...authHeaders } });
+					const ticketRow = Array.isArray(response.data) ? response.data[0] : null;
+					if (!ticketRow || !ticketRow.ticketText) {
+						this.statusMsg = 'The server sent no connection ticket';
+						return '';
+					}
+					return ticketRow.ticketText;
+				} catch (err) {
+					console.error(`[${storeId}] ticket request failed:`, err);
+					this.statusMsg = err?.response?.status === 401 ? 'Not connected: please log in again' : 'Could not get a connection ticket';
+					return '';
+				}
+			},
+
+			async connect() {
 				if (wsInstances[storeId] && wsInstances[storeId].readyState <= 1) return;
+				if (isTicketFetchInFlight) return;
+				this._intentionalClose = false;
+
+				isTicketFetchInFlight = true;
+				let ticketText = '';
+				try {
+					ticketText = await this._fetchSocketTicket();
+				} finally {
+					isTicketFetchInFlight = false;
+				}
+				if (!ticketText) {
+					this.connected = false;
+					this._scheduleReconnect();
+					return;
+				}
+				// a socket may have been opened (or disconnect() called) while the ticket was being fetched
+				if (this._intentionalClose || (wsInstances[storeId] && wsInstances[storeId].readyState <= 1)) return;
 
 				// WebSocket host comes from useBackendProfile(), which layers a
 				// runtime cookie override on top of the build-time default from
@@ -185,9 +240,9 @@ export function createEdunatorStore({
 				// when wsHost falls back to window.location.host.
 				const isLocal = /^(localhost|127\.|0\.0\.0\.0)/.test(wsHost);
 				const protocol = isLocal ? 'ws:' : 'wss:';
-				const url = `${protocol}//${wsHost}${wsPath}`;
+				const url = `${protocol}//${wsHost}${wsPath}?ticket=${encodeURIComponent(ticketText)}`;
 
-				console.log(`[${storeId}] Connecting to ${url}`);
+				console.log(`[${storeId}] Connecting to ${protocol}//${wsHost}${wsPath}`);
 
 				try {
 					wsInstances[storeId] = new WebSocket(url);
@@ -281,15 +336,8 @@ export function createEdunatorStore({
 					// with no way to send prompts (sendPrompt short-circuits when
 					// the WS isn't open), so subsequent conversations never
 					// reach the server and nothing saves.
-					if (!this._intentionalClose) {
-						const attempt = (this._reconnectAttempt || 0) + 1;
-						this._reconnectAttempt = attempt;
-						const delay = Math.min(30000, 1000 * Math.pow(2, attempt - 1));
-						console.log(`[${storeId}] reconnect attempt ${attempt} in ${delay}ms`);
-						setTimeout(() => {
-							if (!this._intentionalClose) this.connect();
-						}, delay);
-					}
+					// Each reconnect fetches a fresh ticket (connect does): a ticket opens one socket only.
+					this._scheduleReconnect();
 				};
 
 				ws.onerror = (event) => {

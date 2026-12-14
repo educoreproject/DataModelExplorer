@@ -14,7 +14,8 @@
 //
 // The extra* parameters (WORKORDER-userRegistrationReset-112026) add access points and endpoints to the standard set, and
 // resources to what the access points are handed (the email sender, the registration settings); a caller that gives
-// none boots exactly the standard server.
+// none boots exactly the standard server. extraPassThroughByName reaches the endpoints too (a shared store such as
+// the WebSocket ticket store, BRIEF-askMiloSocketAuth-121326).
 //   httpPost({ baseUrl, routePath, requestBody, authtoken }, callback(errText, { statusCode, bodyText, bodyJson, authtoken, authclaimsText }))
 
 const fs = require('fs');
@@ -119,7 +120,7 @@ const bootUserAccountServer = ({ serverPath, scratchDirPath, seedUserList, extra
 				expressApp.use((xReq, xRes, next) => accessTokenHeaderTools.hasValidToken(xReq, (tokenError) => (tokenError ? xRes.status(401).send(`Bad Request ${tokenError}`) : next())));
 				expressApp.use((xReq, xRes, next) => accessTokenHeaderTools.refreshauthtoken({ xReq, xRes }, next));
 				const endpointsDotD = { logList: [] };
-				const endpointPassThrough = { expressApp, accessTokenHeaderTools, accessPointsDotD: accessPointByName, routingPrefix: '/api/' };
+				const endpointPassThrough = { ...extraPassThroughByName, expressApp, accessTokenHeaderTools, accessPointsDotD: accessPointByName, routingPrefix: '/api/' };
 				require(path.join(endpointDirPath, 'login', 'login.js'))({ dotD: endpointsDotD, passThroughParameters: endpointPassThrough });
 				require(path.join(endpointDirPath, 'save-user-data.js'))({ dotD: endpointsDotD, passThroughParameters: endpointPassThrough });
 				extraEndpointFileNameList.forEach((endpointFileName) => require(path.join(endpointDirPath, endpointFileName))({ dotD: endpointsDotD, passThroughParameters: endpointPassThrough }));
