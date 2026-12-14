@@ -1,0 +1,19 @@
+{
+  "CFDocument": { "identifier": "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA", "uri": "https://case.example.org/doc/1",
+    "title": "Edge case framework", "description": "Exercises the rules.", "language": "en-US",
+    "adoptionStatus": "Under Review", "version": "3.2", "creator": "Example State Agency" },
+  "CFItems": [
+    { "identifier": "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB", "uri": "https://case.example.org/item/b", "fullStatement": "Top item", "educationLevel": ["KG", "13X"] },
+    { "identifier": "cccccccc-3333-4333-8333-cccccccccccc", "uri": "https://case.example.org/item/c", "fullStatement": "Child two", "alternativeLabel": "C2" },
+    { "identifier": "dddddddd-4444-4444-8444-dddddddddddd", "uri": "https://case.example.org/item/d", "fullStatement": "Child one" },
+    { "identifier": "not-a-uuid-7", "uri": "https://case.example.org/item/x", "fullStatement": "Bad id" }
+  ],
+  "CFAssociations": [
+    { "associationType": "isChildOf", "sequenceNumber": 1, "originNodeURI": {"identifier": "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB"}, "destinationNodeURI": {"identifier": "AAAAAAAA-1111-4111-8111-AAAAAAAAAAAA"} },
+    { "associationType": "isChildOf", "sequenceNumber": 2, "originNodeURI": {"identifier": "cccccccc-3333-4333-8333-cccccccccccc"}, "destinationNodeURI": {"identifier": "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB"} },
+    { "associationType": "isChildOf", "sequenceNumber": 1, "originNodeURI": {"identifier": "dddddddd-4444-4444-8444-dddddddddddd"}, "destinationNodeURI": {"identifier": "BBBBBBBB-2222-4222-8222-BBBBBBBBBBBB"} },
+    { "associationType": "exactMatchOf", "originNodeURI": {"identifier": "dddddddd-4444-4444-8444-dddddddddddd"}, "destinationNodeURI": {"identifier": "ext-1", "uri": "https://casenetwork.example.org/uri/ext-1"} },
+    { "associationType": "precedes", "originNodeURI": {"identifier": "dddddddd-4444-4444-8444-dddddddddddd", "uri": "https://case.example.org/item/d"}, "destinationNodeURI": {"identifier": "cccccccc-3333-4333-8333-cccccccccccc"} },
+    { "associationType": "isPeerOf", "originNodeURI": {"identifier": "cccccccc-3333-4333-8333-cccccccccccc"}, "destinationNodeURI": {"identifier": "dddddddd-4444-4444-8444-dddddddddddd"} }
+  ]
+}

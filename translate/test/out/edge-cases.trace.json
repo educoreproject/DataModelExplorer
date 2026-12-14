@@ -1,0 +1,1625 @@
+{
+  "translation": "case-1.1__ctdlasn-20260626",
+  "startedAt": "2026-12-14T17:38:04.942Z",
+  "input": {
+    "path": "test/fixtures/edge-cases.cfpackage.json",
+    "sha256": "adf32a519e1d1cd27a1d69c07461229892d9382367ca9ea4b621cde9a30502f6"
+  },
+  "steps": [
+    {
+      "step": 1,
+      "title": "Pull from EDUcore",
+      "started": 1797269884943,
+      "status": "ok",
+      "ms": 235,
+      "manifest": {
+        "label": "educore-2026-12-13",
+        "refId": "f7532ad56927b82318204f5c869289fa3163c00fd3a2aac18ad04ab36edf1b94",
+        "uri": "https://w3id.org/EDUcore/manifest/educore-2026-12-13",
+        "graph": "GOLD_261213",
+        "builtAt": "2026-12-14T02:57:55.918Z"
+      },
+      "standards": {
+        "from": "1.1",
+        "to": "20260626"
+      }
+    },
+    {
+      "step": 2,
+      "title": "Resolve mapping terms in EDUcore",
+      "started": 1797269885178,
+      "status": "ok",
+      "ms": 3283,
+      "termCount": 74,
+      "resolved": {
+        "case:CFDocumentDType": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType",
+          "standard": "CASE"
+        },
+        "ceasn:CompetencyFramework": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:CompetencyFramework",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/identifier": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/identifier",
+          "standard": "CASE"
+        },
+        "ceterms:ctid": {
+          "uri": "https://w3id.org/EDUcore/CTDL/Release%2020260927/ceterms:ctid",
+          "standard": "CTDL"
+        },
+        "case:CFDocumentDType/uri": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/uri",
+          "standard": "CASE"
+        },
+        "ceasn:identifier": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:identifier",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/title": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/title",
+          "standard": "CASE"
+        },
+        "ceasn:name": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:name",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/description": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/description",
+          "standard": "CASE"
+        },
+        "ceasn:description": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:description",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/publisher": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/publisher",
+          "standard": "CASE"
+        },
+        "ceasn:publisherName": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:publisherName",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/creator": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/creator",
+          "standard": "CASE"
+        },
+        "case:CFDocumentDType/language": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/language",
+          "standard": "CASE"
+        },
+        "ceasn:inLanguage": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:inLanguage",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/adoptionStatus": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/adoptionStatus",
+          "standard": "CASE"
+        },
+        "ceasn:publicationStatusType": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:publicationStatusType",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/lastChangeDateTime": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/lastChangeDateTime",
+          "standard": "CASE"
+        },
+        "ceasn:dateModified": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:dateModified",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/subject": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/subject",
+          "standard": "CASE"
+        },
+        "ceasn:localSubject": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:localSubject",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/officialSourceURL": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/officialSourceURL",
+          "standard": "CASE"
+        },
+        "ceasn:source": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:source",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/licenseURI": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/licenseURI",
+          "standard": "CASE"
+        },
+        "ceasn:license": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:license",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/notes": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/notes",
+          "standard": "CASE"
+        },
+        "case:CFDocumentDType/statusStartDate": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/statusStartDate",
+          "standard": "CASE"
+        },
+        "ceasn:dateValidFrom": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:dateValidFrom",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/statusEndDate": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/statusEndDate",
+          "standard": "CASE"
+        },
+        "ceasn:dateValidUntil": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:dateValidUntil",
+          "standard": "CTDLASN"
+        },
+        "case:CFDocumentDType/version": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/version",
+          "standard": "CASE"
+        },
+        "case:CFDocumentDType/frameworkType": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/frameworkType",
+          "standard": "CASE"
+        },
+        "case:CFItemDType": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType",
+          "standard": "CASE"
+        },
+        "ceasn:Competency": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:Competency",
+          "standard": "CTDLASN"
+        },
+        "case:CFItemDType/identifier": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/identifier",
+          "standard": "CASE"
+        },
+        "case:CFItemDType/uri": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/uri",
+          "standard": "CASE"
+        },
+        "case:CFItemDType/fullStatement": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/fullStatement",
+          "standard": "CASE"
+        },
+        "ceasn:competencyText": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:competencyText",
+          "standard": "CTDLASN"
+        },
+        "case:CFItemDType/abbreviatedStatement": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/abbreviatedStatement",
+          "standard": "CASE"
+        },
+        "ceasn:competencyLabel": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:competencyLabel",
+          "standard": "CTDLASN"
+        },
+        "case:CFItemDType/humanCodingScheme": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/humanCodingScheme",
+          "standard": "CASE"
+        },
+        "ceasn:codedNotation": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:codedNotation",
+          "standard": "CTDLASN"
+        },
+        "case:CFItemDType/CFItemType": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/CFItemType",
+          "standard": "CASE"
+        },
+        "ceasn:competencyCategory": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:competencyCategory",
+          "standard": "CTDLASN"
+        },
+        "case:CFItemDType/educationLevel": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/educationLevel",
+          "standard": "CASE"
+        },
+        "ceasn:educationLevelType": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:educationLevelType",
+          "standard": "CTDLASN"
+        },
+        "case:CFItemDType/language": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/language",
+          "standard": "CASE"
+        },
+        "case:CFItemDType/notes": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/notes",
+          "standard": "CASE"
+        },
+        "ceasn:comment": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:comment",
+          "standard": "CTDLASN"
+        },
+        "case:CFItemDType/lastChangeDateTime": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/lastChangeDateTime",
+          "standard": "CASE"
+        },
+        "case:CFItemDType/listEnumeration": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/listEnumeration",
+          "standard": "CASE"
+        },
+        "ceasn:listID": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:listID",
+          "standard": "CTDLASN"
+        },
+        "case:CFItemDType/conceptKeywords": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/conceptKeywords",
+          "standard": "CASE"
+        },
+        "ceasn:conceptKeyword": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:conceptKeyword",
+          "standard": "CTDLASN"
+        },
+        "case:CFItemDType/subject": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/subject",
+          "standard": "CASE"
+        },
+        "case:CFItemDType/licenseURI": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/licenseURI",
+          "standard": "CASE"
+        },
+        "case:CFItemDType/CFDocumentURI": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/CFDocumentURI",
+          "standard": "CASE"
+        },
+        "ceasn:isPartOf": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:isPartOf",
+          "standard": "CTDLASN"
+        },
+        "case:CFItemDType/alternativeLabel": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/alternativeLabel",
+          "standard": "CASE"
+        },
+        "case:CFItemDType/statusStartDate": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/statusStartDate",
+          "standard": "CASE"
+        },
+        "case:CFItemDType/statusEndDate": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/statusEndDate",
+          "standard": "CASE"
+        },
+        "case:CFAssociationDType/associationType/enum/isChildOf": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/isChildOf",
+          "standard": "CASE"
+        },
+        "ceasn:isChildOf": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:isChildOf",
+          "standard": "CTDLASN"
+        },
+        "case:CFAssociationDType/associationType/enum/exactMatchOf": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/exactMatchOf",
+          "standard": "CASE"
+        },
+        "ceasn:exactAlignment": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:exactAlignment",
+          "standard": "CTDLASN"
+        },
+        "case:CFAssociationDType/associationType/enum/precedes": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/precedes",
+          "standard": "CASE"
+        },
+        "ceasn:prerequisiteAlignment": {
+          "uri": "https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:prerequisiteAlignment",
+          "standard": "CTDLASN"
+        },
+        "case:CFAssociationDType/associationType/enum/isRelatedTo": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/isRelatedTo",
+          "standard": "CASE"
+        },
+        "case:CFAssociationDType/associationType/enum/isPeerOf": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/isPeerOf",
+          "standard": "CASE"
+        },
+        "case:CFAssociationDType/associationType/enum/isPartOf": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/isPartOf",
+          "standard": "CASE"
+        },
+        "case:CFAssociationDType/associationType/enum/exemplar": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/exemplar",
+          "standard": "CASE"
+        },
+        "case:CFAssociationDType/associationType/enum/hasSkillLevel": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/hasSkillLevel",
+          "standard": "CASE"
+        },
+        "case:CFAssociationDType/associationType/enum/replacedBy": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/replacedBy",
+          "standard": "CASE"
+        },
+        "case:CFAssociationDType/associationType/enum/isTranslationOf": {
+          "uri": "https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/isTranslationOf",
+          "standard": "CASE"
+        }
+      },
+      "missing": 0
+    },
+    {
+      "step": 3,
+      "title": "Check target properties against EDUcore classes",
+      "started": 1797269888461,
+      "status": "ok",
+      "ms": 1,
+      "checkedProps": 32,
+      "domainIssues": []
+    },
+    {
+      "step": 4,
+      "title": "Hub path: CASE -> hub card (CEDS, CTDL) -> CTDLASN",
+      "started": 1797269888462,
+      "status": "ok",
+      "ms": 2,
+      "tally": {
+        "agrees": 0,
+        "differs": 1,
+        "hubOnlyOneSide": 23,
+        "noHubMapping": 23
+      },
+      "targetStatusByHub": {
+        "CEDS": "neverOffered",
+        "CTDL": "mapped"
+      },
+      "rows": [
+        {
+          "field": "case:CFDocumentDType",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "ceasn:CompetencyFramework"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/identifier",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "mapped"
+          },
+          "authored": [
+            "ceterms:ctid"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/uri",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:identifier"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/title",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:name"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/description",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:description"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/publisher",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:publisherName"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/creator",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "mapped"
+          },
+          "authored": [
+            "ceasn:publisherName"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/language",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:inLanguage"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/adoptionStatus",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:publicationStatusType"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/lastChangeDateTime",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:dateModified"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/subject",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:localSubject"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/officialSourceURL",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "mapped"
+          },
+          "authored": [
+            "ceasn:source"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/licenseURI",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:license"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/notes",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/statusStartDate",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:dateValidFrom"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/statusEndDate",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:dateValidUntil"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/version",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFDocumentDType/frameworkType",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFItemDType",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "ceasn:Competency"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/identifier",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "mapped"
+          },
+          "authored": [
+            "ceterms:ctid"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/uri",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:identifier"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/fullStatement",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "mapped"
+          },
+          "authored": [
+            "ceasn:competencyText"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/abbreviatedStatement",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:competencyLabel"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/humanCodingScheme",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:codedNotation"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/CFItemType",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:competencyCategory"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/educationLevel",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:educationLevelType"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/language",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "mapped"
+          },
+          "authored": [
+            "ceasn:inLanguage"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/notes",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:comment"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/lastChangeDateTime",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:dateModified"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/listEnumeration",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:listID"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/conceptKeywords",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:conceptKeyword"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/subject",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "mapped"
+          },
+          "authored": [
+            "ceasn:localSubject"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/licenseURI",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:license"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/CFDocumentURI",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "judgedAbstained",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "ceasn:isPartOf"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/alternativeLabel",
+          "status": "differs",
+          "card": {
+            "name": "Alternate Name",
+            "hubName": "CTDL",
+            "uri": "https://w3id.org/EDUcore/CTDL/hub/Release_20260927/e314d497efaf4d3c2eb1977488653e48d62c7408bffc6b25c3ddf9392b3a5e3a",
+            "uriKind": "edc",
+            "resolvesHere": true
+          },
+          "other": "ceasn:altCodedNotation",
+          "hops": [
+            {
+              "confidence": 0.9,
+              "assertion": "https://w3id.org/EDUcore/assertion/e7170141198c4d6a4b425925f40c9af9e3ec1686c29358177979616a2b049659/ed52b1a2e0fd473749b60f6388aac317f2aa662a39f11fc5dc2f7b3339a129bc",
+              "fromStableId": "case:CFItemDType/alternativeLabel",
+              "relation": "CLOSE_MATCH"
+            },
+            {
+              "confidence": 0.9,
+              "assertion": "https://w3id.org/EDUcore/assertion/a06529c26d664f6e08b1a26fef6bf060ccf8d986b36b087bdfb17900d75dd3e8/0ca13a9290d87462e25af2bb60195f11009a7acc85a8cfc2c2951a7fbd3c22ff",
+              "fromStableId": "ceasn:altCodedNotation",
+              "relation": "BROAD_MATCH"
+            }
+          ],
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/statusStartDate",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFItemDType/statusEndDate",
+          "status": "hubOnlyOneSide",
+          "mappingStatusByHub": {
+            "CEDS": "mapped",
+            "CTDL": "judgedAbstained"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFAssociationDType/associationType/enum/isChildOf",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "ceasn:isChildOf"
+          ]
+        },
+        {
+          "field": "case:CFAssociationDType/associationType/enum/exactMatchOf",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "ceasn:exactAlignment"
+          ]
+        },
+        {
+          "field": "case:CFAssociationDType/associationType/enum/precedes",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "ceasn:prerequisiteAlignment"
+          ]
+        },
+        {
+          "field": "case:CFAssociationDType/associationType/enum/isRelatedTo",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFAssociationDType/associationType/enum/isPeerOf",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFAssociationDType/associationType/enum/isPartOf",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFAssociationDType/associationType/enum/exemplar",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFAssociationDType/associationType/enum/hasSkillLevel",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFAssociationDType/associationType/enum/replacedBy",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        },
+        {
+          "field": "case:CFAssociationDType/associationType/enum/isTranslationOf",
+          "status": "noHubMapping",
+          "mappingStatusByHub": {
+            "CEDS": "neverOffered",
+            "CTDL": "neverOffered"
+          },
+          "authored": [
+            "(not translated)"
+          ]
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "title": "Lint: every SSSOM row implemented, every rule backed",
+      "started": 1797269888464,
+      "status": "ok",
+      "ms": 35,
+      "output": "case-1.1__ctdlasn-20260626: 47 SSSOM rows (34 mapped, 13 not translated), 31 rules\n  OK: every mapping row is implemented and every rule is backed by the mapping"
+    },
+    {
+      "step": 6,
+      "title": "Build SHACL from the DCTAP profile",
+      "started": 1797269888499,
+      "status": "ok",
+      "ms": 124,
+      "profile": "profiles/ctdlasn-registry-mindata.dctap.csv",
+      "shapes": "profiles/ctdlasn-registry-mindata.shacl.ttl",
+      "sha256": "e0dafd020891d916f96017fdc53a51aee3a9e2462d326efb4c7c34405e3f3bd8"
+    },
+    {
+      "step": 7,
+      "title": "Translate with JSONata",
+      "started": 1797269888623,
+      "status": "ok",
+      "ms": 17,
+      "output": {
+        "path": "test/out/edge-cases.ctdlasn.jsonld",
+        "sha256": "909b85a551f67f4c28fbe5f145b5445e720d3618fdb77415738c56b60560f51d"
+      },
+      "report": {
+        "translation": "case-1.1__ctdlasn-20260626",
+        "frameworks": 1,
+        "competencies": 4,
+        "topLevelCompetencies": 1,
+        "parentLinks": 3,
+        "associationsNotTranslated": {
+          "isPeerOf": 1
+        },
+        "identifiersWithoutCtid": [
+          "not-a-uuid-7"
+        ],
+        "publicationStatus": {
+          "source": "Under Review",
+          "translatedTo": "dropped: no entry in lookups.json"
+        },
+        "educationLevelsDropped": [
+          "13X"
+        ],
+        "sourceFieldsNotTranslated": [
+          "CFDocument.version",
+          "CFItem.alternativeLabel (1)"
+        ]
+      }
+    },
+    {
+      "step": 8,
+      "title": "Validate with SHACL",
+      "started": 1797269888640,
+      "status": "violations",
+      "ms": 238,
+      "shaclResults": "test/out/edge-cases.shacl.json"
+    }
+  ],
+  "educore": {
+    "base": "https://ed-core.org/standards/v1",
+    "manifest": {
+      "label": "educore-2026-12-13",
+      "refId": "f7532ad56927b82318204f5c869289fa3163c00fd3a2aac18ad04ab36edf1b94",
+      "uri": "https://w3id.org/EDUcore/manifest/educore-2026-12-13",
+      "graph": "GOLD_261213",
+      "builtAt": "2026-12-14T02:57:55.918Z"
+    }
+  },
+  "artifacts": {
+    "mapping": {
+      "path": "translations/case-1.1__ctdlasn-20260626/mapping.sssom.tsv",
+      "sha256": "b4860dd860f0dd1146a055be141cabd22d1dacf73fec7de2c64c74ffb368c62f"
+    },
+    "transform": {
+      "path": "translations/case-1.1__ctdlasn-20260626/transform.jsonata",
+      "sha256": "664fb26a9e2295d27848bd044a912050ad06b2fc17e27dafa7f1676c8bbde384"
+    },
+    "context": {
+      "path": "translations/case-1.1__ctdlasn-20260626/context.jsonld",
+      "sha256": "78e4736cbf5e57ad2a2e61bcdb847b769c92d56078c2b0fe45875057a5594e5e"
+    },
+    "lookups": {
+      "path": "translations/case-1.1__ctdlasn-20260626/lookups.json",
+      "sha256": "20ec477d2d9f96de7bf76e0c46c99754887f16ba73b67cefa03cf329d63bb788"
+    },
+    "profile": {
+      "path": "profiles/ctdlasn-registry-mindata.dctap.csv",
+      "sha256": "48e194b56f00f7132ab498e2eca8c4a5b6acdf942df790fcd9e39d4fe1c2d903"
+    }
+  },
+  "educoreCalls": [
+    {
+      "url": "https://ed-core.org/standards/v1/standards",
+      "status": 200,
+      "ms": 231
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3ACompetencyFramework&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2Fidentifier&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceterms%3Actid&standard=CTDLASN",
+      "status": 404,
+      "ms": 3268
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceterms%3Actid",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2Furi&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3Aidentifier&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2Ftitle&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3Aname&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2Fdescription&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3Adescription&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2Fpublisher&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3ApublisherName&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2Fcreator&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2Flanguage&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AinLanguage&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2FadoptionStatus&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3ApublicationStatusType&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2FlastChangeDateTime&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AdateModified&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2Fsubject&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AlocalSubject&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2FofficialSourceURL&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3Asource&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2FlicenseURI&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3Alicense&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2Fnotes&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2FstatusStartDate&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AdateValidFrom&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2FstatusEndDate&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AdateValidUntil&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2Fversion&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFDocumentDType%2FframeworkType&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3ACompetency&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2Fidentifier&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2Furi&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FfullStatement&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AcompetencyText&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FabbreviatedStatement&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AcompetencyLabel&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FhumanCodingScheme&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AcodedNotation&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FCFItemType&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AcompetencyCategory&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FeducationLevel&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AeducationLevelType&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2Flanguage&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2Fnotes&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3Acomment&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FlastChangeDateTime&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FlistEnumeration&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AlistID&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FconceptKeywords&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AconceptKeyword&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2Fsubject&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FlicenseURI&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FCFDocumentURI&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AisPartOf&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FalternativeLabel&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FstatusStartDate&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFItemDType%2FstatusEndDate&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFAssociationDType%2FassociationType%2Fenum%2FisChildOf&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AisChildOf&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFAssociationDType%2FassociationType%2Fenum%2FexactMatchOf&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AexactAlignment&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFAssociationDType%2FassociationType%2Fenum%2Fprecedes&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3AprerequisiteAlignment&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFAssociationDType%2FassociationType%2Fenum%2FisRelatedTo&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFAssociationDType%2FassociationType%2Fenum%2FisPeerOf&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFAssociationDType%2FassociationType%2Fenum%2FisPartOf&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFAssociationDType%2FassociationType%2Fenum%2Fexemplar&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFAssociationDType%2FassociationType%2Fenum%2FhasSkillLevel&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFAssociationDType%2FassociationType%2Fenum%2FreplacedBy&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=case%3ACFAssociationDType%2FassociationType%2Fenum%2FisTranslationOf&standard=CASE",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3ACompetencyFramework&standard=CTDLASN&rowDetail=full",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/element?stableId=ceasn%3ACompetency&standard=CTDLASN&rowDetail=full",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2Fidentifier&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2Furi&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2Ftitle&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2Fdescription&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2Fpublisher&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2Fcreator&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2Flanguage&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2FadoptionStatus&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2FlastChangeDateTime&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2Fsubject&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2FofficialSourceURL&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2FlicenseURI&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2Fnotes&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2FstatusStartDate&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2FstatusEndDate&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2Fversion&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType%2FframeworkType&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2Fidentifier&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2Furi&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FfullStatement&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FabbreviatedStatement&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FhumanCodingScheme&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FCFItemType&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FeducationLevel&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2Flanguage&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2Fnotes&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FlastChangeDateTime&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FlistEnumeration&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FconceptKeywords&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2Fsubject&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FlicenseURI&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FCFDocumentURI&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FalternativeLabel&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FstatusStartDate&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFItemDType%2FstatusEndDate&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFAssociationDType%2FassociationType%2Fenum%2FisChildOf&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFAssociationDType%2FassociationType%2Fenum%2FexactMatchOf&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFAssociationDType%2FassociationType%2Fenum%2Fprecedes&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFAssociationDType%2FassociationType%2Fenum%2FisRelatedTo&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFAssociationDType%2FassociationType%2Fenum%2FisPeerOf&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFAssociationDType%2FassociationType%2Fenum%2FisPartOf&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFAssociationDType%2FassociationType%2Fenum%2Fexemplar&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFAssociationDType%2FassociationType%2Fenum%2FhasSkillLevel&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFAssociationDType%2FassociationType%2Fenum%2FreplacedBy&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFAssociationDType%2FassociationType%2Fenum%2FisTranslationOf&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    },
+    {
+      "url": "https://ed-core.org/standards/v1/pair?element=case%3ACFDocumentDType&standard=CTDLASN",
+      "status": "cache",
+      "ms": 0
+    }
+  ],
+  "finishedAt": "2026-12-14T17:38:08.879Z",
+  "exitCode": 1
+}

@@ -1,0 +1,19 @@
+{
+  "name": "educore-translate",
+  "version": "1.0.0",
+  "description": "EDUcore record translation: SSSOM (what) + JSONata (how) + DCTAP/SHACL (check)",
+  "scripts": {
+    "lint": "node bin/lint.mjs",
+    "shapes": "python3 -I bin/dctap2shacl.py profiles/ctdlasn-registry-mindata.dctap.csv profiles/prefixes.csv profiles/ctdlasn-registry-mindata.shacl.ttl",
+    "translate": "node bin/translate.mjs",
+    "validate": "python3 -I bin/validate.py",
+    "test": "npm run lint && npm run shapes && node bin/pipeline.mjs case-1.1__ctdlasn-20260626 test/fixtures/sample-framework.cfpackage.json --out-dir test/out --bind publisherUri=https://credentialengineregistry.org/resources/ce-00000000-0000-4000-8000-000000000000",
+    "pipeline": "node bin/pipeline.mjs"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "jsonata": "^2.3.3"
+  },
+  "type": "module",
+  "private": true
+}

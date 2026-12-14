@@ -1,0 +1,66 @@
+# mapping_set_id: https://w3id.org/EDUcore/mappings/case-1.1__ctdlasn-20260626
+# mapping_set_title: CASE 1.1 to CTDL-ASN (20260626) record translation
+# mapping_set_description: Field correspondences used by transform.jsonata. Every row with a transform_rule is implemented by the JSONata rule of that id; rows whose predicate_modifier is Not record a CASE field deliberately left untranslated.
+# license: https://creativecommons.org/licenses/by/4.0/
+# mapping_date: 2026-12-14
+# subject_source: https://w3id.org/EDUcore/manifest/educore-2026-10-30/standards/CASE/1.1/elements
+# object_source: https://w3id.org/EDUcore/manifest/educore-2026-10-30/standards/CTDLASN/20260626/elements
+# curie_map:
+#   case: https://w3id.org/EDUcore/CASE/1.1/case:
+#   ceasn: https://purl.org/ctdlasn/terms/
+#   ceterms: https://purl.org/ctdl/terms/
+#   skos: http://www.w3.org/2004/02/skos/core#
+#   semapv: https://w3id.org/semapv/vocab/
+#   sssom: https://w3id.org/sssom/
+# extension_definitions:
+#   - slot_name: transform_rule
+#     property: https://w3id.org/EDUcore/terms/transformRule
+#     type_hint: xsd:string
+subject_id	subject_label	predicate_id	predicate_modifier	object_id	object_label	mapping_justification	confidence	comment	transform_rule
+case:CFDocumentDType	CFDocument	skos:exactMatch		ceasn:CompetencyFramework	Competency Framework	semapv:ManualMappingCuration	0.95		R-DOC
+case:CFDocumentDType/identifier	CFDocument.identifier	skos:closeMatch		ceterms:ctid	CTID	semapv:ManualMappingCuration	0.9	Derived, not copied: ctid = "ce-" + lowercase(identifier), only when identifier is a UUID. The @id becomes the Registry resource URI for that CTID.	R-CTID
+case:CFDocumentDType/uri	CFDocument.uri	skos:exactMatch		ceasn:identifier	Identifier	semapv:ManualMappingCuration	0.9	The CASE URI is kept as an alternative URI so the record traces back to its CASE source.	R-DOC-URI
+case:CFDocumentDType/title	CFDocument.title	skos:exactMatch		ceasn:name	Name	semapv:ManualMappingCuration	0.95		R-DOC-NAME
+case:CFDocumentDType/description	CFDocument.description	skos:exactMatch		ceasn:description	Description	semapv:ManualMappingCuration	0.95		R-DOC-DESC
+case:CFDocumentDType/publisher	CFDocument.publisher	skos:exactMatch		ceasn:publisherName	Publisher Name	semapv:ManualMappingCuration	0.9	Text name. The agent URI (ceasn:publisher) cannot come from CASE: it is supplied as the publisherUri binding.	R-DOC-PUBNAME
+case:CFDocumentDType/creator	CFDocument.creator	skos:closeMatch		ceasn:publisherName	Publisher Name	semapv:ManualMappingCuration	0.7	Fallback only, used when CFDocument.publisher is absent. ceasn:creator takes an agent URI, so CASE's text creator cannot fill it.	R-DOC-PUBNAME
+case:CFDocumentDType/language	CFDocument.language	skos:exactMatch		ceasn:inLanguage	In Language	semapv:ManualMappingCuration	0.95		R-DOC-LANG
+case:CFDocumentDType/adoptionStatus	CFDocument.adoptionStatus	skos:closeMatch		ceasn:publicationStatusType	Publication Status Type	semapv:ManualMappingCuration	0.8	Free text in CASE, concept in CTDL-ASN: translated through lookups.json publicationStatus (e.g. Adopted, Implemented -> Published). Unknown values are dropped and reported.	R-DOC-STATUS
+case:CFDocumentDType/lastChangeDateTime	CFDocument.lastChangeDateTime	skos:exactMatch		ceasn:dateModified	Date Modified	semapv:ManualMappingCuration	0.95		R-DOC-DATE
+case:CFDocumentDType/subject	CFDocument.subject	skos:exactMatch		ceasn:localSubject	Local Subject	semapv:ManualMappingCuration	0.9		R-DOC-SUBJECT
+case:CFDocumentDType/officialSourceURL	CFDocument.officialSourceURL	skos:exactMatch		ceasn:source	Source	semapv:ManualMappingCuration	0.85		R-DOC-SOURCE
+case:CFDocumentDType/licenseURI	CFDocument.licenseURI	skos:exactMatch		ceasn:license	License	semapv:ManualMappingCuration	0.9	CASE licenseURI is a link object; its uri is used.	R-DOC-LICENSE
+case:CFDocumentDType/notes	CFDocument.notes	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		ceasn:comment is a Competency property but not a CompetencyFramework one in EDUcore's CTDL-ASN 20260626. Reported, not translated.	
+case:CFDocumentDType/statusStartDate	CFDocument.statusStartDate	skos:closeMatch		ceasn:dateValidFrom	Date Valid From	semapv:ManualMappingCuration	0.75		R-DOC-VALID
+case:CFDocumentDType/statusEndDate	CFDocument.statusEndDate	skos:closeMatch		ceasn:dateValidUntil	Date Valid Until	semapv:ManualMappingCuration	0.75		R-DOC-VALID
+case:CFDocumentDType/version	CFDocument.version	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		No CTDL-ASN framework property for a version string in EDUcore's CTDL-ASN 20260626. Reported, not translated.	
+case:CFDocumentDType/frameworkType	CFDocument.frameworkType	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		No equivalent. Reported, not translated.	
+case:CFItemDType	CFItem	skos:exactMatch		ceasn:Competency	Competency	semapv:ManualMappingCuration	0.9	CASE grouping items (grade bands, strands) also become Competencies, as CASE models them as items.	R-ITEM
+case:CFItemDType/identifier	CFItem.identifier	skos:closeMatch		ceterms:ctid	CTID	semapv:ManualMappingCuration	0.9	Derived: ce- + lowercase(identifier), UUIDs only.	R-CTID
+case:CFItemDType/uri	CFItem.uri	skos:exactMatch		ceasn:identifier	Identifier	semapv:ManualMappingCuration	0.9		R-ITEM-URI
+case:CFItemDType/fullStatement	CFItem.fullStatement	skos:exactMatch		ceasn:competencyText	Competency Text	semapv:ManualMappingCuration	0.95		R-ITEM-TEXT
+case:CFItemDType/abbreviatedStatement	CFItem.abbreviatedStatement	skos:exactMatch		ceasn:competencyLabel	Competency Label	semapv:ManualMappingCuration	0.85		R-ITEM-LABEL
+case:CFItemDType/humanCodingScheme	CFItem.humanCodingScheme	skos:exactMatch		ceasn:codedNotation	Coded Notation	semapv:ManualMappingCuration	0.95		R-ITEM-CODE
+case:CFItemDType/CFItemType	CFItem.CFItemType	skos:exactMatch		ceasn:competencyCategory	Competency Category	semapv:ManualMappingCuration	0.85		R-ITEM-CATEGORY
+case:CFItemDType/educationLevel	CFItem.educationLevel	skos:closeMatch		ceasn:educationLevelType	Education Level Type	semapv:ManualMappingCuration	0.8	CASE grade codes (KG, 01..12) become concept URIs through lookups.json educationLevel: an ASN per-grade concept plus a CTDL AudienceLevel band. Unknown codes are dropped and reported.	R-ITEM-EDLEVEL
+case:CFItemDType/language	CFItem.language	skos:exactMatch		ceasn:inLanguage	In Language	semapv:ManualMappingCuration	0.95	Falls back to the document language.	R-ITEM-LANG
+case:CFItemDType/notes	CFItem.notes	skos:exactMatch		ceasn:comment	Comment	semapv:ManualMappingCuration	0.85		R-ITEM-COMMENT
+case:CFItemDType/lastChangeDateTime	CFItem.lastChangeDateTime	skos:exactMatch		ceasn:dateModified	Date Modified	semapv:ManualMappingCuration	0.95		R-ITEM-DATE
+case:CFItemDType/listEnumeration	CFItem.listEnumeration	skos:exactMatch		ceasn:listID	List ID	semapv:ManualMappingCuration	0.85		R-ITEM-LISTID
+case:CFItemDType/conceptKeywords	CFItem.conceptKeywords	skos:exactMatch		ceasn:conceptKeyword	Concept Keyword	semapv:ManualMappingCuration	0.85		R-ITEM-KEYWORD
+case:CFItemDType/subject	CFItem.subject	skos:exactMatch		ceasn:localSubject	Local Subject	semapv:ManualMappingCuration	0.85		R-ITEM-SUBJECT
+case:CFItemDType/licenseURI	CFItem.licenseURI	skos:exactMatch		ceasn:license	License	semapv:ManualMappingCuration	0.9		R-ITEM-LICENSE
+case:CFItemDType/CFDocumentURI	CFItem.CFDocumentURI	skos:exactMatch		ceasn:isPartOf	Is Part Of	semapv:ManualMappingCuration	0.95	Every item gets isPartOf its framework, whether or not CFDocumentURI is present.	R-ITEM-PARTOF
+case:CFItemDType/alternativeLabel	CFItem.alternativeLabel	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		ceasn:Competency carries no alternative-label property in EDUcore's CTDL-ASN 20260626.	
+case:CFItemDType/statusStartDate	CFItem.statusStartDate	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		Not a Competency property in EDUcore's CTDL-ASN 20260626.	
+case:CFItemDType/statusEndDate	CFItem.statusEndDate	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		Not a Competency property in EDUcore's CTDL-ASN 20260626.	
+case:CFAssociationDType/associationType/enum/isChildOf	associationType = isChildOf	skos:exactMatch		ceasn:isChildOf	Is Child Of	semapv:ManualMappingCuration	0.95	Destination an item: isChildOf, with hasChild on the parent. Destination the document: isTopChildOf, with hasTopChild on the framework. hasChild order follows sequenceNumber.	R-ASSOC-CHILD
+case:CFAssociationDType/associationType/enum/exactMatchOf	associationType = exactMatchOf	skos:exactMatch		ceasn:exactAlignment	Exact Alignment	semapv:ManualMappingCuration	0.9	Target is the destination node's URI as given in CASE.	R-ASSOC-EXACT
+case:CFAssociationDType/associationType/enum/precedes	associationType = precedes	skos:closeMatch		ceasn:prerequisiteAlignment	Prerequisite Alignment	semapv:ManualMappingCuration	0.7	Direction flips: if A precedes B, B has prerequisiteAlignment A.	R-ASSOC-PRECEDES
+case:CFAssociationDType/associationType/enum/isRelatedTo	associationType = isRelatedTo	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		CTDL-ASN offers alignments of stated strength, not an unqualified relation, and skos:related is not a Competency property. Counted and reported, not translated.	
+case:CFAssociationDType/associationType/enum/isPeerOf	associationType = isPeerOf	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		Reported, not translated.	
+case:CFAssociationDType/associationType/enum/isPartOf	associationType = isPartOf	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		Item-to-item part-of has no Competency equivalent (ceasn:isPartOf points to a framework). Reported, not translated.	
+case:CFAssociationDType/associationType/enum/exemplar	associationType = exemplar	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		Reported, not translated.	
+case:CFAssociationDType/associationType/enum/hasSkillLevel	associationType = hasSkillLevel	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		A candidate for asn:hasProgressionLevel once the levels exist as a ProgressionModel. Reported, not translated.	
+case:CFAssociationDType/associationType/enum/replacedBy	associationType = replacedBy	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		Reported, not translated.	
+case:CFAssociationDType/associationType/enum/isTranslationOf	associationType = isTranslationOf	skos:exactMatch	Not	sssom:NoTermFound		semapv:ManualMappingCuration		Reported, not translated.	

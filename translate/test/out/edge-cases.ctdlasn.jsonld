@@ -1,0 +1,190 @@
+{
+  "@context": {
+    "ceasn": "https://purl.org/ctdlasn/terms/",
+    "ceterms": "https://purl.org/ctdl/terms/",
+    "asn": "http://purl.org/ASN/schema/core/",
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "publicationStatus": "http://purl.org/ctdlasn/vocabs/publicationStatus/",
+    "audLevel": "https://purl.org/ctdl/vocabs/audLevel/",
+    "asnEdLevel": "http://purl.org/ASN/scheme/ASNEducationLevel/",
+    "ceterms:ctid": {
+      "@type": "xsd:string"
+    },
+    "ceasn:name": {
+      "@container": "@language"
+    },
+    "ceasn:description": {
+      "@container": "@language"
+    },
+    "ceasn:competencyText": {
+      "@container": "@language"
+    },
+    "ceasn:competencyLabel": {
+      "@container": "@language"
+    },
+    "ceasn:competencyCategory": {
+      "@container": "@language"
+    },
+    "ceasn:comment": {
+      "@container": "@language"
+    },
+    "ceasn:localSubject": {
+      "@container": "@language"
+    },
+    "ceasn:conceptKeyword": {
+      "@container": "@language"
+    },
+    "ceasn:publisherName": {
+      "@container": "@language"
+    },
+    "ceasn:inLanguage": {
+      "@type": "xsd:language"
+    },
+    "ceasn:dateModified": {
+      "@type": "xsd:dateTime"
+    },
+    "ceasn:dateValidFrom": {
+      "@type": "xsd:date"
+    },
+    "ceasn:dateValidUntil": {
+      "@type": "xsd:date"
+    },
+    "ceasn:codedNotation": {
+      "@type": "xsd:string"
+    },
+    "ceasn:listID": {
+      "@type": "xsd:string"
+    },
+    "ceasn:identifier": {
+      "@type": "xsd:anyURI"
+    },
+    "ceasn:source": {
+      "@type": "@id"
+    },
+    "ceasn:license": {
+      "@type": "@id"
+    },
+    "ceasn:publisher": {
+      "@type": "@id"
+    },
+    "ceasn:creator": {
+      "@type": "@id"
+    },
+    "ceasn:publicationStatusType": {
+      "@type": "@id"
+    },
+    "ceasn:educationLevelType": {
+      "@type": "@id"
+    },
+    "ceasn:isPartOf": {
+      "@type": "@id"
+    },
+    "ceasn:isChildOf": {
+      "@type": "@id"
+    },
+    "ceasn:hasChild": {
+      "@type": "@id"
+    },
+    "ceasn:isTopChildOf": {
+      "@type": "@id"
+    },
+    "ceasn:hasTopChild": {
+      "@type": "@id"
+    },
+    "ceasn:exactAlignment": {
+      "@type": "@id"
+    },
+    "ceasn:prerequisiteAlignment": {
+      "@type": "@id"
+    }
+  },
+  "@graph": [
+    {
+      "@id": "https://credentialengineregistry.org/resources/ce-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+      "@type": "ceasn:CompetencyFramework",
+      "ceterms:ctid": "ce-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+      "ceasn:name": {
+        "en-US": "Edge case framework"
+      },
+      "ceasn:description": {
+        "en-US": "Exercises the rules."
+      },
+      "ceasn:inLanguage": "en-US",
+      "ceasn:publisher": "https://credentialengineregistry.org/resources/ce-00000000-0000-4000-8000-000000000000",
+      "ceasn:publisherName": {
+        "en-US": "Example State Agency"
+      },
+      "ceasn:identifier": "https://case.example.org/doc/1",
+      "ceasn:hasTopChild": [
+        "https://credentialengineregistry.org/resources/ce-bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+      ]
+    },
+    {
+      "@id": "https://credentialengineregistry.org/resources/ce-bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+      "@type": "ceasn:Competency",
+      "ceterms:ctid": "ce-bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb",
+      "ceasn:competencyText": {
+        "en-US": "Top item"
+      },
+      "ceasn:educationLevelType": [
+        "asnEdLevel:K",
+        "audLevel:Primary"
+      ],
+      "ceasn:inLanguage": "en-US",
+      "ceasn:identifier": "https://case.example.org/item/b",
+      "ceasn:isPartOf": "https://credentialengineregistry.org/resources/ce-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+      "ceasn:isTopChildOf": "https://credentialengineregistry.org/resources/ce-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+      "ceasn:isChildOf": [
+        "https://credentialengineregistry.org/resources/ce-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+      ],
+      "ceasn:hasChild": [
+        "https://credentialengineregistry.org/resources/ce-dddddddd-4444-4444-8444-dddddddddddd",
+        "https://credentialengineregistry.org/resources/ce-cccccccc-3333-4333-8333-cccccccccccc"
+      ]
+    },
+    {
+      "@id": "https://credentialengineregistry.org/resources/ce-cccccccc-3333-4333-8333-cccccccccccc",
+      "@type": "ceasn:Competency",
+      "ceterms:ctid": "ce-cccccccc-3333-4333-8333-cccccccccccc",
+      "ceasn:competencyText": {
+        "en-US": "Child two"
+      },
+      "ceasn:inLanguage": "en-US",
+      "ceasn:identifier": "https://case.example.org/item/c",
+      "ceasn:isPartOf": "https://credentialengineregistry.org/resources/ce-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+      "ceasn:isChildOf": [
+        "https://credentialengineregistry.org/resources/ce-bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+      ],
+      "ceasn:prerequisiteAlignment": [
+        "https://credentialengineregistry.org/resources/ce-dddddddd-4444-4444-8444-dddddddddddd"
+      ]
+    },
+    {
+      "@id": "https://credentialengineregistry.org/resources/ce-dddddddd-4444-4444-8444-dddddddddddd",
+      "@type": "ceasn:Competency",
+      "ceterms:ctid": "ce-dddddddd-4444-4444-8444-dddddddddddd",
+      "ceasn:competencyText": {
+        "en-US": "Child one"
+      },
+      "ceasn:inLanguage": "en-US",
+      "ceasn:identifier": "https://case.example.org/item/d",
+      "ceasn:isPartOf": "https://credentialengineregistry.org/resources/ce-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+      "ceasn:isChildOf": [
+        "https://credentialengineregistry.org/resources/ce-bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+      ],
+      "ceasn:exactAlignment": [
+        "https://casenetwork.example.org/uri/ext-1"
+      ]
+    },
+    {
+      "@type": "ceasn:Competency",
+      "ceasn:competencyText": {
+        "en-US": "Bad id"
+      },
+      "ceasn:inLanguage": "en-US",
+      "ceasn:identifier": "https://case.example.org/item/x",
+      "ceasn:isPartOf": "https://credentialengineregistry.org/resources/ce-aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+    }
+  ]
+}

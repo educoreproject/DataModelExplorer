@@ -1,0 +1,24 @@
+{
+  "translation": "case-1.1__ctdlasn-20260626",
+  "frameworks": 1,
+  "competencies": 4,
+  "topLevelCompetencies": 1,
+  "parentLinks": 3,
+  "associationsNotTranslated": {
+    "isPeerOf": 1
+  },
+  "identifiersWithoutCtid": [
+    "not-a-uuid-7"
+  ],
+  "publicationStatus": {
+    "source": "Under Review",
+    "translatedTo": "dropped: no entry in lookups.json"
+  },
+  "educationLevelsDropped": [
+    "13X"
+  ],
+  "sourceFieldsNotTranslated": [
+    "CFDocument.version",
+    "CFItem.alternativeLabel (1)"
+  ]
+}

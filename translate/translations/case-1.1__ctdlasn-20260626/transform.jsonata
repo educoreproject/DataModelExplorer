@@ -1,0 +1,144 @@
+/*
+  CASE 1.1 CFPackage  ->  CTDL-ASN (20260626) JSON-LD
+  Input:    a CASE CFPackage (CFDocument, CFItems, CFAssociations).
+  Bindings (supplied by the runner):
+    $context       the JSON-LD context (context.jsonld)
+    $lookups       value lookups (lookups.json)
+    $registryBase  prefix for resource URIs, default https://credentialengineregistry.org/resources/
+    $publisherUri  optional: Registry URI of the publishing organization (ceasn:publisher)
+    $creatorUri    optional: Registry URI of the creating organization (ceasn:creator)
+  Output: { "document": <JSON-LD>, "report": <what was translated, dropped or left out> }
+  Each rule is tagged R-xxx; every tag matches a transform_rule in mapping.sssom.tsv (checked by bin/lint.mjs).
+*/
+(
+  $base := $registryBase ? $registryBase : "https://credentialengineregistry.org/resources/";
+  $doc := CFDocument;
+  $items := CFItems;
+  $assoc := CFAssociations;
+  $lang := $doc.language ? $doc.language : "en";
+
+  /* helpers */
+  $arr := function($v) { $count($v) > 0 ? $append([], $v) };
+  $lm := function($v, $l) { $count($v) > 0 ? { $l: $v } };
+  $key := function($v) { $lowercase($trim($string($v))) };
+
+  /* R-CTID: CTID = "ce-" + lowercase CASE GUID, only for a real UUID */
+  $isUuid := function($g) { $exists($g) and $contains($string($g), /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/) };
+  $ctid := function($g) { $isUuid($g) ? "ce-" & $lowercase($g) };
+  $res := function($g) { ( $c := $ctid($g); $c ? $base & $c ) };
+
+  $docGuid := $doc.identifier;
+  $docRes := $res($docGuid);
+  $itemGuids := $items.identifier;
+  $inPackage := function($g) { $g in $itemGuids };
+
+  /* R-ASSOC-CHILD: parent/child, ordered by sequenceNumber */
+  $childOf := $assoc[associationType = "isChildOf"];
+  $topGuids := $childOf[destinationNodeURI.identifier = $docGuid].originNodeURI.identifier;
+
+  /* R-DOC-STATUS */
+  $status := $lookup($lookups.publicationStatus, $key($doc.adoptionStatus));
+
+  $framework := {
+    "@id": $docRes,
+    "@type": "ceasn:CompetencyFramework",                                   /* R-DOC */
+    "ceterms:ctid": $ctid($docGuid),                                        /* R-CTID */
+    "ceasn:name": $lm($doc.title, $lang),                                   /* R-DOC-NAME */
+    "ceasn:description": $lm($doc.description, $lang),                      /* R-DOC-DESC */
+    "ceasn:inLanguage": $lang,                                              /* R-DOC-LANG */
+    "ceasn:publisher": $publisherUri,
+    "ceasn:creator": $creatorUri,
+    "ceasn:publisherName": $lm($doc.publisher ? $doc.publisher : $doc.creator, $lang),  /* R-DOC-PUBNAME */
+    "ceasn:publicationStatusType": $status,
+    "ceasn:dateModified": $doc.lastChangeDateTime,                          /* R-DOC-DATE */
+    "ceasn:localSubject": $lm($doc.subject, $lang),                         /* R-DOC-SUBJECT */
+    "ceasn:source": $doc.officialSourceURL,                                 /* R-DOC-SOURCE */
+    "ceasn:license": $doc.licenseURI.uri,                                   /* R-DOC-LICENSE */
+    "ceasn:dateValidFrom": $doc.statusStartDate,                            /* R-DOC-VALID */
+    "ceasn:dateValidUntil": $doc.statusEndDate,
+    "ceasn:identifier": $doc.uri,                                           /* R-DOC-URI */
+    "ceasn:hasTopChild": $arr(
+      ($childOf[destinationNodeURI.identifier = $docGuid]^(sequenceNumber)).$res(originNodeURI.identifier)
+    )
+  };
+
+  $competencies := $items.(
+    $i := $;
+    $g := $i.identifier;
+    $parents := $childOf[originNodeURI.identifier = $g];
+    $isTop := $g in $topGuids;
+    {
+      "@id": $res($g),
+      "@type": "ceasn:Competency",                                          /* R-ITEM */
+      "ceterms:ctid": $ctid($g),                                            /* R-CTID */
+      "ceasn:competencyText": $lm($i.fullStatement, $i.language ? $i.language : $lang),          /* R-ITEM-TEXT */
+      "ceasn:competencyLabel": $lm($i.abbreviatedStatement, $i.language ? $i.language : $lang),  /* R-ITEM-LABEL */
+      "ceasn:codedNotation": $i.humanCodingScheme,                          /* R-ITEM-CODE */
+      "ceasn:competencyCategory": $lm($i.CFItemType, $i.language ? $i.language : $lang),         /* R-ITEM-CATEGORY */
+      "ceasn:educationLevelType": $arr($distinct(                           /* R-ITEM-EDLEVEL */
+        $i.educationLevel.$lookup($lookups.educationLevel, $key($))
+      )),
+      "ceasn:inLanguage": $i.language ? $i.language : $lang,                /* R-ITEM-LANG */
+      "ceasn:comment": $lm($i.notes, $i.language ? $i.language : $lang),    /* R-ITEM-COMMENT */
+      "ceasn:dateModified": $i.lastChangeDateTime,                          /* R-ITEM-DATE */
+      "ceasn:listID": $i.listEnumeration,                                   /* R-ITEM-LISTID */
+      "ceasn:conceptKeyword": $lm($i.conceptKeywords, $i.language ? $i.language : $lang),        /* R-ITEM-KEYWORD */
+      "ceasn:localSubject": $lm($i.subject, $i.language ? $i.language : $lang),                  /* R-ITEM-SUBJECT */
+      "ceasn:license": $i.licenseURI.uri,                                   /* R-ITEM-LICENSE */
+      "ceasn:identifier": $i.uri,                                           /* R-ITEM-URI */
+      "ceasn:isPartOf": $docRes,                                            /* R-ITEM-PARTOF */
+      "ceasn:isTopChildOf": $isTop ? $docRes,
+      "ceasn:isChildOf": $arr($parents.(
+        destinationNodeURI.identifier = $docGuid ? $docRes : $res(destinationNodeURI.identifier)
+      )),
+      "ceasn:hasChild": $arr(
+        ($childOf[destinationNodeURI.identifier = $g]^(sequenceNumber)).$res(originNodeURI.identifier)
+      ),
+      "ceasn:exactAlignment": $arr(                                         /* R-ASSOC-EXACT */
+        $assoc[associationType = "exactMatchOf" and originNodeURI.identifier = $g].destinationNodeURI.uri
+      ),
+      "ceasn:prerequisiteAlignment": $arr(                                  /* R-ASSOC-PRECEDES */
+        $assoc[associationType = "precedes" and destinationNodeURI.identifier = $g].originNodeURI.(
+          $inPackage(identifier) ? $res(identifier) : uri
+        )
+      )
+    }
+  );
+
+  /* ---------- report ---------- */
+  $translatedTypes := ["isChildOf", "exactMatchOf", "precedes"];
+  $notTranslated := $assoc[$not(associationType in $translatedTypes)];
+  $badGuids := $append($isUuid($docGuid) ? [] : [$string($docGuid)], $items[$not($isUuid(identifier))].identifier);
+  $unknownLevels := $filter($distinct($items.educationLevel), function($v) {
+    $type($v) = "string" and $not($exists($lookup($lookups.educationLevel, $key($v))))
+  });
+
+  {
+    "document": {
+      "@context": $context."@context",
+      "@graph": $append([$framework], $competencies)
+    },
+    "report": {
+      "translation": "case-1.1__ctdlasn-20260626",
+      "frameworks": 1,
+      "competencies": $count($items),
+      "topLevelCompetencies": $count($topGuids),
+      "parentLinks": $count($childOf),
+      "associationsNotTranslated": $notTranslated{ associationType: $count($) },
+      "identifiersWithoutCtid": $arr($badGuids),
+      "publicationStatus": $doc.adoptionStatus ? {
+        "source": $doc.adoptionStatus,
+        "translatedTo": $status ? $status : "dropped: no entry in lookups.json"
+      },
+      "educationLevelsDropped": $arr($unknownLevels),
+      "sourceFieldsNotTranslated": $arr($append(
+        $append(
+          [ $doc.version ? "CFDocument.version", $doc.frameworkType ? "CFDocument.frameworkType", $doc.notes ? "CFDocument.notes" ],
+          $count($items[alternativeLabel]) > 0 ? "CFItem.alternativeLabel (" & $count($items[alternativeLabel]) & ")"
+        ),
+        $count($items[statusStartDate or statusEndDate]) > 0 ? "CFItem.statusStartDate/statusEndDate (" & $count($items[statusStartDate or statusEndDate]) & ")"
+      )),
+      "bindingsMissing": $arr([ $publisherUri ? undefined : "publisherUri (ceasn:publisher is required by the Registry)" ])
+    }
+  }
+)
