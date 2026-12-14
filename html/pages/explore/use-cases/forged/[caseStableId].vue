@@ -23,6 +23,7 @@ import { marked } from 'marked';
 import { useForgedUseCaseStore } from '@/stores/forgedUseCaseStore';
 import { useLoginStore } from '@/stores/loginStore';
 import { createEdunatorStore } from '@/stores/createEdunatorStore';
+import { answerPartsOf } from '@/stores/askMiloAnswerParts.js';
 import { pathTextOf, FAMILY_CATALOG_STABLE_ID } from '@/components/standardsExplorer/explorerVocabulary';
 import CaseStructureTab from '@/components/forgedUseCases/CaseStructureTab.vue';
 import UseCaseDiagram from '@/components/forgedUseCases/UseCaseDiagram.vue';
@@ -166,7 +167,8 @@ const planResponseText = ref('');
 const planLoading = ref(false);
 const planStatusMsg = ref(''); // a future refusal from the Explorer connection would land here; nothing sets it yet
 const planResponsePanel = ref(null);
-const renderedPlanHtml = computed(() => (planResponseText.value ? marked.parse(planResponseText.value.replace(/<control[^>]*>[\s\S]*?<\/control>/g, '')) : ''));
+// the roadmap's answer only: <control> panels and askMilo's <working> thinking are not shown here
+const renderedPlanHtml = computed(() => (planResponseText.value ? marked.parse(answerPartsOf(planResponseText.value, { isResponseComplete: !planLoading.value }).response) : ''));
 
 const createImplementationPlan = () => {
 	if (!loginStore.validUser) {

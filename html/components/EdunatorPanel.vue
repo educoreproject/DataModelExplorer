@@ -13,6 +13,7 @@ import { parseMultipartContent, resolveCidReferences } from '../composables/useM
 import { vizLoading } from '../composables/useVizRenderer.js';
 import { buildZip } from './buildZip.js';
 import { controlStringOf, turnIndexListNeedingControlHtmlOf } from '../stores/dmeSessionTurns.js';
+import { answerPartsOf } from '../stores/askMiloAnswerParts.js';
 
 // Configure marked for streaming-friendly rendering
 marked.setOptions({
@@ -174,43 +175,18 @@ const onClickNewVersion = async () => {
 };
 
 // -------------------------------------------------------------------------
-// Split stdout into response text and control HTML
+// Split stdout into response text, control HTML and working text
 //
-// The AI model can embed <control>...</control> tags inline in its output.
-// Everything inside those tags is routed to the right panel as raw HTML.
-// Everything outside is rendered as markdown in the left STDOUT panel.
-// During streaming, an unclosed <control> tag is buffered until it closes.
+// The AI model can embed <control>...</control> tags inline in its output; everything inside them is routed to the
+// right panel as raw HTML. It can also think between tool calls inside <working>...</working>; that text goes to
+// the Activity panel, live as it streams, never to the answer. Everything else is rendered as markdown in the
+// Response panel. The rules (unclosed tags, the **re: line, fail open) live in stores/askMiloAnswerParts.js.
 
 const splitContent = computed(() => {
 	const current = graphStore.value.currentResponse;
-	const raw = current ? current.stdout : '';
-	if (!raw) return { response: '', control: '' };
-
-	let response = '';
-	let control = '';
-	let lastIndex = 0;
-
-	const controlTagRegex = /<control[^>]*>([\s\S]*?)<\/control>/g;
-	let match;
-
-	while ((match = controlTagRegex.exec(raw)) !== null) {
-		response += raw.slice(lastIndex, match.index);
-		control += '\x00' + match[1];
-		lastIndex = match.index + match[0].length;
-	}
-
-	// Handle remaining text after last complete block
-	const remaining = raw.slice(lastIndex);
-
-	// Check for unclosed <control> tag — buffer it until it closes
-	const unclosedIndex = remaining.indexOf('<control>');
-	if (unclosedIndex !== -1) {
-		response += remaining.slice(0, unclosedIndex);
-	} else {
-		response += remaining;
-	}
-
-	return { response, control };
+	const isResponseComplete = !(graphStore.value.loading && graphStore.value.isViewingLatest);
+	const { response, control, workingList } = answerPartsOf(current ? current.stdout : '', { isResponseComplete });
+	return { response, control, workingList };
 });
 
 const renderedStdout = computed(() => {
@@ -429,7 +405,7 @@ watch(() => graphStore.value.currentResponse?.stdout, () => {
 	});
 });
 
-watch(() => graphStore.value.currentResponse?.stderr, () => {
+watch(() => [graphStore.value.currentResponse?.stderr, splitContent.value.workingList.join('')], () => {
 	nextTick(() => {
 		if (stderrPanel.value) {
 			stderrPanel.value.scrollTop = stderrPanel.value.scrollHeight;
@@ -635,7 +611,7 @@ const saveAll = async () => {
 			let baseName = resp.generatedFilename;
 			if (!baseName && props.generateFilename && resp.stdout) {
 				try {
-					const snippet = resp.stdout.slice(0, 500);
+					const snippet = answerPartsOf(resp.stdout, { isResponseComplete: true }).response.slice(0, 500);
 					baseName = await props.generateFilename(snippet);
 					if (baseName) {
 						baseName = baseName.replace(/['"`.]/g, '').trim();
@@ -647,8 +623,8 @@ const saveAll = async () => {
 
 			const fileName = `${num}-${baseName}`;
 
-			// Extract stdout text (strip <control> tags for the .md file)
-			const stdoutText = (resp.stdout || '').replace(/<control[^>]*>[\s\S]*?<\/control>/g, '').trim();
+			// The answer only for the .md file: <control> blocks and <working> thinking left out
+			const stdoutText = answerPartsOf(resp.stdout, { isResponseComplete: true }).response.trim();
 
 			if (stdoutText) {
 				files.push({ name: `${fileName}.md`, content: stdoutText });
@@ -786,7 +762,17 @@ defineExpose({ submitPrompt, promptText });
 					</div>
 					<div v-show="stderrExpanded" ref="stderrPanel" class="panel-content">
 						<pre v-if="currentStderr" v-html="currentStderr"></pre>
-						<span v-else class="text-medium-emphasis">Process activity will appear here...</span>
+						<!-- askMilo's <working> thinking: model text, so text interpolation (escaped), never v-html -->
+						<div
+							v-for="(workingText, workingIndex) in splitContent.workingList"
+							:key="workingIndex"
+							class="activity-working-block"
+							data-testid="activity-working-block"
+						>
+							<div class="activity-working-label">Milo is working</div>
+							<div class="activity-working-text">{{ workingText }}</div>
+						</div>
+						<span v-if="!currentStderr && splitContent.workingList.length === 0" class="text-medium-emphasis">Process activity will appear here...</span>
 					</div>
 				</div>
 			</div>
@@ -1264,6 +1250,28 @@ defineExpose({ submitPrompt, promptText });
 }
 
 .stderr-panel :deep(pre) {
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+/* askMilo's <working> thinking, set apart from the process log lines above it */
+.activity-working-block {
+	margin: 6px 0;
+	padding: 4px 8px;
+	border-left: 3px solid var(--edu-teal, #00B5B8);
+	background: rgba(0, 181, 184, 0.06);
+}
+
+.activity-working-label {
+	font-size: 0.75em;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--edu-teal, #00B5B8);
+}
+
+.activity-working-text {
+	font-style: italic;
 	white-space: pre-wrap;
 	word-break: break-word;
 }
