@@ -446,7 +446,7 @@ ${err.toString()}
 			serviceKeyHeaderName: wsConnectionGateSettings.serviceKeyHeaderName,
 			explorerWebSocketPath: wsConnectionGateSettings.explorerWebSocketPath,
 		});
-		if (!wsServiceDoor.isOpen && getConfig('askMiloServiceDoor') && Object.keys(getConfig('askMiloServiceDoor')).length) {
+		if (!wsServiceDoor.isOpen && wsServiceDoor.isSectionPresent) {
 			xLog.error(`\n${'!'.repeat(100)}\n[startApiServer] ${wsServiceDoor.closedReasonText}\n${'!'.repeat(100)}\n`);
 		}
 		const wsConnectionGate = require('./lib/ws-connection-gate').wsConnectionGateOf({
