@@ -14,6 +14,7 @@ import { vizLoading } from '../composables/useVizRenderer.js';
 import { buildZip } from './buildZip.js';
 import { controlStringOf, turnIndexListNeedingControlHtmlOf } from '../stores/dmeSessionTurns.js';
 import { answerPartsOf } from '../stores/askMiloAnswerParts.js';
+import { activityPartsOf } from '../stores/askMiloActivityParts.js';
 
 // Configure marked for streaming-friendly rendering
 marked.setOptions({
@@ -577,6 +578,9 @@ const onNewSessionToggle = (checked) => {
 // Computed helpers for template readability
 const currentControlHtml = computed(() => graphStore.value.currentResponse?.controlHtml ?? '');
 const currentStderr = computed(() => graphStore.value.currentResponse?.stderr ?? '');
+// The Activity panel's log around the working notes: cost line and "Session saved" last, heartbeats folded into
+// one count line once a note has appeared. The rules live in stores/askMiloActivityParts.js.
+const activityParts = computed(() => activityPartsOf(currentStderr.value, { hasWorkingNotes: splitContent.value.workingList.length > 0 }));
 const showLoadingIndicator = computed(() => graphStore.value.loading && graphStore.value.isViewingLatest);
 const controlPending = computed(() => graphStore.value.loading && splitContent.value.control.length > 0);
 
@@ -777,7 +781,7 @@ defineExpose({ submitPrompt, promptText });
 						</v-btn>
 					</div>
 					<div v-show="stderrExpanded || fullscreenPanel === 'activity'" ref="stderrPanel" class="panel-content">
-						<pre v-if="currentStderr" v-html="currentStderr"></pre>
+						<pre v-if="activityParts.leadingLogHtml" v-html="activityParts.leadingLogHtml" data-testid="activity-leading-log"></pre>
 						<!-- askMilo's <working> thinking: model text, so text interpolation (escaped), never v-html -->
 						<div
 							v-for="(workingText, workingIndex) in splitContent.workingList"
@@ -788,6 +792,8 @@ defineExpose({ submitPrompt, promptText });
 							<div class="activity-working-label">Milo is working</div>
 							<div class="activity-working-text">{{ workingText }}</div>
 						</div>
+						<!-- askMilo's cost line, query log and "Session saved": always the end of the panel -->
+						<pre v-if="activityParts.closingLogHtml" v-html="activityParts.closingLogHtml" data-testid="activity-closing-log"></pre>
 						<span v-if="!currentStderr && splitContent.workingList.length === 0" class="text-medium-emphasis">Process activity will appear here...</span>
 					</div>
 				</div>
@@ -1274,6 +1280,12 @@ defineExpose({ submitPrompt, promptText });
 .stderr-panel :deep(pre) {
 	white-space: pre-wrap;
 	word-break: break-word;
+}
+
+/* the line that stands in for the heartbeats once Milo has written a working note */
+.stderr-panel :deep(.activity-heartbeat-count) {
+	opacity: 0.6;
+	font-style: italic;
 }
 
 /* askMilo's <working> thinking, set apart from the process log lines above it */
