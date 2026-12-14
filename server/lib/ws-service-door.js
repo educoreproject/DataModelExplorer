@@ -70,12 +70,15 @@ const settingFaultListOf = ({ serviceDoorSettings, explorerRoleNameList, explore
 const wsServiceDoorOf = ({ serviceDoorSettings, explorerRoleNameList, serviceKeyHeaderName, explorerWebSocketPath }) => {
 	const { xLog } = process.global;
 
-	if (!serviceDoorSettings || !Object.keys(serviceDoorSettings).length) {
-		return { isOpen: false, closedReasonText: 'this instance has no [askMiloServiceDoor] section, so it has no service door', webSocketPath: null, connectionAdmissionOf: null };
+	// getConfig answers an absent section with { _segmentName } (assemble-configuration-show-help-maybe-exit), so only
+	// names without a leading underscore are settings
+	const settingNameList = Object.keys(serviceDoorSettings || {}).filter((settingName) => !settingName.startsWith('_'));
+	if (!settingNameList.length) {
+		return { isOpen: false, isSectionPresent: false, closedReasonText: 'this instance has no [askMiloServiceDoor] section, so it has no service door', webSocketPath: null, connectionAdmissionOf: null };
 	}
 	const settingFaultList = settingFaultListOf({ serviceDoorSettings, explorerRoleNameList, explorerWebSocketPath });
 	if (settingFaultList.length) {
-		return { isOpen: false, closedReasonText: `[askMiloServiceDoor] is faulty, so the service door is CLOSED: ${settingFaultList.join('; ')}`, webSocketPath: null, connectionAdmissionOf: null };
+		return { isOpen: false, isSectionPresent: true, closedReasonText: `[askMiloServiceDoor] is faulty, so the service door is CLOSED: ${settingFaultList.join('; ')}`, webSocketPath: null, connectionAdmissionOf: null };
 	}
 
 	const webSocketPath = serviceDoorSettings.webSocketPath;
@@ -139,7 +142,7 @@ const wsServiceDoorOf = ({ serviceDoorSettings, explorerRoleNameList, serviceKey
 		};
 	};
 
-	return { isOpen: true, closedReasonText: '', webSocketPath, isServiceKeyRequired, connectionAdmissionOf };
+	return { isOpen: true, isSectionPresent: true, closedReasonText: '', webSocketPath, isServiceKeyRequired, connectionAdmissionOf };
 };
 
 module.exports = { wsServiceDoorOf, clientAddressOf };

@@ -357,6 +357,9 @@ bootUserAccountServer({ serverPath, scratchDirPath, seedUserList, extraEndpointF
 	step((next) => {
 		const absentDoor = wsServiceDoorOf({ serviceDoorSettings: {}, explorerRoleNameList, serviceKeyHeaderName: gateSettings.serviceKeyHeaderName, explorerWebSocketPath: gateSettings.explorerWebSocketPath });
 		check('G9 no [askMiloServiceDoor] section: no door, said by name', absentDoor.isOpen === false && /no \[askMiloServiceDoor\] section/.test(absentDoor.closedReasonText), absentDoor.closedReasonText);
+		// what the real getConfig answers for an absent section (it always adds _segmentName); seen on demo 2026-12-13
+		const getConfigAbsentDoor = wsServiceDoorOf({ serviceDoorSettings: { _segmentName: 'askMiloServiceDoor' }, explorerRoleNameList, serviceKeyHeaderName: gateSettings.serviceKeyHeaderName, explorerWebSocketPath: gateSettings.explorerWebSocketPath });
+		check('G9 an absent section as getConfig answers it ({ _segmentName }) is "no section", not "faulty"', getConfigAbsentDoor.isOpen === false && getConfigAbsentDoor.isSectionPresent === false && /no \[askMiloServiceDoor\] section/.test(getConfigAbsentDoor.closedReasonText), getConfigAbsentDoor.closedReasonText);
 		const faultyCaseList = [
 			[{ serviceDoorSecret: 'short' }, /serviceDoorSecret must be at least/],
 			[{ isServiceKeyRequired: 'yes' }, /isServiceKeyRequired must be true or false/],
