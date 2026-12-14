@@ -19,6 +19,11 @@ const childProcess = require('child_process');
 const SERVER_PATH = path.join(__dirname, '..');
 const WebSocket = require(require.resolve('ws', { paths: [SERVER_PATH] }));
 const TEST_SECRET = 'c3'.repeat(32);
+// since BRIEF-askMiloSocketAuth-121326 every connection arrives from lib/ws-connection-gate.js with a connectionIdentity;
+// this test is about resume, not the gate (ws-connection-gate.test.js), so it hands one in as the gate would, for a role
+// given every tool (no wait for askMilo's tool list, which this recorder never answers)
+const EXPLORER_TOOLS_BY_ROLE = { super: { available: 'getAllFromAskMilo', default: 'DataModelExplorer' } };
+const GATE_IDENTITY = Object.freeze({ doorName: 'ticket', userRefId: 'resume-test-user', userRoleName: 'super', clientAddressText: '127.0.0.1', promptAdmission: { admitPrompt: () => ({ refusalText: '' }), recordPromptEnd: () => {} } });
 
 const resultList = [];
 const check = (label, passed, detail = '') => {
@@ -29,7 +34,7 @@ const check = (label, passed, detail = '') => {
 process.global = {
 	xLog: { status: () => {}, error: () => {}, verbose: () => {}, result: () => {}, debug: () => {}, color: {} },
 	// access-token-header-tools is given too, and must be IGNORED for proofs (S2-2: proofs use the instance's own key)
-	getConfig: (sectionName) => ({ dmeResumeProof: { secret: TEST_SECRET }, 'access-token-header-tools': { secret: 'the-shared-token-secret' } })[sectionName] || {},
+	getConfig: (sectionName) => ({ dmeResumeProof: { secret: TEST_SECRET }, 'access-token-header-tools': { secret: 'the-shared-token-secret' }, explorerToolsByRole: EXPLORER_TOOLS_BY_ROLE })[sectionName] || {},
 	rawConfig: {},
 	commandLineParameters: { switches: {}, values: {}, fileList: [] },
 };
@@ -68,13 +73,13 @@ const resumeContext = require('../lib/dme-resume-context')({ resumeProofSecret: 
 const sessionManager = require('../data-model/lib/ask-milo-multitool/lib/sessionManager');
 
 const httpServer = http.createServer();
-httpServer.on('upgrade', (request, socket, head) => wssExplorer.handleUpgrade(request, socket, head, (ws) => wssExplorer.emit('connection', ws, request)));
+httpServer.on('upgrade', (request, socket, head) => wssExplorer.handleUpgrade(request, socket, head, (ws) => wssExplorer.emit('connection', ws, request, GATE_IDENTITY)));
 
 // a SECOND ws-graphinator, built with NO [dmeResumeProof] secret (review 3 S3-1: the server must still start)
 const bootErrorLogList = [];
 const savedGetConfig = process.global.getConfig;
 const savedLogError = process.global.xLog.error;
-process.global.getConfig = (sectionName) => ({ 'access-token-header-tools': { secret: 'the-shared-token-secret' } })[sectionName] || {};
+process.global.getConfig = (sectionName) => ({ 'access-token-header-tools': { secret: 'the-shared-token-secret' }, explorerToolsByRole: EXPLORER_TOOLS_BY_ROLE })[sectionName] || {};
 process.global.xLog.error = (logText) => bootErrorLogList.push(String(logText));
 let noSecretConstructionError = '';
 let wssNoSecret = null;
@@ -86,7 +91,7 @@ try {
 process.global.getConfig = savedGetConfig;
 process.global.xLog.error = savedLogError;
 const noSecretHttpServer = http.createServer();
-noSecretHttpServer.on('upgrade', (request, socket, head) => wssNoSecret.handleUpgrade(request, socket, head, (ws) => wssNoSecret.emit('connection', ws, request)));
+noSecretHttpServer.on('upgrade', (request, socket, head) => wssNoSecret.handleUpgrade(request, socket, head, (ws) => wssNoSecret.emit('connection', ws, request, GATE_IDENTITY)));
 
 const isPromptRun = (child) => child.askMiloInput && !child.askMiloInput.switches.getDefaults;
 

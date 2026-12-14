@@ -96,6 +96,11 @@ const moduleFunction =
 
 		const expressApp = express();
 
+		// The WebSocket tickets (BRIEF-askMiloSocketAuth-121326): issued by POST /api/wsTicket (an authenticated request),
+		// redeemed by the upgrade gate below. One store, made here, so the endpoint and the gate share it.
+		const wsConnectionGateSettings = require('./lib/ws-connection-gate-settings.json');
+		const wsTicketStore = require('./lib/ws-ticket-store').wsTicketStoreOf(wsConnectionGateSettings);
+
 		// dmeMcpOAuth Phase 2 (Gate-2 MED-1 fix): trust EXACTLY ONE proxy hop — the
 		// single nginx in front (which appends the real client via
 		// $proxy_add_x_forwarded_for). This makes req.ip resolve to the real client
@@ -338,6 +343,7 @@ const moduleFunction =
 					'accessTokenHeaderTools',
 					'accessPointsDotD',
 					'slackAccess',
+					'wsTicketStore',
 				]),
 				localCallback,
 			);
@@ -350,7 +356,7 @@ const moduleFunction =
 		// the server exits gracefully with detailed error information. On success,
 		// displays startup information and starts listening on the configured port.
 
-		const initialData = { expressApp };
+		const initialData = { expressApp, wsTicketStore };
 		pipeRunner(taskList.getList(), initialData, (err, args) => {
 			const { endpointsDotD, accessPointsDotD, dataModelLogInfoList, sqlDb, neo4jDb } = args;
 
@@ -430,23 +436,28 @@ ${err.toString()}
 		// Each handler uses noServer:true and returns its WebSocketServer instance.
 		// Central upgrade routing prevents the ws library's per-instance path matching
 		// from aborting connections meant for a different instance (causes "Invalid frame header").
+		// EVERY upgrade passes lib/ws-connection-gate.js: HTTP auth middleware never sees an upgrade, so each socket path
+		// has its own admission rule there (a ticket for /ws/explorer, the service key for the unpublished service door).
 		const wssExplorer = require('./lib/ws-graphinator')({ server });
-
-		const wsRoutes = {
-			'/ws/explorer': wssExplorer,
-		};
-
-		server.on('upgrade', (request, socket, head) => {
-			const { pathname } = new URL(request.url, `http://${request.headers.host}`);
-			const wss = wsRoutes[pathname];
-			if (wss) {
-				wss.handleUpgrade(request, socket, head, (ws) => {
-					wss.emit('connection', ws, request);
-				});
-			} else {
-				socket.destroy();
-			}
+		const explorerRoleNameList = Object.keys(require('./lib/explorer-tools-by-role').explorerToolsByRoleOf({ getConfig }));
+		const wsServiceDoor = require('./lib/ws-service-door').wsServiceDoorOf({
+			serviceDoorSettings: getConfig('askMiloServiceDoor'),
+			explorerRoleNameList,
+			serviceKeyHeaderName: wsConnectionGateSettings.serviceKeyHeaderName,
+			explorerWebSocketPath: wsConnectionGateSettings.explorerWebSocketPath,
 		});
+		if (!wsServiceDoor.isOpen && getConfig('askMiloServiceDoor') && Object.keys(getConfig('askMiloServiceDoor')).length) {
+			xLog.error(`\n${'!'.repeat(100)}\n[startApiServer] ${wsServiceDoor.closedReasonText}\n${'!'.repeat(100)}\n`);
+		}
+		const wsConnectionGate = require('./lib/ws-connection-gate').wsConnectionGateOf({
+			wsTicketStore,
+			wsServiceDoor,
+			explorerWebSocketServer: wssExplorer,
+			explorerRoleNameList,
+			gateSettings: wsConnectionGateSettings,
+		});
+
+		server.on('upgrade', (request, socket, head) => wsConnectionGate.routeUpgrade(request, socket, head));
 	};
 //END OF moduleFunction() ============================================================
 
