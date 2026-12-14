@@ -270,13 +270,15 @@ steps.push((next) => {
 steps.push((next) => {
 	console.log('\n--- /api/health\'s report ---');
 	const library = {};
-	const loadHealth = (neo4jDb) => {
-		require('../data-model/access-points-dot-d/accessPoints.d/health')({ dotD: { logList: [], library: { add: (accessPointName, serviceFunction) => { library[accessPointName] = serviceFunction; } } }, passThroughParameters: { neo4jDb } });
+	// ⟪odite P6⟫ accessPointsDotD carries the standards-query graph tier access point when a test supplies one
+	const loadHealth = (neo4jDb, accessPointsDotD) => {
+		require('../data-model/access-points-dot-d/accessPoints.d/health')({ dotD: { logList: [], library: { add: (accessPointName, serviceFunction) => { library[accessPointName] = serviceFunction; } } }, passThroughParameters: { neo4jDb, accessPointsDotD } });
 		return library.health;
 	};
 	const world = makeWorld();
 	const handle = handleOver(world);
-	const reportOf = (neo4jDb, callback) => loadHealth(neo4jDb)({}, (unusedError, healthReport) => callback(healthReport));
+	const reportOf = (neo4jDb, callback, accessPointsDotD) => loadHealth(neo4jDb, accessPointsDotD)({}, (unusedError, healthReport) => callback(healthReport));
+	const tierAccessPointsDotDOf = (tierAnswer) => ({ 'standards-query-graph-tier': (unusedQuery, callback) => callback('', tierAnswer) });
 	reportOf(null, (notConfiguredReport) => {
 		ok('no handle: notConfigured', JSON.stringify(notConfiguredReport) === '{"graphState":"notConfigured"}', JSON.stringify(notConfiguredReport));
 		reportOf(handle, (waitingReport) => {
@@ -285,9 +287,16 @@ steps.push((next) => {
 			world.isGraphUp = true;
 			waitUntil(() => handle.graphStateOf().graphState === 'connected', () => {
 				reportOf(handle, (connectedReport) => {
-					ok('connected', JSON.stringify(connectedReport) === '{"graphState":"connected"}', JSON.stringify(connectedReport));
-					handle.close();
-					next();
+					// ⟪odite P6⟫ connected, with no standards-query tier access point loaded: the tier's absence is named, never guessed
+					ok('connected, no tier access point: graphTierNotLoaded', JSON.stringify(connectedReport) === '{"graphState":"connected","graphTierAbsentName":"graphTierNotLoaded"}', JSON.stringify(connectedReport));
+					reportOf(handle, (notReadyReport) => {
+						ok('connected, gate not yet passed: the tier access point\'s reason', JSON.stringify(notReadyReport) === '{"graphState":"connected","graphTierAbsentName":"uriServiceNotReady"}', JSON.stringify(notReadyReport));
+						reportOf(handle, (tierReport) => {
+							ok('connected and proved: graphName, graphTier, tierLabel, goldCertified', JSON.stringify(tierReport) === '{"graphState":"connected","graphName":"DEMO_x","graphTier":"demo","tierLabel":"demo graph","goldCertified":false}', JSON.stringify(tierReport));
+							handle.close();
+							next();
+						}, tierAccessPointsDotDOf({ graphTierFacts: { graphName: 'DEMO_x', graphTier: 'demo', tierLabel: 'demo graph', goldCertified: false } }));
+					}, tierAccessPointsDotDOf({ graphTierAbsentName: 'uriServiceNotReady' }));
 				});
 			});
 		});

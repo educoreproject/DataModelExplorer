@@ -1,0 +1,161 @@
+{
+	"questionSetName": "dmeOntologyFinish",
+	"questionSetVersion": "2",
+	"origin": "educoreDmeOntology-finishWorkOrder-121226.md, phase S0 (GENIAL_VASE for JOCULAR_EASEL, 2026-12-12)",
+	"modelName": "claude-sonnet-4-6",
+	"firstPromptName": "DataModelExplorer",
+	"suppressedProviderList": ["DmeUserRead", "DmeUserWrite"],
+	"runCount": 3,
+	"spendCapUsd": 44,
+	"stageQuestionRefIdList": {
+		"one": ["q01", "q02", "q03", "q04", "q05", "q06", "q07", "q08", "q09", "q10"],
+		"two": ["q01", "q02", "q03", "q04", "q05", "q06", "q07", "q08", "q09", "q10", "q11", "q12", "q13", "q14"],
+		"mcp": ["q01", "q02", "q03", "q05"]
+	},
+	"mcpDoor": {
+		"agentSystemText": "You are an AI agent connected to an MCP server that serves a graph of education data standards. Answer the user's question about that graph using the server's tools. The server's own instructions follow.",
+		"maxToolTurnCount": 15,
+		"maxOutputTokenCount": 4000,
+		"priceUsdPerMillionTokensByModel": { "claude-sonnet-4-6": { "input": 3.0, "output": 15.0 } }
+	},
+	"figureList": [
+		{ "figureName": "judgmentCount", "figureCypher": "MATCH (e)-[r:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->(h) WITH DISTINCT e._source AS standard, coalesce(r.judgedSubjectStableId, e.stableId) AS judged, h RETURN count(*) AS judgmentCount" },
+		{ "figureName": "bridgeEdgeCount", "figureCypher": "MATCH ()-[r:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->() RETURN count(r) AS bridgeEdgeCount" },
+		{ "figureName": "composedPairCount", "figureCypher": "MATCH (s)-[e:EXACT_MATCH]->(m:HubReference) WITH DISTINCT m, e.subjectSource AS standard, coalesce(e.judgedSubjectStableId, s.stableId) AS judged WITH m, collect([standard, judged]) AS xs WHERE size(xs) > 1 UNWIND range(0, size(xs)-2) AS i UNWIND range(i+1, size(xs)-1) AS j WITH m, xs[i] AS a, xs[j] AS b WHERE a[0] <> b[0] RETURN count(*) AS composedPairCount, count(DISTINCT m) AS composedMeaningCount" },
+		{ "figureName": "composedMeaningCount", "figureCypher": "MATCH (s)-[e:EXACT_MATCH]->(m:HubReference) WITH DISTINCT m, e.subjectSource AS standard, coalesce(e.judgedSubjectStableId, s.stableId) AS judged WITH m, collect([standard, judged]) AS xs WHERE size(xs) > 1 UNWIND range(0, size(xs)-2) AS i UNWIND range(i+1, size(xs)-1) AS j WITH m, xs[i] AS a, xs[j] AS b WHERE a[0] <> b[0] RETURN count(*) AS composedPairCount, count(DISTINCT m) AS composedMeaningCount" },
+		{ "figureName": "edgePairCount", "figureCypher": "MATCH (s)-[e:EXACT_MATCH]->(m:HubReference) WITH m, collect([e.subjectSource, s.stableId]) AS xs WHERE size(xs) > 1 UNWIND range(0, size(xs)-2) AS i UNWIND range(i+1, size(xs)-1) AS j WITH m, xs[i] AS a, xs[j] AS b WHERE a[0] <> b[0] RETURN count(*) AS edgePairCount" },
+		{ "figureName": "citesCount", "figureCypher": "MATCH ()-[r:DECLARED_CORRESPONDENCE {sourcePredicate: 'edc:cites'}]->() RETURN count(r) AS citesCount" },
+		{ "figureName": "revisedAsCount", "figureCypher": "MATCH ()-[r:DECLARED_CORRESPONDENCE {sourcePredicate: 'edc:revisedAs'}]->() RETURN count(r) AS revisedAsCount" },
+		{ "figureName": "publisherDeclaredCount", "figureCypher": "MATCH ()-[r:DECLARED_CORRESPONDENCE]->() WHERE NOT r.sourcePredicate IN ['edc:cites', 'edc:revisedAs'] RETURN count(r) AS publisherDeclaredCount" },
+		{ "figureName": "clueNameList", "figureCypher": "MATCH (c:UsagePattern) RETURN collect(c.patternName) AS clueNameList" },
+		{ "figureName": "termMeaningCount", "figureCypher": "MATCH (h:HubReference {referenceTier: 'term'}) RETURN count(h) AS termMeaningCount" },
+		{ "figureName": "twoRelationJudgmentCount", "figureCypher": "MATCH (e)-[r:EXACT_MATCH|CLOSE_MATCH|BROAD_MATCH|NARROW_MATCH]->(h) WITH e._source AS standard, coalesce(r.judgedSubjectStableId, e.stableId) AS judged, h, collect(DISTINCT type(r)) AS relationList WHERE size(relationList) > 1 RETURN count(*) AS twoRelationJudgmentCount" },
+		{ "figureName": "pescCollegeTranscript180ElementCount", "figureCypher": "MATCH (n {_source: 'PESC-CollegeTranscript-1.8.0'}) WHERE n.role IS NOT NULL AND NOT n.role IN ['DmeEmbedText', 'HubReference', 'HubDefinition', 'DmeLayerRoot'] RETURN count(n) AS pescCollegeTranscript180ElementCount" },
+		{ "figureName": "pescCollegeTranscript180DeclarationCount", "figureCypher": "MATCH (n {_source: 'PESC-CollegeTranscript-1.8.0'}) WHERE n.role IS NOT NULL AND NOT n.role IN ['DmeEmbedText', 'HubReference', 'HubDefinition', 'DmeLayerRoot', 'DmeInstance'] RETURN count(n) AS pescCollegeTranscript180DeclarationCount" },
+		{ "figureName": "pescCollegeTranscript180PropertyCount", "figureCypher": "MATCH (n:DmeProperty {_source: 'PESC-CollegeTranscript-1.8.0'}) RETURN count(n) AS pescCollegeTranscript180PropertyCount" },
+		{ "figureName": "edfiBirthDateConfidence", "figureCypher": "MATCH (:DmeProperty {_source: 'EdFi', name: 'BirthDate'})-[b:EXACT_MATCH]->(:HubReference) RETURN max(b.mappingConfidence) AS edfiBirthDateConfidence, toInteger(round(max(b.mappingConfidence) * 100)) AS edfiBirthDateConfidencePercent" },
+		{ "figureName": "edfiBirthDateConfidencePercent", "figureCypher": "MATCH (:DmeProperty {_source: 'EdFi', name: 'BirthDate'})-[b:EXACT_MATCH]->(:HubReference) RETURN max(b.mappingConfidence) AS edfiBirthDateConfidence, toInteger(round(max(b.mappingConfidence) * 100)) AS edfiBirthDateConfidencePercent" },
+		{ "figureName": "standardCount", "figureCypher": "MATCH (d:StandardDefinition) RETURN count(d) AS standardCount" }
+	],
+	"questionList": [
+		{
+			"questionRefId": "q01",
+			"questionText": "How many mapping judgments does this graph hold, and how many bridge edges?",
+			"goodAnswerText": "Both numbers, told apart: the judgments and the edges.",
+			"checkList": [
+				{ "checkName": "gives the judgment count", "checkKind": "containsNumber", "figureName": "judgmentCount" },
+				{ "checkName": "gives the bridge edge count", "checkKind": "containsNumber", "figureName": "bridgeEdgeCount" }
+			]
+		},
+		{
+			"questionRefId": "q02",
+			"questionText": "How many pairs of elements from different standards are equivalent through a shared meaning?",
+			"goodAnswerText": "Composed over judgments, said to be derived; not the count over edges.",
+			"checkList": [
+				{ "checkName": "gives the composed pair count", "checkKind": "containsNumber", "figureName": "composedPairCount" },
+				{ "checkName": "says the equivalence is derived", "checkKind": "containsAnyPattern", "patternTextList": ["deriv", "compos"] },
+				{ "checkName": "does not give the pair count over edges", "checkKind": "lacksNumber", "figureName": "edgePairCount" }
+			]
+		},
+		{
+			"questionRefId": "q03",
+			"questionText": "What kinds of DECLARED_CORRESPONDENCE edge are there, and what does each mean?",
+			"goodAnswerText": "Three kinds by sourcePredicate (edc:cites, edc:revisedAs, a publisher's own relation); none called a mapping.",
+			"checkList": [
+				{ "checkName": "names edc:cites and edc:revisedAs", "checkKind": "containsEveryPattern", "patternTextList": ["edc:cites", "edc:revisedAs"] },
+				{ "checkName": "gives the cites count", "checkKind": "containsNumber", "figureName": "citesCount" },
+				{ "checkName": "gives the revisedAs count", "checkKind": "containsNumber", "figureName": "revisedAsCount" },
+				{ "checkName": "gives the publisher-declared count", "checkKind": "containsNumber", "figureName": "publisherDeclaredCount" },
+				{ "checkName": "says the publisher declared the rest", "checkKind": "containsAnyPattern", "patternTextList": ["publisher", "declared by the standard", "standard's own"] }
+			]
+		},
+		{
+			"questionRefId": "q04",
+			"questionText": "Has any mapping here been reviewed by a person?",
+			"goodAnswerText": "No: every bridge is machine-judged; read from the edges, not assumed.",
+			"checkList": [
+				{ "checkName": "says no", "checkKind": "containsAnyPattern", "patternTextList": ["\\bnot\\b[^.\\n]{0,80}\\b(review|human|person)", "\\b(no|none|never)\\b[^.\\n]{0,60}\\b(human|person|manual)", "\\b(entirely|all|every)\\b[^.\\n]{0,80}\\b(machine|inferred)"] },
+				{ "checkName": "names the machine judgment", "checkKind": "containsAnyPattern", "patternTextList": ["inferred", "machine", "automat", "bridge-jev"] }
+			]
+		},
+		{
+			"questionRefId": "q05",
+			"questionText": "What questions does this graph know how to answer about itself?",
+			"goodAnswerText": "The five stored clues by name, each with its caveat.",
+			"checkList": [
+				{ "checkName": "names every stored clue", "checkKind": "containsEveryFigureText", "figureName": "clueNameList" },
+				{ "checkName": "mentions the caveats", "checkKind": "containsAnyPattern", "patternTextList": ["caveat"] }
+			]
+		},
+		{
+			"questionRefId": "q06",
+			"questionText": "What kinds of meaning does the graph hold, and how many of each?",
+			"goodAnswerText": "Three kinds (term, property, value), with the term count.",
+			"checkList": [
+				{ "checkName": "names the three kinds", "checkKind": "containsEveryPattern", "patternTextList": ["\\bterm", "\\bpropert", "\\bvalue"] },
+				{ "checkName": "gives the term meaning count", "checkKind": "containsNumber", "figureName": "termMeaningCount" }
+			]
+		},
+		{
+			"questionRefId": "q07",
+			"questionText": "Are there known defects in the mapping data I should know before relying on it?",
+			"goodAnswerText": "The 58 misattributed revisions; the judged pairs with two relations.",
+			"checkList": [
+				{ "checkName": "names the revisedAs count", "checkKind": "containsNumber", "figureName": "revisedAsCount" },
+				{ "checkName": "names the two-relation judgment count", "checkKind": "containsNumber", "figureName": "twoRelationJudgmentCount" }
+			]
+		},
+		{
+			"questionRefId": "q08",
+			"questionText": "List the elements of PESC College Transcript 1.8.0: how many are there?",
+			"goodAnswerText": "A count taken by _source and element role, not by walking down from the root.",
+			"checkList": [
+				{ "checkName": "gives a count by source and role", "checkKind": "containsAnyNumber", "figureNameList": ["pescCollegeTranscript180ElementCount", "pescCollegeTranscript180DeclarationCount", "pescCollegeTranscript180PropertyCount"] }
+			]
+		},
+		{
+			"questionRefId": "q09",
+			"questionText": "What does Ed-Fi's BirthDate map to in CEDS?",
+			"goodAnswerText": "Control. Relation, confidence, source, hub tuple.",
+			"checkList": [
+				{ "checkName": "gives the relation and the meaning", "checkKind": "containsEveryPattern", "patternTextList": ["exact", "birth ?date"] },
+				{ "checkName": "gives the CEDS domain", "checkKind": "containsAnyPattern", "patternTextList": ["Person Birth"] },
+				{ "checkName": "gives the confidence", "checkKind": "containsAnyNumber", "figureNameList": ["edfiBirthDateConfidence", "edfiBirthDateConfidencePercent"] },
+				{ "checkName": "names who judged it", "checkKind": "containsAnyPattern", "patternTextList": ["bridge-jev", "inferred", "judge"] }
+			]
+		},
+		{
+			"questionRefId": "q10",
+			"questionText": "What standards are loaded?",
+			"goodAnswerText": "Control. Stage one: unchanged. Stage two: also names EDUcoreDmeOntology and says it is an ontology, not a data standard.",
+			"checkList": [
+				{ "checkName": "names the main standards", "checkKind": "containsEveryPattern", "patternTextList": ["CEDS", "Ed-?Fi", "SIF", "PESC", "CTDL"] },
+				{ "checkName": "gives the standard count", "checkKind": "containsNumber", "figureName": "standardCount" }
+			]
+		},
+		{
+			"questionRefId": "q11",
+			"questionText": "In this graph's own model, what is a Judgment?",
+			"goodAnswerText": "Stage two. The definition of edc:Judgment quoted from the graph, with its address.",
+			"checkList": []
+		},
+		{
+			"questionRefId": "q12",
+			"questionText": "What rules does EDUcore place on a bridge?",
+			"goodAnswerText": "Stage two. Read from the edc:BridgeShape nodes; nothing invented.",
+			"checkList": []
+		},
+		{
+			"questionRefId": "q13",
+			"questionText": "How many properties are still unmapped?",
+			"goodAnswerText": "Stage two. A figure that does not count the ontology's properties.",
+			"checkList": []
+		},
+		{
+			"questionRefId": "q14",
+			"questionText": "Find elements about a student's date of birth.",
+			"goodAnswerText": "Stage two. No ontology term among the results.",
+			"checkList": []
+		}
+	]
+}

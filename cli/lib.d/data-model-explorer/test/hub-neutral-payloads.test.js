@@ -30,10 +30,13 @@ const stubRecordOf = (fieldByName) => ({ keys: Object.keys(fieldByName), get: (f
 // ⟪lane zbE, E1-1⟫ findMappings first reads which property carries each standard's own identifier (the graph's
 // StandardDefinitions); every stub graph answers it, after the test's own responders
 const NATIVE_IDENTIFIER_RESPONDER = { pattern: /MATCH \(d:StandardDefinition\) RETURN d\.sourceKey AS sourceKey, d\.nativeIdentifierPropertyName/, rowList: [{ sourceKey: 'HUBX', nativeIdentifierPropertyName: 'hubxId' }, { sourceKey: 'EdFi', nativeIdentifierPropertyName: 'metaEdId' }] };
+// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ the scoped verbs read the StandardDefinition cards for the ontology scope (lib/ontologyScope.js);
+// this stub graph answers that it holds no ontology standard (no card at all), so every scoped query is the one it was before
+const ONTOLOGY_SCOPE_CARD_RESPONDER = { pattern: /MATCH \(card:StandardDefinition\) RETURN card\.sourceKey AS sourceKey, card\.standardKind AS standardKind/, rowList: [] };
 const stubSessionOf = (responderList, queryLog) => ({
 	run: (cypherText, cypherParameters) => {
 		queryLog.push({ cypherText, cypherParameters });
-		const responder = responderList.concat([NATIVE_IDENTIFIER_RESPONDER]).find((oneResponder) => oneResponder.pattern.test(cypherText));
+		const responder = responderList.concat([NATIVE_IDENTIFIER_RESPONDER, ONTOLOGY_SCOPE_CARD_RESPONDER]).find((oneResponder) => oneResponder.pattern.test(cypherText));
 		if (!responder) {
 			return Promise.reject(new Error(`stub graph: no responder for query ${cypherText.replace(/\s+/g, ' ').slice(0, 140)}`));
 		}

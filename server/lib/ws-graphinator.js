@@ -9,6 +9,15 @@ const { buildGraphConnection } = require('../data-model/lib/user-graph/user-grap
 const { buildUserModeAskmiloContext } = require('./dme-usermode-context');
 const dmeResumeContextGen = require('./dme-resume-context');
 const resumeLimitByName = require('./dme-resume-limits.json');
+const { explorerToolsByRoleOf, toolsWithheldFromRole } = require('./explorer-tools-by-role');
+
+// the last "Cost: $n" line askMilo prints (askMilo.js result summary), for the service door's spend record
+const COST_LINE_PATTERN = /^Cost: \$([0-9]+\.?[0-9]*)/gm;
+const STDERR_TAIL_CHARACTER_COUNT = 8000;
+const costUsdOf = (stderrTailText) => {
+	const costMatchList = [...String(stderrTailText).matchAll(COST_LINE_PATTERN)];
+	return costMatchList.length ? parseFloat(costMatchList[costMatchList.length - 1][1]) : null;
+};
 
 const escapeHtml = (str) => str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -61,40 +70,15 @@ const moduleFunction = ({ server }) => {
 
 	xLog.status('WebSocket server registered for /ws/explorer');
 
-	// ---------------------------------------------------------------------
-	// buildToolsByRole - parse [explorerToolsByRole] config into structured object
-	//
-	// Input (from ini):  { super: { available: "getAllFromAskMilo", default: "Tool1,Tool2" }, ... }
-	// Output:            { super: { available: "getAllFromAskMilo", default: ["Tool1","Tool2"] }, ... }
-	//
-	// Comma-separated strings become arrays. The magic value "getAllFromAskMilo"
-	// stays as a string — the client interprets it to mean "use the full list."
-	const buildToolsByRole = () => {
-		const rawSection = getConfig('explorerToolsByRole') || {};
-		const toolsByRole = {};
-		const roleKeys = Object.keys(rawSection).filter(key => key !== 'ANNOTATION');
-
-		roleKeys.forEach(roleName => {
-			const roleConfig = rawSection[roleName];
-			if (roleConfig && typeof roleConfig === 'object') {
-				toolsByRole[roleName] = {
-					available: roleConfig.available === 'getAllFromAskMilo'
-						? 'getAllFromAskMilo'
-						: roleConfig.available.split(',').map(t => t.trim()).filter(Boolean),
-					default: roleConfig.default
-						? roleConfig.default.split(',').map(t => t.trim()).filter(Boolean)
-						: [],
-				};
-			}
-		});
-
-		return toolsByRole;
-	};
+	// [explorerToolsByRole], read once: the browser is sent it to filter what it shows, and the server now enforces it
+	// (a role's prompts never get a tool the role is not given; see answerMessage)
+	const toolsByRole = explorerToolsByRoleOf({ getConfig });
 
 	// Fetch askMilo config defaults and send to client on connection.
 	// Spawns askMilo -getDefaults (reads ini, discovers providers, exits).
-	// Includes toolsByRole from [explorerToolsByRole] config section.
-	const sendConfigDefaults = (ws) => {
+	// Includes toolsByRole from [explorerToolsByRole] config section. onOfferedToolList receives askMilo's own tool list,
+	// which the connection needs before it can withhold a role's tools.
+	const sendConfigDefaults = (ws, onOfferedToolList) => {
 		const child = spawn(askMiloCommand, [], { shell: true, env: process.env });
 		reportPipeErrorsOf(child, (pipeErrorText) => xLog.error(`[ws-graphinator] askMilo defaults child pipe failed: ${pipeErrorText}`));
 		child.on('error', (spawnError) => xLog.error(`[ws-graphinator] askMilo defaults child failed: ${spawnError && spawnError.message}`));
@@ -107,7 +91,8 @@ const moduleFunction = ({ server }) => {
 		child.on('close', () => {
 			try {
 				const config = JSON.parse(stdout.trim());
-				config.toolsByRole = buildToolsByRole();
+				config.toolsByRole = toolsByRole;
+				onOfferedToolList(Array.isArray(config.availableTools) ? config.availableTools : []);
 				if (ws.readyState === ws.OPEN) {
 					ws.send(JSON.stringify({ channel: 'config', config }));
 				}
@@ -117,7 +102,17 @@ const moduleFunction = ({ server }) => {
 		});
 	};
 
-	wss.on('connection', (ws) => {
+	wss.on('connection', (ws, request, connectionIdentity) => {
+		// every connection comes through lib/ws-connection-gate.js, which names who it is; one that did not is refused
+		// here too, so a future route that forgets the gate fails closed
+		if (!connectionIdentity || !connectionIdentity.userRoleName || !connectionIdentity.promptAdmission) {
+			xLog.error('[ws-graphinator] connection REFUSED: it carries no connectionIdentity (it did not come through ws-connection-gate)');
+			ws.close(1008, 'no identity');
+			return;
+		}
+		const { doorName, userRefId, userRoleName, clientAddressText, promptAdmission } = connectionIdentity;
+		// askMilo's tool list, once -getDefaults has answered; until then a role with limited tools cannot be prompted
+		let offeredToolList = null;
 		let activeChild = null;
 		// the askMilo sessions this server named for THIS connection and saw saved: their follow-ups need no proof
 		const connectionSessionNameSet = new Set();
@@ -142,7 +137,9 @@ const moduleFunction = ({ server }) => {
 		}, 30000);
 
 		// Send config defaults so the client knows what tools are available
-		sendConfigDefaults(ws);
+		sendConfigDefaults(ws, (toolList) => {
+			offeredToolList = toolList;
+		});
 
 		// answerMessage runs inside the BOUNDARY below (ws.on('message')): a throw while answering one message must end
 		// that prompt with a visible error, never the API process (an uncaught throw here exits Node and kills every
@@ -214,6 +211,20 @@ const moduleFunction = ({ server }) => {
 				let suppressedProviders = Array.isArray(settings.aiToolsSuppressed)
 					? settings.aiToolsSuppressed.slice()
 					: [];
+
+				// [explorerToolsByRole] enforced HERE, not only in the browser: the tools this connection's role is not
+				// given are withheld whatever the message asks. Until askMilo's tool list is known that cannot be
+				// computed, so a role with limited tools is refused rather than given everything.
+				const roleTools = toolsByRole[userRoleName];
+				const isRoleGivenEveryTool = !!roleTools && roleTools.available === 'getAllFromAskMilo';
+				if (!isRoleGivenEveryTool && offeredToolList === null) {
+					ws.send(JSON.stringify({ channel: 'stderr', delta: '<span class="ws-error">The tool list is still loading. Please send the question again in a moment.</span>\n' }));
+					ws.send(JSON.stringify({ channel: 'done', exitCode: 1 }));
+					return;
+				}
+				toolsWithheldFromRole({ toolsByRole, userRoleName, offeredToolList: offeredToolList || [] }).forEach((toolName) => {
+					if (!suppressedProviders.includes(toolName)) suppressedProviders.push(toolName);
+				});
 
 				const suppress = (provider) => {
 					if (!suppressedProviders.includes(provider)) suppressedProviders.push(provider);
@@ -319,8 +330,25 @@ const moduleFunction = ({ server }) => {
 				const promptInfo = settings.promptName || '(default)';
 				const perspectivesInfo = settings.perspectives || 0;
 				const sessionInfo = resumeDecision.resumeSessionName ? `resume=${resumeDecision.resumeSessionName}` : `newSession=${resumeDecision.newSessionName}`;
-				xLog.status(`[ws-graphinator] QUERY model=${modelInfo} prompt=${promptInfo} perspectives=${perspectivesInfo} ${sessionInfo}`);
+				// the door's own limits (none for a ticket; the service door's concurrency, hourly and daily spend limits)
+				const promptAdmissionResult = promptAdmission.admitPrompt({ clientAddressText });
+				if (promptAdmissionResult.refusalText) {
+					ws.send(JSON.stringify({ channel: 'stderr', delta: `<span class="ws-error">${escapeHtml(promptAdmissionResult.refusalText)}</span>\n` }));
+					ws.send(JSON.stringify({ channel: 'done', exitCode: 1 }));
+					return;
+				}
+
+				xLog.status(`[ws-graphinator] QUERY door=${doorName} user=${userRefId} role=${userRoleName} model=${modelInfo} prompt=${promptInfo} perspectives=${perspectivesInfo} ${sessionInfo}`);
 				xLog.status(`[ws-graphinator] QUERY text: ${queryPreview}`);
+
+				// the admitted prompt is recorded as ended exactly once, by whichever of close and error comes first
+				let stderrTailText = '';
+				let isPromptEndRecorded = false;
+				const recordPromptEndOnce = (exitCode) => {
+					if (isPromptEndRecorded) return;
+					isPromptEndRecorded = true;
+					promptAdmission.recordPromptEnd({ clientAddressText, costUsd: costUsdOf(stderrTailText), exitCode });
+				};
 
 				const spawnStartMs = Date.now();
 				const child = spawn(askMiloCommand, [], {
@@ -354,6 +382,7 @@ const moduleFunction = ({ server }) => {
 				// Pipe stderr chunks to WebSocket stderr channel (HTML-escaped for v-html rendering). Nothing in it is
 				// trusted: the session name and its proof come from the server's own decision, after askMilo exits.
 				child.stderr.on('data', (chunk) => {
+					stderrTailText = `${stderrTailText}${chunk.toString()}`.slice(-STDERR_TAIL_CHARACTER_COUNT);
 					if (ws.readyState === ws.OPEN) {
 						ws.send(
 							JSON.stringify({
@@ -394,6 +423,7 @@ const moduleFunction = ({ server }) => {
 				// Process exit signals done
 				child.on('close', (exitCode) => {
 					clearInterval(heartbeatInterval);
+					recordPromptEndOnce(exitCode);
 					// the save is confirmed by the session FILE, written by this run, not by anything askMilo printed
 					const isSaveConfirmed = exitCode === 0 && resumeContext.askMiloSessionSavedSinceOf(askMiloSessionName, spawnStartMs);
 					if (isSaveConfirmed) connectionSessionNameSet.add(askMiloSessionName);
@@ -412,6 +442,7 @@ const moduleFunction = ({ server }) => {
 				});
 
 				child.on('error', (err) => {
+					recordPromptEndOnce(-1);
 					if (ws.readyState === ws.OPEN) {
 						ws.send(
 							JSON.stringify({

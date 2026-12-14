@@ -63,7 +63,7 @@ taskList.push((args, next) => runVerb(['-search', 'LEAInfo', '--searchMode=bm25'
 	const payload = outcome.parsedStdout || {};
 	runVerb(['-graphRetriever', 'LEAInfo', '--searchMode=semantic'], (retrieverErr, retrieverOutcome) => {
 		const retrieverPayload = retrieverOutcome.parsedStdout || {};
-		assert('(e) an unknown mode is refused by name with the valid modes, by both verbs', payload.refusalName === 'invalidSearchMode' && JSON.stringify(payload.validValueList) === '["hybrid","keyword","vector"]' && retrieverPayload.refusalName === 'invalidSearchMode', `${JSON.stringify(payload).slice(0, 160)} | ${JSON.stringify(retrieverPayload).slice(0, 160)}`);
+		assert('(e) an unknown mode is refused by name with the valid modes, by both verbs', payload.refusalName === 'invalidSearchMode' && JSON.stringify(payload.validValueList) === '["hybrid","keyword","vector","hybridWithText","embedText"]' && retrieverPayload.refusalName === 'invalidSearchMode', `${JSON.stringify(payload).slice(0, 160)} | ${JSON.stringify(retrieverPayload).slice(0, 160)}`);
 		next('', args);
 	}, cliFilePath);
 }, cliFilePath));

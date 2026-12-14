@@ -13,6 +13,15 @@
 //                 while exact-term hit@1 rises 25 -> 33 of 35. The leg is held to the nodes the vector leg can return (the
 //                 declared searchedVectorSlotPropertyName is present), so the two legs rank one population.
 //   vector leg  — cosine over the :ForgedNode(embedding) vector index the passport names (graphEmbeddingContract).
+//   embedText leg ⟪EDUcoreDmeOntology finish, S3⟫ — cosine over the graph's :DmeEmbedText(textEmbedding) texts (a node's
+//                 name, its description, its definition... each embedded on its own), returning the ForgedNode the text
+//                 describes (EMBEDS_TEXT_OF), scored by its best text. Every filter (layer, sourceList, excluded standards)
+//                 applies to that described node. Unfiltered it reads the text index with a window of
+//                 EMBED_TEXT_WINDOW_FACTOR x the node window (the measurement is beside the constant); with a sourceList it
+//                 scores every text of the named standards' nodes exactly, with no window, so a small standard (the
+//                 ontology: 168 texts of 48,682) is never lost to a global top-k. Scores are the same unit either way:
+//                 Neo4j's normalized cosine, (1 + cosine) / 2; the index's is read through its quantization (measured:
+//                 within 8e-4 of the exact path's for the same node, test/embed-text-leg-live.test.js).
 //   fusion      — reciprocal rank fusion: fusedScore = sum over the legs that found the node of 1 / (rrfConstant + rank),
 //                 rank 1-based within that leg AFTER the standard filter. Ranks, not scores, are fused: a BM25 score is
 //                 unbounded and query-relative, a cosine is bounded, and neither is a probability (DEVLOG-BM25: the
@@ -25,11 +34,18 @@
 //   keywordQueryTextFor(queryText) -> the Lucene query the keyword leg runs: each word escaped, joined with AND (pure)
 //   fuseRankedLegs({ legRowListByName, rrfConstant }) -> fused rows (pure)
 //   checkFulltextIndex({ session, verbName }, callback(err, { fulltextIndexName } | { refusal }))
-//   resolveSearchIndexes({ session, verbName, searchMode }, callback(err, { vectorIndexName?, fulltextIndexName? } | { refusal }))
+//   checkEmbedTextIndex({ session, verbName }, callback(err, { embedTextIndexName } | { refusal }))
+//       the embedText leg's check: everything the vector leg's check proves (passport, embedder), then exactly one VECTOR
+//       index on the contract's textEmbedding slot (:DmeEmbedText(textEmbedding)), named <graph><slot suffix> and named by
+//       the passport; anything else refuses by name (vectorIndexNotInPassport)
+//   resolveSearchIndexes({ session, verbName, searchMode }, callback(err, { vectorIndexName?, fulltextIndexName?, embedTextIndexName? } | { refusal }))
 //       the checks the mode's legs need, before anything is embedded: a vector leg needs graphEmbeddingContract (passport,
 //       embedder, the passport-named vector index), a keyword leg needs checkFulltextIndex; a keyword-only mode still has
 //       its passport read (passportReader's refusals), so no mode runs on a graph of another contract
-//   runSearchLegs({ session, queryText, embedder, searchMode, legWindowSize, sourceList, vectorIndexName, fulltextIndexName }, callback(err, { legRowListByName }))
+//   runSearchLegs({ session, queryText, embedder, searchMode, legWindowSize, sourceList, excludedSourceList, vectorIndexName, fulltextIndexName }, callback(err, { legRowListByName }))
+//       excludedSourceList (required, an array; S2 c): standards no leg returns, the caller's ontology scope. Written into the leg's
+//       text as literals, so an empty list runs the exact KEYWORD_LEG_CYPHER / VECTOR_LEG_CYPHER text. The vector leg filters
+//       after its top-k, as it does for sourceList: an excluded standard's nodes take window places and the leg returns fewer.
 //   searchAndFuse(same specification, callback(err, { legRowListByName, fusedRowList, legHitCountByName }))
 //
 // Async style: callback(errString, result); neo4j-driver promises are met only in ./runCypherQuery.
@@ -38,15 +54,23 @@ const neo4j = require('neo4j-driver');
 const { pipeRunner, taskListPlus } = new (require('qtools-asynchronous-pipe-plus'))();
 const { runCypherQuery } = require('./runCypherQuery');
 const { contract } = require('./graphContract');
-const { refusalFor, SEARCH_MODE_LEG_LIST_BY_NAME, SEARCH_RRF_CONSTANT } = require('./toolPayloadContract');
-const { checkGraphEmbeddingContract } = require('./graphEmbeddingContract');
+const { refusalFor, SEARCH_MODE_LEG_LIST_BY_NAME, SEARCH_RRF_CONSTANT, EMBED_TEXT_WINDOW_FACTOR } = require('./toolPayloadContract');
+const { checkGraphEmbeddingContract, VECTOR_INDEX_CYPHER } = require('./graphEmbeddingContract');
 const { readPassport } = require('./passportReader');
 // ⟪lane DES, 2026-10-12⟫ a LAYER node is out of search by declaration (design Q3), not merely by carrying no vector today
 const { notLayerNodeText } = require('./layerScope');
+const { andNotOntologyNodeTextFor } = require('./ontologyScope');
 
 const FULLTEXT_INDEX_DECLARATION = contract.fulltextIndexDeclaration;
 if (!FULLTEXT_INDEX_DECLARATION || !Array.isArray(FULLTEXT_INDEX_DECLARATION.propertyNameList)) {
 	throw new Error('hybridRetrieval: contract/graphContract.json declares no fulltextIndexDeclaration (graph-contract §10b) — re-emit it from educoreForge');
+}
+
+// ⟪S3⟫ the embedText leg's index: the contract's textEmbedding vector slot (graph-contract vectorIndexSlotTable)
+const EMBED_TEXT_SLOT_PROPERTY_NAME = 'textEmbedding';
+const EMBED_TEXT_SLOT = (contract.vectorIndexSlotTable || {})[EMBED_TEXT_SLOT_PROPERTY_NAME];
+if (!EMBED_TEXT_SLOT || !EMBED_TEXT_SLOT.label || !EMBED_TEXT_SLOT.indexNameSuffix) {
+	throw new Error(`hybridRetrieval: contract/graphContract.json declares no vectorIndexSlotTable.${EMBED_TEXT_SLOT_PROPERTY_NAME} { label, indexNameSuffix } — re-emit it from educoreForge`);
 }
 
 // the row both legs return for a node: the fields the search has always shown, read the same way by both legs
@@ -63,6 +87,19 @@ const VECTOR_LEG_CYPHER = `
 	WITH node, score
 	WHERE ${notLayerNodeText('node')} AND ($sourceList IS NULL OR node._source IN $sourceList)
 	WITH node, score ORDER BY score DESC, node.stableId
+	RETURN collect({ ${NODE_ROW_FIELD_TEXT}, legScore: score }) AS rowList`;
+// the embedText leg: through the text index (no sourceList), or exactly over the named standards' nodes (a sourceList)
+const EMBED_TEXT_LEG_INDEX_CYPHER = `
+	CALL db.index.vector.queryNodes($embedTextIndexName, $textWindowSize, $embedding) YIELD node AS text, score
+	MATCH (text)-[:EMBEDS_TEXT_OF]->(node:ForgedNode)
+	WHERE ${notLayerNodeText('node')} AND ($sourceList IS NULL OR node._source IN $sourceList)
+	WITH node, max(score) AS score ORDER BY score DESC, node.stableId LIMIT $legWindowSize
+	RETURN collect({ ${NODE_ROW_FIELD_TEXT}, legScore: score }) AS rowList`;
+const EMBED_TEXT_LEG_EXACT_CYPHER = `
+	MATCH (node:ForgedNode)
+	WHERE ${notLayerNodeText('node')} AND ($sourceList IS NULL OR node._source IN $sourceList)
+	MATCH (text:DmeEmbedText)-[:EMBEDS_TEXT_OF]->(node)
+	WITH node, max(vector.similarity.cosine(text.textEmbedding, $embedding)) AS score ORDER BY score DESC, node.stableId LIMIT $legWindowSize
 	RETURN collect({ ${NODE_ROW_FIELD_TEXT}, legScore: score }) AS rowList`;
 const FULLTEXT_INDEX_CYPHER = "SHOW INDEXES YIELD name, type, entityType, labelsOrTypes, properties, options WHERE type = 'FULLTEXT' RETURN name, entityType, labelsOrTypes, properties, options.indexConfig.`fulltext.analyzer` AS analyzer";
 
@@ -84,24 +121,30 @@ const searchLegListFor = (searchMode) => (Object.prototype.hasOwnProperty.call(S
 const plainNumberOf = (candidate) => (candidate && typeof candidate.toNumber === 'function' ? candidate.toNumber() : candidate);
 
 // fuseRankedLegs — each leg's rows arrive best first; a node is identified by stableId (unique on :ForgedNode). Ties in
-// fusedScore go to the better single-leg rank, then to stableId, so the order is total and repeatable.
+// fusedScore go to the better single-leg rank, then to stableId, so the order is total and repeatable. Every row carries
+// keywordRank/keywordScore and vectorRank/vectorScore (null when that leg did not run or did not find it), as it always has;
+// a further leg's <leg>Rank/<leg>Score appear only when that leg ran, so a search that runs only the first two answers in
+// exactly the bytes it did before the embedText leg existed.
+const ALWAYS_REPORTED_LEG_NAME_LIST = Object.freeze(['keyword', 'vector']);
 const fuseRankedLegs = ({ legRowListByName, rrfConstant }) => {
 	if (!Number.isFinite(rrfConstant) || rrfConstant < 0) {
 		throw new Error(`hybridRetrieval.fuseRankedLegs: rrfConstant must be a non-negative number; got ${rrfConstant}`);
 	}
 	const fusedRowByStableId = {};
+	const reportedLegNameList = [...ALWAYS_REPORTED_LEG_NAME_LIST, ...Object.keys(legRowListByName).filter((legName) => !ALWAYS_REPORTED_LEG_NAME_LIST.includes(legName))];
+	const emptyLegFieldMap = reportedLegNameList.reduce((soFar, legName) => ({ ...soFar, [`${legName}Rank`]: null, [`${legName}Score`]: null }), {});
 	Object.keys(legRowListByName).forEach((legName) => {
 		legRowListByName[legName].forEach((legRow, rowIndex) => {
 			const legRank = rowIndex + 1;
 			const { legScore, ...nodeFields } = legRow;
-			const fusedRow = fusedRowByStableId[legRow.stableId] || (fusedRowByStableId[legRow.stableId] = { ...nodeFields, fusedScore: 0, foundByLegList: [], keywordRank: null, keywordScore: null, vectorRank: null, vectorScore: null });
+			const fusedRow = fusedRowByStableId[legRow.stableId] || (fusedRowByStableId[legRow.stableId] = { ...nodeFields, fusedScore: 0, foundByLegList: [], ...emptyLegFieldMap });
 			fusedRow.fusedScore += 1 / (rrfConstant + legRank);
 			fusedRow.foundByLegList.push(legName);
 			fusedRow[`${legName}Rank`] = legRank;
 			fusedRow[`${legName}Score`] = plainNumberOf(legScore);
 		});
 	});
-	const bestLegRankOf = (fusedRow) => Math.min(...[fusedRow.keywordRank, fusedRow.vectorRank].filter((oneRank) => oneRank !== null));
+	const bestLegRankOf = (fusedRow) => Math.min(...reportedLegNameList.map((legName) => fusedRow[`${legName}Rank`]).filter((oneRank) => oneRank !== null));
 	return Object.values(fusedRowByStableId)
 		.map((fusedRow) => ({ ...fusedRow, foundByLegList: fusedRow.foundByLegList.slice().sort() }))
 		.sort((rowA, rowB) => rowB.fusedScore - rowA.fusedScore || bestLegRankOf(rowA) - bestLegRankOf(rowB) || (rowA.stableId < rowB.stableId ? -1 : rowA.stableId > rowB.stableId ? 1 : 0));
@@ -157,10 +200,13 @@ const embedQueryText = (queryText, embedder, callback) => {
 // (every runner, and any leg added later): runner(searchSpecification, callback(errorText, rowList)) where rowList is best
 // first, one row per node, each { standard, id, stableId, role, labels, name, description, legScore }; a leg's failure is
 // errorText naming the leg and its index, never an empty list. A new leg also needs its INDEX_CHECK_BY_LEG row and its
+// the leg's text with the excluded standards written in after its sourceList test (the anchor both legs share)
+const SOURCE_LIST_ANCHOR_TEXT = '($sourceList IS NULL OR node._source IN $sourceList)';
+const legCypherFor = (legCypherText, excludedSourceList) => legCypherText.replace(SOURCE_LIST_ANCHOR_TEXT, `${SOURCE_LIST_ANCHOR_TEXT}${andNotOntologyNodeTextFor('node', excludedSourceList)}`);
 // <leg>Rank / <leg>Score fields in fuseRankedLegs' row and SEARCH_SCORE_UNIT_BY_FIELD.
 const LEG_RUNNER_BY_NAME = Object.freeze({
-	keyword: ({ session, queryText, legWindowSize, sourceList, fulltextIndexName }, callback) => {
-		runCypherQuery(session, KEYWORD_LEG_CYPHER, {
+	keyword: ({ session, queryText, legWindowSize, sourceList, excludedSourceList, fulltextIndexName }, callback) => {
+		runCypherQuery(session, legCypherFor(KEYWORD_LEG_CYPHER, excludedSourceList), {
 			fulltextIndexName,
 			luceneQueryText: keywordQueryTextFor(queryText),
 			searchedVectorSlotPropertyName: FULLTEXT_INDEX_DECLARATION.searchedVectorSlotPropertyName,
@@ -168,14 +214,29 @@ const LEG_RUNNER_BY_NAME = Object.freeze({
 			legWindowSize: neo4j.int(legWindowSize),
 		}, (queryError, queryResult) => (queryError ? callback(`the keyword (BM25) leg failed on ${fulltextIndexName}: ${queryError}`) : callback('', queryResult.records[0].get('rowList'))));
 	},
-	vector: ({ session, queryText, embedder, legWindowSize, sourceList, vectorIndexName }, callback) => {
+	vector: ({ session, queryText, embedder, legWindowSize, sourceList, excludedSourceList, vectorIndexName }, callback) => {
 		embedQueryText(queryText, embedder, (embedError, embedding) => {
 			if (embedError) {
 				callback(embedError);
 				return;
 			}
-			runCypherQuery(session, VECTOR_LEG_CYPHER, { vectorIndexName, legWindowSize: neo4j.int(legWindowSize), embedding, sourceList }, (queryError, queryResult) =>
+			runCypherQuery(session, legCypherFor(VECTOR_LEG_CYPHER, excludedSourceList), { vectorIndexName, legWindowSize: neo4j.int(legWindowSize), embedding, sourceList }, (queryError, queryResult) =>
 				queryError ? callback(`the vector leg failed on ${vectorIndexName}: ${queryError}`) : callback('', queryResult.records[0].get('rowList')));
+		});
+	},
+	embedText: ({ session, queryText, embedder, legWindowSize, sourceList, excludedSourceList, embedTextIndexName }, callback) => {
+		if (!embedTextIndexName) {
+			callback('the embedText leg needs embedTextIndexName (resolveSearchIndexes finds it); none was given');
+			return;
+		}
+		embedQueryText(queryText, embedder, (embedError, embedding) => {
+			if (embedError) {
+				callback(embedError);
+				return;
+			}
+			const legCypherText = Array.isArray(sourceList) ? EMBED_TEXT_LEG_EXACT_CYPHER : EMBED_TEXT_LEG_INDEX_CYPHER;
+			runCypherQuery(session, legCypherFor(legCypherText, excludedSourceList), { embedTextIndexName, textWindowSize: neo4j.int(legWindowSize * EMBED_TEXT_WINDOW_FACTOR), legWindowSize: neo4j.int(legWindowSize), embedding, sourceList }, (queryError, queryResult) =>
+				queryError ? callback(`the embedText leg failed on ${embedTextIndexName}: ${queryError}`) : callback('', queryResult.records[0].get('rowList')));
 		});
 	},
 });
@@ -186,6 +247,10 @@ const runSearchLegs = (searchSpecification, callback) => {
 		callback(`hybridRetrieval.runSearchLegs: searchMode '${searchSpecification.searchMode}' is not one of ${Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME).join(', ')}`);
 		return;
 	}
+	if (!Array.isArray(searchSpecification.excludedSourceList)) {
+		callback(`hybridRetrieval.runSearchLegs: excludedSourceList must be an array (the caller's ontology scope; [] for none), got ${JSON.stringify(searchSpecification.excludedSourceList)}`);
+		return;
+	}
 	const taskList = new taskListPlus();
 	legNameList.forEach((legName) => {
 		taskList.push((args, next) => {
@@ -193,6 +258,41 @@ const runSearchLegs = (searchSpecification, callback) => {
 		});
 	});
 	pipeRunner(taskList.getList(), { legRowListByName: {} }, (err, args) => (err ? callback(err) : callback('', { legRowListByName: args.legRowListByName })));
+};
+
+const checkEmbedTextIndex = ({ session, verbName }, callback) => {
+	checkGraphEmbeddingContract({ session, verbName }, (contractError, contractVerdict) => {
+		if (contractError) {
+			callback(contractError);
+			return;
+		}
+		if (contractVerdict.refusal) {
+			callback('', { refusal: contractVerdict.refusal });
+			return;
+		}
+		readPassport({ session, verbName }, (passportError, passportRead) => {
+			if (passportError) {
+				callback(passportError);
+				return;
+			}
+			runCypherQuery(session, VECTOR_INDEX_CYPHER, {}, (indexError, indexResult) => {
+				if (indexError) {
+					callback(`listing the graph's indexes failed: ${indexError}`);
+					return;
+				}
+				const { vectorIndexNameList, graphName } = passportRead.passport;
+				const discoveredNameList = indexResult.records
+					.filter((oneRecord) => oneRecord.get('type') === 'VECTOR' && oneRecord.get('entityType') === 'NODE' && (oneRecord.get('labelsOrTypes') || []).includes(EMBED_TEXT_SLOT.label) && (oneRecord.get('properties') || []).includes(EMBED_TEXT_SLOT_PROPERTY_NAME))
+					.map((oneRecord) => oneRecord.get('name'));
+				const declaredName = `${graphName}${EMBED_TEXT_SLOT.indexNameSuffix}`;
+				if (discoveredNameList.length !== 1 || discoveredNameList[0] !== declaredName || vectorIndexNameList.indexOf(declaredName) === -1) {
+					callback('', { refusal: refusalFor(verbName, 'vectorIndexNotInPassport', `the graph's VECTOR index(es) on :${EMBED_TEXT_SLOT.label}(${EMBED_TEXT_SLOT_PROPERTY_NAME}) [${discoveredNameList.join(', ') || 'none'}] are not exactly the one the contract declares (${declaredName}) and the passport names (${vectorIndexNameList.join(', ')}) — the embedText leg cannot run on it; searchMode 'hybrid' can`, Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME)) });
+					return;
+				}
+				callback('', { embedTextIndexName: declaredName });
+			});
+		});
+	});
 };
 
 // INDEX_CHECK_BY_LEG — what each leg needs proven about the graph, and the index name it hands the leg
@@ -211,12 +311,22 @@ const INDEX_CHECK_BY_LEG = Object.freeze({
 			}
 			checkFulltextIndex({ session, verbName }, callback);
 		}),
+	embedText: checkEmbedTextIndex,
 });
 
 const resolveSearchIndexes = ({ session, verbName, searchMode }, callback) => {
 	const legNameList = searchLegListFor(searchMode);
 	if (!legNameList) {
 		callback(`hybridRetrieval.resolveSearchIndexes: searchMode '${searchMode}' is not one of ${Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME).join(', ')}`);
+		return;
+	}
+	resolveLegIndexes({ session, verbName, legNameList }, callback);
+};
+// resolveLegIndexes — the checks of the named legs (S3: the ontology rule adds a leg after the mode's own were checked)
+const resolveLegIndexes = ({ session, verbName, legNameList }, callback) => {
+	const uncheckableList = legNameList.filter((legName) => !INDEX_CHECK_BY_LEG[legName]);
+	if (uncheckableList.length) {
+		callback(`hybridRetrieval.resolveLegIndexes: no index check for leg(s) ${uncheckableList.join(', ')}`);
 		return;
 	}
 	const taskList = new taskListPlus();
@@ -249,4 +359,6 @@ const searchAndFuse = (searchSpecification, callback) => {
 
 module.exports = {
 	resolveSearchIndexes,
-	searchAndFuse, searchLegListFor, embedQueryText, escapeLuceneQueryText, keywordQueryTextFor, fuseRankedLegs, checkFulltextIndex, runSearchLegs, KEYWORD_LEG_CYPHER, VECTOR_LEG_CYPHER, FULLTEXT_INDEX_CYPHER, LUCENE_SPECIAL_CHARACTER_PATTERN };
+	resolveLegIndexes,
+	searchAndFuse, searchLegListFor, embedQueryText, escapeLuceneQueryText, keywordQueryTextFor, fuseRankedLegs, checkFulltextIndex, runSearchLegs, KEYWORD_LEG_CYPHER, VECTOR_LEG_CYPHER, FULLTEXT_INDEX_CYPHER, LUCENE_SPECIAL_CHARACTER_PATTERN,
+	LEG_RUNNER_BY_NAME, EMBED_TEXT_LEG_INDEX_CYPHER, EMBED_TEXT_LEG_EXACT_CYPHER, checkEmbedTextIndex, INDEX_CHECK_BY_LEG };

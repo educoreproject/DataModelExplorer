@@ -32,6 +32,9 @@ const {
 	SLACK_CARDABLE_ROLE_LIST,
 	cardHubSlotEdgeTypeTextFor,
 } = require('../../../../cli/lib.d/data-model-explorer/lib/toolPayloadContract');
+// ⟪EDUcoreDmeOntology finish S3⟫ an ontology standard's terms are the graph's model, not data; /dme cannot name a standard, so
+// they are always left out (after the name filter, where the rows are few: measured 0.36 s against 4.2 s before it)
+const { notOntologyNodeInStatementTextFor } = require('../../../../cli/lib.d/data-model-explorer/lib/ontologyScope');
 
 // Slack hard limits are ~3k chars per section and ~50 blocks per message;
 // these caps stay comfortably inside them.
@@ -98,6 +101,7 @@ const moduleFunction =
 						WITH n, replace(toLower($term), ' ', '') AS needle
 						WHERE needle <> '' AND replace(toLower(n.name), ' ', '') CONTAINS needle
 						  AND n.role IN $cardableRoleList
+						WITH n, needle WHERE ${notOntologyNodeInStatementTextFor('n')}
 						WITH n, needle
 						ORDER BY CASE WHEN replace(toLower(n.name), ' ', '') = needle THEN 0 ELSE 1 END,
 							size(n.name), n._source, n.name, n.stableId
@@ -120,6 +124,7 @@ const moduleFunction =
 						WITH n, replace(toLower($term), ' ', '') AS needle
 						WHERE needle <> '' AND replace(toLower(n.name), ' ', '') CONTAINS needle
 						  AND n.role IN $cardableRoleList
+						WITH n WHERE ${notOntologyNodeInStatementTextFor('n')}
 						RETURN count(n) AS totalMatchCount
 					`,
 					params: { term: String(queryParams.term || ''), cardableRoleList: SLACK_CARDABLE_ROLE_LIST },

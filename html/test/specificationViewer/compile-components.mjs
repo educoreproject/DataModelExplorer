@@ -55,6 +55,7 @@ const FILES = [
 	// the home page (what EDUcore is, the video, where to start, the contact form)
 	'pages/index.vue',
 	'pages/explore/access-guide.vue',
+	'pages/developers/index.vue',
 	'pages/privacy.vue',
 	'pages/terms.vue',
 	'components/LegalPage.vue',

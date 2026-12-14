@@ -1,0 +1,10 @@
+{
+	"_comment": "Which kind of graph the DME is serving, as DATA (odite P6, 2026-12-05). The tier is read from the PASSPORT's graphName (the graph's identity; the container name is only its address, passport-is-identity.test.js), by the FIRST row whose namePrefix it starts with, in list order (GOLD_EVAL_ before GOLD_). A graphName no row matches is REFUSED BY NAME: the service does not start serving a graph it cannot classify. tierClaimsGold says whether the name claims gold; goldCertified is true only when the name claims gold AND the graph itself holds the promotion stamp's goldEvalCheck attestation with verdict pass (writtenOnChannel promotionStamp; the stamp writes it only from a passing -goldEvalCheck log). A name is a claim; the attestation row is the evidence. tierLabel is what a person is shown.",
+	"tierRowList": [
+		{ "graphTier": "goldCandidate", "namePrefix": "GOLD_EVAL_", "tierClaimsGold": true, "tierLabel": "gold candidate" },
+		{ "graphTier": "gold", "namePrefix": "GOLD_", "tierClaimsGold": true, "tierLabel": "gold" },
+		{ "graphTier": "demo", "namePrefix": "DEMO_", "tierClaimsGold": false, "tierLabel": "demo graph" },
+		{ "graphTier": "scratch", "namePrefix": "DEV_", "tierClaimsGold": false, "tierLabel": "development graph" }
+	],
+	"goldCertificationRule": { "gate": "goldEvalCheck", "writtenOnChannel": "promotionStamp", "verdict": "pass" }
+}

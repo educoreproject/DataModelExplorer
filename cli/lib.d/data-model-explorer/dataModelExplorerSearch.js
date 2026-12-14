@@ -33,9 +33,11 @@ const { LAYER_LABEL, notLayerNodeText } = require('./lib/layerScope');
 // ⟪use-case forge Phase 5, 2026-10-30⟫ a USE-CASE node (a case, a story, a citation…) is not a data element: kept out of the
 // element lookups (a citation bears the cited element's name), and its own edges' properties are shown by explore
 const { useCaseNodeText, notUseCaseNodeText } = require('./lib/useCaseScope');
+// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard (its card's standardKind) is out of the data populations unless named
+const { resolveOntologySourceList, andNotOntologyNodeTextFor, whereNotOntologyNodeTextFor, searchExcludedSourceListFor, ontologySearchModeFor } = require('./lib/ontologyScope');
 const { NATIVE_IDENTIFIER_DECLARATION_CYPHER, nativeIdentifierDeclarationVerdictFor, nativeIdentifierPropertyNameListOf } = require('./lib/nativeIdentifier');
 // ⟪lane BM25⟫ the search's legs (keyword BM25, vector), their graph checks and their fusion: one module for both search verbs
-const { searchLegListFor, resolveSearchIndexes, searchAndFuse } = require('./lib/hybridRetrieval');
+const { searchLegListFor, resolveSearchIndexes, resolveLegIndexes, searchAndFuse } = require('./lib/hybridRetrieval');
 // W-D-1 (campaign P0, 2026-10-06): a refusal about the INPUT answers callback('', refusalFor(...)) and reaches stdout as
 // JSON with exit 0; an ERROR (the tool could not run) stays callback(errorText) -> stderr, exit 1 (supervisor ruling 1)
 const {
@@ -80,6 +82,8 @@ const {
 	SEARCH_RRF_CONSTANT,
 	SEARCH_LEG_WINDOW_SIZE,
 	SEARCH_SCORE_UNIT_BY_FIELD,
+	queryEmbeddingLegListFor,
+	searchScoreUnitByFieldFor,
 	EXPLORE_EDGE_CAP,
 	NAME_MATCH_MODE_LIST,
 	CALCULATE_OPERATION_ARITY_BY_NAME,
@@ -262,20 +266,27 @@ const RAW_CYPHER_ROW_CAP = 1000;
 //
 // TQ: "No BM25/fulltext is a bug." The forge graph now carries a fulltext index beside the vector index (graph-contract
 // §10b); lib/hybridRetrieval.js runs the legs a searchMode names and fuses them by reciprocal rank. searchMode is INPUT
-// with a declared default (VERB_FLAG_DEFAULT_BY_VERB: hybrid); keyword and vector run one leg. Every row says which leg
+// with a declared default (VERB_FLAG_DEFAULT_BY_VERB: hybrid); keyword and vector run one leg; ⟪S3⟫ hybridWithText adds the
+// embedText leg (each node's embedded texts) and embedText runs it alone. Every row says which leg
 // found it, and both legs' ranks and raw scores; the payload carries what each score is measured in.
 //
 // W-D-10 (campaign P1): a filtered search over-fetches SEARCH_OVER_FETCH_FACTOR x the page (capped) in EACH leg so a small
 // standard still fills it, and answers the §14 envelope. totalRowCount counts the distinct nodes the legs found inside
 // their windows (overFetchWindow each), the most the search can say; a short filtered page says so in shortPageNote.
 
+// ⟪S3⟫ said whenever the ontology rule ran a mode other than the one asked
+const ontologyTextLegNoteFor = ({ searchMode, searchModeRun, sourceList }) =>
+	`${sourceList.join(', ')} ${sourceList.length > 1 ? 'are ontology standards' : 'is an ontology standard'} (its card's standardKind): searchMode ${searchMode} ran as ${searchModeRun}, adding the embedText leg over its terms' embedded texts, definitions among them, so a phrase from a definition finds its term; name searchMode keyword or vector to run one leg`;
+
 // searchModeRefusalFor — '' when the mode names a leg list, else the refusal (with the valid modes)
 const searchModeRefusalFor = (verbName, searchMode) =>
-	searchLegListFor(searchMode) ? '' : refusalFor(verbName, 'invalidSearchMode', `${verbName} searchMode '${searchMode}' is not one of ${Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME).join(', ')}: hybrid fuses the keyword (BM25) and vector legs, keyword and vector run one`, Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME));
+	searchLegListFor(searchMode) ? '' : refusalFor(verbName, 'invalidSearchMode', `${verbName} searchMode '${searchMode}' is not one of ${Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME).join(', ')}: hybrid fuses the keyword (BM25) and vector legs, keyword and vector run one; hybridWithText adds the embedText leg (each node's embedded texts, definitions among them), embedText runs it alone`, Object.keys(SEARCH_MODE_LEG_LIST_BY_NAME));
 
-// the vector leg cannot run without the query embedder; a keyword-only search needs none
-const embedderErrorFor = (searchMode, config) =>
-	searchLegListFor(searchMode).includes('vector') && !config.embedder ? 'No embedder configured — the vector leg cannot run. Check voyageApiKey in dataModelExplorerSearch.ini (searchMode keyword needs none).' : '';
+// a leg that embeds the query (vector, embedText) cannot run without the query embedder; a keyword-only search needs none
+const embedderErrorFor = (searchMode, config) => {
+	const embeddingLegList = queryEmbeddingLegListFor(searchLegListFor(searchMode));
+	return embeddingLegList.length && !config.embedder ? `No embedder configured — the ${embeddingLegList.join(' and ')} leg${embeddingLegList.length > 1 ? 's' : ''} cannot run. Check voyageApiKey in dataModelExplorerSearch.ini (searchMode keyword needs none).` : '';
+};
 
 const searchAllStandards = (session, query, config, params, callback) => {
 	const emptyQueryRefusal = emptyArgumentRefusal(query, '-search'); // L8
@@ -303,6 +314,29 @@ const searchAllStandards = (session, query, config, params, callback) => {
 		}
 		resolveStandardFilter(session, 'search', params.standard, (filterError, standardFilter) => (filterError ? next(filterError, args) : next('', { ...args, standardFilter })));
 	});
+	// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard is searched only when named in standard
+	taskList.push((args, next) => {
+		if (args.searchIndexes.refusal || args.standardFilter.refusal) {
+			next('', args);
+			return;
+		}
+		resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList'));
+	});
+	// ⟪EDUcoreDmeOntology finish, S3⟫ a search naming only ontology standards in the default mode also runs the embedText leg
+	// (ontologyScopeRule.json); the added leg's index is checked here, the mode's own legs were checked above
+	taskList.push((args, next) => {
+		if (args.searchIndexes.refusal || args.standardFilter.refusal) {
+			next('', args);
+			return;
+		}
+		const searchModeRun = ontologySearchModeFor({ searchMode: params.searchMode, namedSourceList: args.standardFilter.sourceList, ontologySourceList: args.ontologySourceList });
+		const addedLegNameList = searchLegListFor(searchModeRun).filter((legName) => !searchLegListFor(params.searchMode).includes(legName));
+		if (!addedLegNameList.length) {
+			next('', { ...args, searchModeRun });
+			return;
+		}
+		resolveLegIndexes({ session, verbName: 'search', legNameList: addedLegNameList }, (indexError, addedIndexes) => (indexError ? next(indexError, args) : next('', { ...args, searchModeRun, searchIndexes: { ...args.searchIndexes, ...addedIndexes } })));
+	});
 	taskList.push((args, next) => {
 		if (args.searchIndexes.refusal || args.standardFilter.refusal) {
 			next('', args);
@@ -310,7 +344,8 @@ const searchAllStandards = (session, query, config, params, callback) => {
 		}
 		const { sourceList } = args.standardFilter;
 		const overFetchWindow = sourceList ? Math.min(SEARCH_PAGE_SIZE * SEARCH_OVER_FETCH_FACTOR, SEARCH_OVER_FETCH_CAP) : SEARCH_LEG_WINDOW_SIZE;
-		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: overFetchWindow, sourceList, vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName }, (searchError, searchResult) =>
+		const excludedSourceList = searchExcludedSourceListFor({ namedSourceList: sourceList, ontologySourceList: args.ontologySourceList });
+		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: args.searchModeRun, legWindowSize: overFetchWindow, sourceList, excludedSourceList, vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName, embedTextIndexName: args.searchIndexes.embedTextIndexName }, (searchError, searchResult) =>
 			searchError ? next(searchError, args) : next('', { ...args, overFetchWindow, searchResult }));
 	});
 
@@ -338,9 +373,10 @@ const searchAllStandards = (session, query, config, params, callback) => {
 			searchMode: params.searchMode,
 			legHitCountByName,
 			rrfConstant: SEARCH_RRF_CONSTANT,
-			scoreUnitByField: SEARCH_SCORE_UNIT_BY_FIELD,
+			scoreUnitByField: searchScoreUnitByFieldFor(Object.keys(legHitCountByName)),
 			overFetchWindow: args.overFetchWindow,
 			...familyExpansionFieldsFor(args.standardFilter),
+			...(args.searchModeRun !== params.searchMode ? { searchModeRun: args.searchModeRun, ontologyTextLegNote: ontologyTextLegNoteFor({ searchMode: params.searchMode, searchModeRun: args.searchModeRun, sourceList }) } : {}),
 		};
 		if (sourceList && resultList.length < SEARCH_PAGE_SIZE) {
 			searchPayload.shortPageNote = `only ${resultList.length} of the nodes the search legs found within their ${args.overFetchWindow}-node windows belong to ${sourceList.join(', ')}; the page is short, not the standard`;
@@ -525,7 +561,8 @@ const instanceContextSegmentListOf = (nodeVariable) => `CASE ${INSTANCE_CONTEXT_
 	`WHEN ${nodeVariable}.${pathFieldName} IS NOT NULL THEN split(${nodeVariable}.${pathFieldName}, '/')[${leadingSegmentDropCount}..-1]`).join(' ')} ELSE [] END`;
 const instanceContextPathPredicateFor = (nodeVariable) =>
 	`(${nodeVariable}.role = 'DmeInstance' AND any(contextSegment IN ${instanceContextSegmentListOf(nodeVariable)} WHERE toLower(contextSegment) CONTAINS toLower($name)))`;
-const findMappingsMatchPredicateFor = (nodeVariable, identifierFieldList) => `(${notLayerNodeText(nodeVariable)} AND ${notUseCaseNodeText(nodeVariable)} AND (${findMappingsNameOrIdentifierPredicateFor(nodeVariable, identifierFieldList)} OR ${instanceContextPathPredicateFor(nodeVariable)}))`;
+// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard's names are out of the scan (empty text when the graph holds none)
+const findMappingsMatchPredicateFor = (nodeVariable, identifierFieldList, ontologySourceList) => `(${notLayerNodeText(nodeVariable)} AND ${notUseCaseNodeText(nodeVariable)}${andNotOntologyNodeTextFor(nodeVariable, ontologySourceList)} AND (${findMappingsNameOrIdentifierPredicateFor(nodeVariable, identifierFieldList)} OR ${instanceContextPathPredicateFor(nodeVariable)}))`;
 
 // ⟪standardsQueryService P1.1⟫ AN EXACT STABLEID NEEDS NO SCAN. The predicate above reads every node, 8 to 10 s a time on the demo server's vCPU and three times a call (CPU-bound, measured: no disk reads
 // during a scan). An input carrying '/' that IS a stableId answers by the index instead: a context segment cannot hold a '/', and on this graph no name or other identifier holds such a stableId
@@ -534,8 +571,8 @@ const findMappingsMatchPredicateFor = (nodeVariable, identifierFieldList) => `($
 // list follow the order the PLAN delivers nodes in, stated nowhere. Tried, and 'race' and 'name' changed bytes: IN with an index, ORDER BY id(n), and IN with USING SCAN. So only the exact form changes plan.
 const EXACT_STABLE_ID_MARK = '/';
 const matchedNodeByStableIdPredicateFor = (nodeVariable) => `${nodeVariable}.stableId IN $matchedStableIdList`;
-const scanForMatchedNodes = (session, nameOrId, identifierFieldList, callback) => {
-	runCypherQuery(session, `MATCH (n:ForgedNode) WHERE ${findMappingsMatchPredicateFor('n', identifierFieldList)}
+const scanForMatchedNodes = (session, nameOrId, identifierFieldList, ontologySourceList, callback) => {
+	runCypherQuery(session, `MATCH (n:ForgedNode) WHERE ${findMappingsMatchPredicateFor('n', identifierFieldList, ontologySourceList)}
 		RETURN count(n) AS matchedNodeCount, count(CASE WHEN ${findMappingsNameOrIdentifierPredicateFor('n', identifierFieldList)} THEN null ELSE 1 END) AS instancePathMatchedNodeCount, collect(n.stableId) AS matchedStableIdList`,
 		{ name: nameOrId }, (scanError, scanResult) => {
 			if (scanError) {
@@ -552,13 +589,13 @@ const scanForMatchedNodes = (session, nameOrId, identifierFieldList, callback) =
 };
 // admitScan, when given (the standards query core), is asked before a scan and may refuse it: an exact element never scans, so it never counts against the core's cap on scans.
 const SCAN_NOT_ADMITTED_TEXT = 'scanNotAdmitted';
-const resolveMatchedNodes = (session, nameOrId, identifierFieldList, admitScan, callback) => {
+const resolveMatchedNodes = (session, nameOrId, identifierFieldList, ontologySourceList, admitScan, callback) => {
 	const scanIfAdmitted = () => {
 		if (admitScan && !admitScan()) {
 			callback(SCAN_NOT_ADMITTED_TEXT);
 			return;
 		}
-		scanForMatchedNodes(session, nameOrId, identifierFieldList, callback);
+		scanForMatchedNodes(session, nameOrId, identifierFieldList, ontologySourceList, callback);
 	};
 	const isEdcUriInput = EDC_URI_INPUT_PREFIX_LIST.some((onePrefix) => nameOrId.startsWith(onePrefix));
 	if (!isEdcUriInput && !nameOrId.includes(EXACT_STABLE_ID_MARK)) {
@@ -604,7 +641,8 @@ const findMappings = (session, nameOrId, reportMatchedStableIdList, admitScan, c
 		}
 		next('', { ...args, identifierFieldList: findMappingsIdentifierFieldListFor(verdict.declarationList) });
 	}));
-	taskList.push((args, next) => resolveMatchedNodes(session, nameOrId, args.identifierFieldList, admitScan, (resolveError, matched) => {
+	taskList.push((args, next) => resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList')));
+	taskList.push((args, next) => resolveMatchedNodes(session, nameOrId, args.identifierFieldList, args.ontologySourceList, admitScan, (resolveError, matched) => {
 		if (resolveError) {
 			next(resolveError, args);
 			return;
@@ -614,7 +652,7 @@ const findMappings = (session, nameOrId, reportMatchedStableIdList, admitScan, c
 		}
 		next('', {
 			...args,
-			matchPredicateFor: matched.isExactStableId ? matchedNodeByStableIdPredicateFor : (nodeVariable) => findMappingsMatchPredicateFor(nodeVariable, args.identifierFieldList),
+			matchPredicateFor: matched.isExactStableId ? matchedNodeByStableIdPredicateFor : (nodeVariable) => findMappingsMatchPredicateFor(nodeVariable, args.identifierFieldList, args.ontologySourceList),
 			matchQueryParameters: matched.isExactStableId ? { matchedStableIdList: matched.matchedStableIdList } : { name: nameOrId },
 			matchedNodeCount: matched.matchedNodeCount,
 			instancePathMatchedNodeCount: matched.instancePathMatchedNodeCount,
@@ -1138,9 +1176,11 @@ const compareCodesets = (session, name, reportRowStableIdList, callback) => {
 	}
 	const taskList = new taskListPlus();
 	taskList.push((args, next) => resolveHubList(session, mergeArgs(args, next, 'hubInventory')));
+	// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard's option sets are out of all four name scans below
+	taskList.push((args, next) => resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList')));
 	taskList.push((args, next) => runCypherQuery(session, `
 		MATCH (os:ForgedNode {role: 'DmeOptionSet'})
-		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList
+		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList${andNotOntologyNodeTextFor('os', args.ontologySourceList)}
 		RETURN count(os) AS matchedOptionSetCount
 	`, { name, hubSourceList: hubSourceListOf(args.hubInventory.hubList) }, (err, countResult) => {
 		if (err) {
@@ -1158,7 +1198,7 @@ const compareCodesets = (session, name, reportRowStableIdList, callback) => {
 	}));
 	taskList.push((args, next) => runCypherQuery(session, `
 		MATCH (os:ForgedNode {role: 'DmeOptionSet'})
-		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList
+		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList${andNotOntologyNodeTextFor('os', args.ontologySourceList)}
 		MATCH (os)-[:HAS_VALUE]->(v:ForgedNode {role: 'DmeOptionValue'})-[m:${MATCH_EDGE_PATTERN}]->(card:HubReference)
 		WHERE ${valueCardPredicateTextFor('card')}
 		RETURN count(m) AS valueTierJudgmentCount
@@ -1180,7 +1220,7 @@ const compareCodesets = (session, name, reportRowStableIdList, callback) => {
 	}));
 	taskList.push((args, next) => runCypherQuery(session, `
 		MATCH (os:ForgedNode {role: 'DmeOptionSet'})
-		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList
+		WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList${andNotOntologyNodeTextFor('os', args.ontologySourceList)}
 		MATCH (os)-[:HAS_VALUE]->(:ForgedNode {role: 'DmeOptionValue'})-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)
 		WHERE ${declaredNodeIdentityPredicateTextFor('declaredEdge', 'declaredTarget')}
 		RETURN count(declaredEdge) AS declaredValueCorrespondenceCount
@@ -1205,7 +1245,7 @@ const compareCodesets = (session, name, reportRowStableIdList, callback) => {
 		const valueSlotEdgeTypeText = hubValueSlotEdgeTypeListOf(args.hubInventory.hubList).join('|');
 		runCypherQuery(session, `
 			MATCH (os:ForgedNode {role: 'DmeOptionSet'})
-			WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList
+			WHERE toLower(os.name) CONTAINS toLower($name) AND NOT os._source IN $hubSourceList${andNotOntologyNodeTextFor('os', args.ontologySourceList)}
 			MATCH (os)-[:HAS_VALUE]->(v:ForgedNode {role: 'DmeOptionValue'})
 			OPTIONAL MATCH (v)-[m:${MATCH_EDGE_PATTERN}]->(hub:HubReference)
 			WHERE ${valueCardPredicateTextFor('hub')}
@@ -1331,15 +1371,16 @@ const unmappedFields = (session, params, callback) => {
 			callback('', standardFilter.refusal);
 			return;
 		}
-		resolveHubList(session, (hubError, hubInventory) => {
-			if (hubError) {
-				callback(hubError);
+		resolveHubList(session, (hubError, hubInventory) => resolveOntologySourceList(session, (ontologyError, ontologySourceList) => {
+			if (hubError || ontologyError) {
+				callback(hubError || ontologyError);
 				return;
 			}
 			const hubSourceList = hubSourceListOf(hubInventory.hubList);
+			// a named standard is listed whatever its kind; with none named, an ontology standard is not data awaiting mapping
 			runCypherQuery(session, `
 				MATCH (f:ForgedNode {role: 'DmeProperty'})
-				WHERE ($sourceList IS NULL OR f._source IN $sourceList)
+				WHERE ($sourceList IS NULL OR f._source IN $sourceList)${andNotOntologyNodeTextFor('f', searchExcludedSourceListFor({ namedSourceList: standardFilter.sourceList, ontologySourceList }))}
 				  AND ${hubPolicyPropertyFilter()}
 				  // ANY edge into a HubReference counts (only match edges point at hubs), so an element mapped by a
 				  // relation type this reader does not know is never reported as unmapped
@@ -1375,7 +1416,7 @@ const unmappedFields = (session, params, callback) => {
 					hubStandardList: hubSourceList,
 				});
 			});
-		});
+		}));
 	});
 };
 
@@ -1423,8 +1464,11 @@ const getStats = (session, callback) => {
 	// its mapping lives on one of its HAS_INSTANCE instances (the bridges fan verdicts out there).
 	// W-D-9 (A10 excludeHub): the hub's own properties are counted apart, never in the denominator.
 	taskList.push((args, next) => resolveHubList(session, mergeArgs(args, next, 'hubInventory')));
+	// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ an ontology standard's properties are a model of the graph, not data awaiting mapping:
+	// they are out of the coverage figure (bySource and byRole above still count its nodes)
+	taskList.push((args, next) => resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList')));
 	taskList.push((args, next) => runCypherQuery(session, `
-		MATCH (f:ForgedNode {role: 'DmeProperty'})
+		MATCH (f:ForgedNode {role: 'DmeProperty'})${whereNotOntologyNodeTextFor('f', args.ontologySourceList)}
 		WITH f, f._source IN $hubSourceList AS isHubProperty,
 		     ((f)-->(:HubReference) OR (f)-[:HAS_INSTANCE]->(:ForgedNode)-->(:HubReference)) AS isMapped,
 		     EXISTS { MATCH (f)-[:HAS_INSTANCE*0..1]->(:ForgedNode)-[declaredEdge:${DECLARED_CORRESPONDENCE_EDGE_TYPE}]->(declaredTarget:ForgedNode)
@@ -2092,12 +2136,20 @@ const graphRetriever = (session, query, config, params, callback) => {
 		}
 		resolveHubList(session, mergeArgs(args, next, 'hubInventory'));
 	});
+	// ⟪EDUcoreDmeOntology finish, S2 (c)⟫ graphRetriever names no standard, so an ontology standard is never among its seeds
 	taskList.push((args, next) => {
 		if (args.searchIndexes.refusal) {
 			next('', args);
 			return;
 		}
-		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: Math.max(SEARCH_LEG_WINDOW_SIZE, limitNumber), sourceList: null, vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName }, (searchError, searchResult) =>
+		resolveOntologySourceList(session, mergeArgs(args, next, 'ontologySourceList'));
+	});
+	taskList.push((args, next) => {
+		if (args.searchIndexes.refusal) {
+			next('', args);
+			return;
+		}
+		searchAndFuse({ session, queryText: query, embedder: config.embedder, searchMode: params.searchMode, legWindowSize: Math.max(SEARCH_LEG_WINDOW_SIZE, limitNumber), sourceList: null, excludedSourceList: searchExcludedSourceListFor({ namedSourceList: null, ontologySourceList: args.ontologySourceList }), vectorIndexName: args.searchIndexes.vectorIndexName, fulltextIndexName: args.searchIndexes.fulltextIndexName, embedTextIndexName: args.searchIndexes.embedTextIndexName }, (searchError, searchResult) =>
 			searchError ? next(searchError, args) : next('', { ...args, searchResult }));
 	});
 	taskList.push((args, next) => {
@@ -2118,7 +2170,7 @@ const graphRetriever = (session, query, config, params, callback) => {
 			callback('', args.searchIndexes.refusal);
 			return;
 		}
-		callback('', { ...args.retrievedResult, searchMode: params.searchMode, legHitCountByName: args.searchResult.legHitCountByName, rrfConstant: SEARCH_RRF_CONSTANT, scoreUnitByField: SEARCH_SCORE_UNIT_BY_FIELD });
+		callback('', { ...args.retrievedResult, searchMode: params.searchMode, legHitCountByName: args.searchResult.legHitCountByName, rrfConstant: SEARCH_RRF_CONSTANT, scoreUnitByField: searchScoreUnitByFieldFor(Object.keys(args.searchResult.legHitCountByName)) });
 	});
 };
 
@@ -2264,7 +2316,14 @@ const findMappingsMatchedNodeList = (session, nameOrId, admitScan, callback) => 
 			callback(verdict.reason);
 			return;
 		}
-		resolveMatchedNodes(session, nameOrId, findMappingsIdentifierFieldListFor(verdict.declarationList), admitScan, (resolveError, matched) => (resolveError ? callback(resolveError) : findMappingsMatchedNodeDetailList(session, matched.matchedStableIdList, callback)));
+		// the same scan as the verb's, so the same ontology scope (S2 c): the pair operation and findMappings never disagree on what a name matched
+		resolveOntologySourceList(session, (ontologyError, ontologySourceList) => {
+			if (ontologyError) {
+				callback(ontologyError);
+				return;
+			}
+			resolveMatchedNodes(session, nameOrId, findMappingsIdentifierFieldListFor(verdict.declarationList), ontologySourceList, admitScan, (resolveError, matched) => (resolveError ? callback(resolveError) : findMappingsMatchedNodeDetailList(session, matched.matchedStableIdList, callback)));
+		});
 	});
 };
 

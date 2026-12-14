@@ -37,6 +37,8 @@ const stubNeo4jDbFor = (liveMatchBasisList) => {
 		{ queryFragment: 'DISTINCT n.role', records: [{ role: 'DmeProperty' }] },
 		{ queryFragment: 'DISTINCT n._source', records: [{ source: 'CEDS' }] },
 		{ queryFragment: 'MATCH (h:HubDefinition)', records: [{ hubName: 'CEDS', hubSource: 'CEDS', hubVersion: '14.0.0.0', canonicalKeyName: 'CEDS Global ID' }] },
+		// ⟪S3⟫ the standard cards (schema-provider reads them for the ontology passage); no ontology card here
+		{ queryFragment: 'MATCH (card:StandardDefinition)', records: [{ sourceKey: 'CEDS', standardKind: 'dataStandard' }] },
 		{ queryFragment: 'AS matchBasis', records: liveMatchBasisList.map((matchBasis) => ({ matchBasis })) },
 	];
 	return {
@@ -71,7 +73,14 @@ schemaProvider({ neo4jDb: stubNeo4jDbFor(['declared', 'derived']) })((err, schem
 		assert('3. a live value with no registered sentence is refused by name', typeof unknownErr === 'string' && unknownErr.includes('zzUnknownBasis'), unknownErr || 'no error');
 		schemaProvider({ neo4jDb: stubNeo4jDbFor([]) })((noneErr, noneText) => {
 			assert(`4. a graph with no matchBasis says so (${noneErr || 'no error'})`, !noneErr && /none recorded in this graph/.test(matchBasisLineOf(noneText)), matchBasisLineOf(noneText));
-			finish();
+			// ⟪EDUcoreDmeOntology finish, S2⟫ DEMO_currentAll_261206 carries 'declaredNodeIdentity' (the declared node identities);
+			// without a sentence getSchema refused on that graph for every client
+			schemaProvider({ neo4jDb: stubNeo4jDbFor(['declared', 'declaredNodeIdentity', 'derived']) })((identityErr, identityText) => {
+				const identityLine = matchBasisLineOf(identityText);
+				assert(`5. the live value \`declaredNodeIdentity\` renders (${identityErr || 'no error'})`, !identityErr, identityErr);
+				assert('   and has its sentence: the publisher declares its term AS the hub\'s own node, never a judgment', /`declaredNodeIdentity` — [^;]*owl:sameAs/.test(identityLine) && /`declaredNodeIdentity` — [^;]*never a judgment/.test(identityLine), identityLine);
+				finish();
+			});
 		});
 	});
 });

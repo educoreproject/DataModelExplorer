@@ -67,6 +67,31 @@ const showAdminLink = computed(() => mayUseAnyAdminTool(LoginStore.loggedInUser?
 				title="Standards"
 				data-testid="menu-standards"
 			/>
+			<!-- the MCP Access Guide is for anyone connecting their AI assistant, so it sits in Explore, not Developer Resources (BD 2026-12-05) -->
+			<v-list-item
+				to="/explore/access-guide"
+				prepend-icon="mdi-compass-outline"
+				title="MCP Access Guide"
+			/>
+			<v-list-item
+				to="/explore/implementation-burden"
+				prepend-icon="mdi-speedometer-medium"
+				title="Impl. Burden"
+			/>
+		</v-list>
+
+		<v-divider />
+
+		<!-- Developer Resources (public): building on EDUcore — the federated hub approach, MCP setup, apps built on the graph; and the developer
+		     tools Meanings and Rosetta, gathered here to keep the sidebar short (BD 2026-12-05). Their routes stay under /explore. -->
+		<v-list density="compact" nav role="navigation" aria-label="Developer Resources">
+			<v-list-subheader>Developer Resources</v-list-subheader>
+			<v-list-item
+				to="/developers"
+				prepend-icon="mdi-code-braces"
+				title="Build on EDUcore"
+				data-testid="menu-developers"
+			/>
 			<!-- ⟪meaningsExplorer⟫ the hub cards as the subject: each meaning, what it names and every element that expresses it -->
 			<v-list-item
 				to="/explore/meanings"
@@ -78,16 +103,6 @@ const showAdminLink = computed(() => mayUseAnyAdminTool(LoginStore.loggedInUser?
 				to="/explore/rosetta"
 				prepend-icon="mdi-translate"
 				title="Rosetta"
-			/>
-			<v-list-item
-				to="/explore/access-guide"
-				prepend-icon="mdi-compass-outline"
-				title="MCP Access Guide"
-			/>
-			<v-list-item
-				to="/explore/implementation-burden"
-				prepend-icon="mdi-speedometer-medium"
-				title="Impl. Burden"
 			/>
 		</v-list>
 

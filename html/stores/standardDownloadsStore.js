@@ -22,6 +22,7 @@ const standardDownloadsStoreInitObject = {
 	manifest: null,
 	manifestLoading: false,
 	statusMsg: '',
+	manifestUnpublished: false,
 	downloadingDownloadId: '',
 	downloadStatusMsg: '',
 	lastSavedDownloadId: '',
@@ -44,6 +45,12 @@ const refusalTextOf = async (error, operationName) => {
 	if (responseData instanceof Blob) return (await responseData.text()) || error.message;
 	return error.message || `the ${operationName} request failed`;
 };
+
+// ⟪odite P6, 2026-12-06⟫ a refusal whose name is listed here means the graph has no downloads published yet: a state, not a
+// fault, so it sets manifestUnpublished and leaves statusMsg empty, and the page and the explorer say so as a plain notice.
+// Every other refusal stays an error. A refusal's text begins with its name and a colon (refusalOf on the server).
+export const UNPUBLISHED_REFUSAL_NAME_LIST = Object.freeze(['downloadsAbsentForGolden']);
+export const refusalNameOf = (refusalText) => String(refusalText).split(':')[0].trim();
 
 const sha256HexOf = async (arrayBuffer) => {
 	const digestBuffer = await crypto.subtle.digest('SHA-256', arrayBuffer);
@@ -72,6 +79,7 @@ export const useStandardDownloadsStore = defineStore('standardDownloadsStore', {
 			const loginStore = useLoginStore();
 			this.manifestLoading = true;
 			this.statusMsg = '';
+			this.manifestUnpublished = false;
 			try {
 				const response = await axios.post(MANIFEST_URL, {}, { headers: { ...authHeadersOf(loginStore), 'Content-Type': 'application/json' } });
 				const manifest = Array.isArray(response.data) ? response.data[0] : null;
@@ -84,7 +92,12 @@ export const useStandardDownloadsStore = defineStore('standardDownloadsStore', {
 				return true;
 			} catch (error) {
 				this.manifest = null;
-				this.statusMsg = await refusalTextOf(error, 'downloads manifest');
+				const manifestRefusalText = await refusalTextOf(error, 'downloads manifest');
+				if (UNPUBLISHED_REFUSAL_NAME_LIST.includes(refusalNameOf(manifestRefusalText))) {
+					this.manifestUnpublished = true;
+					return false;
+				}
+				this.statusMsg = manifestRefusalText;
 				return false;
 			} finally {
 				this.manifestLoading = false;

@@ -142,7 +142,7 @@ const createStandardsQueryCore = ({ registry, limitConfigValues, doorLimitValues
 			}
 			serviceFacts = gateResult.serviceFacts;
 			unavailableReason = '';
-			xLog.status(`${moduleName}: URI promise proved for manifest ${serviceFacts.manifestLabel} (${serviceFacts.passport.manifestRefId}) on graph ${serviceFacts.passport.graphName}: ${serviceFacts.resolvedUriCount} URIs resolved`);
+			xLog.status(`${moduleName}: URI promise proved for manifest ${serviceFacts.manifestLabel} (${serviceFacts.passport.manifestRefId}) on graph ${serviceFacts.passport.graphName} (${serviceFacts.graphTierFacts.tierLabel}, ${serviceFacts.graphTierFacts.goldCertified ? 'gold-certified' : 'NOT gold-certified'}): ${serviceFacts.resolvedUriCount} URIs resolved`);
 		});
 	};
 
@@ -159,9 +159,11 @@ const createStandardsQueryCore = ({ registry, limitConfigValues, doorLimitValues
 		if (!serviceFacts) {
 			return undefined;
 		}
-		const { passport, manifestLabel, manifestUri, manifestByContentUri, uriMinter } = serviceFacts;
+		const { passport, graphTierFacts, manifestLabel, manifestUri, manifestByContentUri, uriMinter } = serviceFacts;
 		return {
 			graphName: passport.graphName,
+			graphTier: graphTierFacts.graphTier, // ⟪odite P6⟫ the kind of graph, and whether the graph carries its gold certification (graphTier.js)
+			goldCertified: graphTierFacts.goldCertified,
 			manifestRefId: passport.manifestRefId,
 			manifestLabel,
 			manifest: manifestUri,

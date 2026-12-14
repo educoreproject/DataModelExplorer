@@ -1,0 +1,8 @@
+{
+	"ANNOTATION": "Settings of the WebSocket connection gate (lib/ws-connection-gate.js, lib/ws-ticket-store.js, lib/ws-service-door.js). Security parameters, not instance settings: every instance uses the same. The service door's own path, key and limits are instance settings in startApiServer.ini [askMiloServiceDoor].",
+	"ticketLifetimeSeconds": 60,
+	"pruneAtTicketCount": 5000,
+	"ticketQueryParameterName": "ticket",
+	"serviceKeyHeaderName": "x-educore-service-key",
+	"explorerWebSocketPath": "/ws/explorer"
+}

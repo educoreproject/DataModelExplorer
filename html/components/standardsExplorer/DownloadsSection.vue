@@ -47,6 +47,7 @@ const familyLinkTarget = computed(() => ({ path: '/explore/standards/downloads',
 		</template>
 		<template v-else>
 			<p v-if="downloadsStore.manifestLoading" class="downloads-section-note">{{ downloadsWords.loadingText }}</p>
+			<p v-else-if="downloadsStore.manifestUnpublished" class="downloads-section-note" data-testid="downloads-section-unpublished">{{ downloadsWords.unpublishedText }}</p>
 			<p v-else-if="downloadsStore.statusMsg" class="downloads-section-error" data-testid="downloads-section-error">{{ wordingOf(downloadsWords.unreadTemplate, { statusMsg: downloadsStore.statusMsg }) }}</p>
 			<template v-else>
 				<div v-for="oneStandard in standardDownloadList" :key="oneStandard.standardKey" class="downloads-section-standard" :data-testid="`downloads-standard-${oneStandard.standardKey}`">

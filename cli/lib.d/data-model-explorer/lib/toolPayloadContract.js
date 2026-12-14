@@ -338,13 +338,28 @@ const SEARCH_OVER_FETCH_CAP = 1000;
 // fuses them by reciprocal rank (fusedScore = sum of 1 / (SEARCH_RRF_CONSTANT + rank)). An unfiltered search lets each leg
 // rank SEARCH_LEG_WINDOW_SIZE nodes before fusing, so a node one leg ranks well and the other ranks just below the page is
 // still fused; a filtered search uses the over-fetch window above for each leg. Measured: DEVLOG-BM25 (benchmark).
+// ⟪EDUcoreDmeOntology finish, S3⟫ hybridWithText adds the embedText leg (each node's embedded texts, its definition among
+// them, returning the node a text describes); embedText runs it alone. The three first modes are unchanged.
 const SEARCH_MODE_LEG_LIST_BY_NAME = Object.freeze({
 	hybrid: Object.freeze(['keyword', 'vector']),
 	keyword: Object.freeze(['keyword']),
 	vector: Object.freeze(['vector']),
+	hybridWithText: Object.freeze(['keyword', 'vector', 'embedText']),
+	embedText: Object.freeze(['embedText']),
 });
+// which legs embed the query (and so need the query embedder); every leg a mode names has a row
+const SEARCH_LEG_NEEDS_QUERY_EMBEDDING_BY_NAME = Object.freeze({ keyword: false, vector: true, embedText: true });
+const queryEmbeddingLegListFor = (legNameList) => legNameList.filter((legName) => SEARCH_LEG_NEEDS_QUERY_EMBEDDING_BY_NAME[legName]);
 const SEARCH_RRF_CONSTANT = 60;
 const SEARCH_LEG_WINDOW_SIZE = 100;
+// ⟪EDUcoreDmeOntology finish, S3⟫ the embedText leg ranks DmeEmbedText nodes and returns the ForgedNode each describes (a
+// text describes 1.5 nodes on average, a node has 2.2 texts). Unfiltered, it asks the text index for
+// EMBED_TEXT_WINDOW_FACTOR x the node window, so that after a node's texts collapse to its best one and the layer and
+// excluded standards drop out, the node window is still full: measured on both S3 graphs (40 queries each, ontology
+// excluded), a text window of 100 left fewer than 100 nodes in 6 and 7 queries (minimum 82); 200 never did (minimum 192).
+// A search that NAMES its standards does not use the index at all (lib/hybridRetrieval.js): it scores every text of
+// those standards' nodes, so no window can lose a small standard to the post-top-k filter.
+const EMBED_TEXT_WINDOW_FACTOR = 2;
 // what each score on a search row is measured in, said once and carried in every search payload
 const SEARCH_SCORE_UNIT_BY_FIELD = Object.freeze({
 	fusedScore: `reciprocal rank fusion: the sum, over the legs that found the node, of 1 / (${SEARCH_RRF_CONSTANT} + rank); comparable only within one result`,
@@ -354,6 +369,13 @@ const SEARCH_SCORE_UNIT_BY_FIELD = Object.freeze({
 	vectorScore: 'cosine similarity as Neo4j reports it, (1 + cosine) / 2 in [0, 1]; null when the vector leg did not find the node',
 	foundByLegList: "the legs that found the node: 'keyword', 'vector' or both",
 });
+// ⟪S3⟫ carried only when the embedText leg ran, so a search that did not run it answers exactly as before
+const EMBED_TEXT_SCORE_UNIT_BY_FIELD = Object.freeze({
+	foundByLegList: "the legs that found the node: any of 'embedText', 'keyword' and 'vector'",
+	embedTextRank: "1-based rank in the embedText leg (the node's best-matching embedded text: its name, description or definition, each embedded on its own) after the standard filter; null when that leg did not find the node",
+	embedTextScore: "cosine similarity of the node's best-matching text as Neo4j reports it, (1 + cosine) / 2 in [0, 1]; null when the embedText leg did not find the node",
+});
+const searchScoreUnitByFieldFor = (legNameList) => (legNameList.includes('embedText') ? Object.freeze({ ...SEARCH_SCORE_UNIT_BY_FIELD, ...EMBED_TEXT_SCORE_UNIT_BY_FIELD }) : SEARCH_SCORE_UNIT_BY_FIELD);
 
 // ⟪lane GREP, 2026-10-11⟫ dme_grep — finds an element by the SHAPE of its name (or description), never by meaning. Two modes:
 //   regex: a JavaScript regular expression, matched ANYWHERE in the field (grep semantics; anchor with ^ and $), every content
@@ -517,8 +539,13 @@ module.exports = Object.freeze({
 	SEARCH_OVER_FETCH_CAP,
 	SEARCH_MODE_LEG_LIST_BY_NAME,
 	SEARCH_RRF_CONSTANT,
+	EMBED_TEXT_WINDOW_FACTOR,
 	SEARCH_LEG_WINDOW_SIZE,
 	SEARCH_SCORE_UNIT_BY_FIELD,
+	SEARCH_LEG_NEEDS_QUERY_EMBEDDING_BY_NAME,
+	queryEmbeddingLegListFor,
+	EMBED_TEXT_SCORE_UNIT_BY_FIELD,
+	searchScoreUnitByFieldFor,
 	EXPLORE_ENTRY_IDENTITY_FIELD,
 	EXPLORE_EDGE_CAP,
 	NAME_MATCH_MODE_LIST,

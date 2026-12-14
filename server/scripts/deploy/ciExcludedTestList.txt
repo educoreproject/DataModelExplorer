@@ -8,7 +8,11 @@
 # The gate prints any listed test that starts passing, so this list can shrink.
 cli/lib.d/data-model-explorer/test/apoc-text-allowlist-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/data-model-explorer/test/compare-codesets-contract.test.js	needs a graph container (Neo4j / docker), not on GitHub
+cli/lib.d/data-model-explorer/test/contract-carry-both-graphs-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
+cli/lib.d/data-model-explorer/test/describe-graph-meaning-wording-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/data-model-explorer/test/describe-graph-standards.test.js	needs a graph container (Neo4j / docker), not on GitHub
+cli/lib.d/data-model-explorer/test/embed-text-leg-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
+cli/lib.d/data-model-explorer/test/embed-text-search-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/data-model-explorer/test/explore-contract.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/data-model-explorer/test/find-mappings-count-units.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/data-model-explorer/test/find-mappings-distinct-rows.test.js	needs a graph container (Neo4j / docker), not on GitHub
@@ -25,6 +29,8 @@ cli/lib.d/data-model-explorer/test/hybrid-search-live.test.js	needs a graph cont
 cli/lib.d/data-model-explorer/test/layer-scope-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/data-model-explorer/test/list-standards-contract.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/data-model-explorer/test/match-edge-confidence-reads.test.js	needs a graph container (Neo4j / docker), not on GitHub
+cli/lib.d/data-model-explorer/test/ontology-definition-phrase-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
+cli/lib.d/data-model-explorer/test/ontology-scope-callers-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/data-model-explorer/test/prompt-structure-claims.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/data-model-explorer/test/provider-input-contract.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/data-model-explorer/test/provider-standard-tools.test.js	needs a graph container (Neo4j / docker), not on GitHub
@@ -43,6 +49,7 @@ cli/lib.d/data-model-explorer/test/use-case-scope-live.test.js	needs a graph con
 cli/lib.d/data-model-explorer/test/use-case-search-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/rater-tool/test/raterSample.test.js	needs a graph container (Neo4j / docker), not on GitHub
 cli/lib.d/rater-tool/test/raterSuggested.test.js	needs a graph container (Neo4j / docker), not on GitHub
+server/lib/schema-provider-ontology-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/lib/schema-provider-roles.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/ci-config-names-match.test.js	needs the real configs repository (it checks the CI copy against it)
 server/test/companion-compile.test.js	needs files outside the code repository (management/zNotesPlansDocs sources)
@@ -50,11 +57,14 @@ server/test/companion-csv-python-parity.test.js	needs real data in dataStores/ (
 server/test/companion-identity-stamp.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/companion-page-admin.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/container-connection-refusals.test.js	needs a graph container (Neo4j / docker), not on GitHub
+server/test/dme-field-search-ontology-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/dme-list-standards.test.js	needs a graph container (Neo4j / docker), not on GitHub
+server/test/dme-semantic-search-ontology-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/dme-slack-ask-live.test.js	needs askMilo with a real API key and the real prompts
 server/test/dme-slack-endpoints.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/dme-slack-health.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/dme-slack-mapper.test.js	needs a graph container (Neo4j / docker), not on GitHub
+server/test/dme-slack-ontology-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/downloads-by-identity.test.js	needs real data in dataStores/ (not in the repository)
 server/test/explorer-hub-family-colour-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/forged-use-case-structure-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
@@ -63,6 +73,7 @@ server/test/golden-graph-handle-live.test.js	needs a graph container (Neo4j / do
 server/test/native-identifier-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/neo4j-write-gate.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/passport-is-identity.test.js	needs a graph container (Neo4j / docker), not on GitHub
+server/test/prompt-graph-model-identical.test.js	needs the real prompts in the configs repository (the CI stand-in prompts hold no <graph_model> block)
 server/test/rater-preview.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/rater-results.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/rater-tool-server.test.js	needs a graph container (Neo4j / docker), not on GitHub
@@ -70,6 +81,7 @@ server/test/read-seam-hardening.test.js	needs a graph container (Neo4j / docker)
 server/test/retired-schema-pages.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/rosetta-interpret.test.js	needs the educoreForge code (a separate repository)
 server/test/rosetta-search-description.test.js	needs the educoreForge code (a separate repository)
+server/test/schema-equivalents-ontology-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/schema-provider-live-timing.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/standard-downloads-publications.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/standard-downloads.test.js	needs a graph container (Neo4j / docker), not on GitHub
