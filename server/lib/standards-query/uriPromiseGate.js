@@ -84,6 +84,11 @@ const elementProofFor = ({ candidateStableIdList, standardName, uriMinter, isInP
 	return {};
 };
 
+// ⟪ontologyAddresses-121526⟫ which routes the gate proves by resolving the URI. An 'ontologyAddress' is one: any single word under the base now PARSES as a term, so a node
+// carrying an invented one (as its own IRI) must be asked for and refused, as it was when it parsed as nothing; passing it over would let it through unasked.
+const ROUTE_NAME_LIST_PROVED_BY_RESOLVING = Object.freeze(['inProcess', 'ontologyAddress']);
+const isProvedByResolving = (routeName) => ROUTE_NAME_LIST_PROVED_BY_RESOLVING.includes(routeName);
+
 const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => {
 	// the adapter's routeFor and resolveInProcess take the request path, the part after the base IRI, as the /edc/ route hands them
 	const pathOfUri = (uriText) => `/${uriText.slice(forgeAdapter.baseIri.length)}`;
@@ -186,7 +191,7 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 				next('skipRestOfPipe', { ...args, unavailableReason: `the ${sampleKind} ${stableId} of ${standardName} has no URI: ${minted.absentReason}` });
 				return;
 			}
-			if (forgeAdapter.routeFor(pathOfUri(minted.uri)).routeName !== 'inProcess') {
+			if (!isProvedByResolving(forgeAdapter.routeFor(pathOfUri(minted.uri)).routeName)) {
 				proveNext(proofIndex + 1);
 				return;
 			}
@@ -229,4 +234,4 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 	});
 };
 
-module.exports = { runUriPromiseGate, elementProofFor, OWN_IRI_STANDARD_VERDICT };
+module.exports = { runUriPromiseGate, elementProofFor, isProvedByResolving, OWN_IRI_STANDARD_VERDICT };

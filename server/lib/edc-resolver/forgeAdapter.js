@@ -6,7 +6,11 @@
 //
 //   loadForgeResolver({ educoreForgeCodePath, uriContractFilePath }) → { error } | { resolveEdcUri, edcIriFor, edcUri, stubResolver, registry, uriContractReader, Database, retrievalModules }
 //       used by the API (through openForgeAdapter) and by the whole-block child (resolveOneUri.js)
-//   openForgeAdapter({ configValues }) → { refusalText } | { routeFor, resolveInProcess, edcIriFor, edcUri, retrievalModules, baseIri, startupLine, openStoreReadHandle, ...configured values }
+//   openForgeAdapter({ configValues, ontologyRegistryFilePath }) → { refusalText } | { routeFor, resolveInProcess, edcIriFor, edcUri, retrievalModules, baseIri, startupLine, openStoreReadHandle, ...configured values }
+//       ontologyLibrary (ontologyAddresses-121526): the published ontologies, opened with the forge's Turtle reader and address scheme → ontologyLibrary.js's own answer, or
+//           { refusalText }. { isAbsent: true, refusalText } where there are none to open: a forge older than the ontology kinds, whose every address answers as it did before,
+//           or a caller that answers no addresses (the standards query core) and so gives no ontologyRegistryFilePath
+//       ontology kinds route to 'ontologyAddress'; they read no store
 //       openStoreReadHandle() → { storeHandle } | { error }: one more read-only handle on the store (the standards query core's reads; never a write)
 //       routeFor(edcRequestPath) → { routeName: 'inProcess' | 'wholeBlockChild' | 'directBlock' | 'overCap', kind, byteSize }: a block over wholeBlockMaxBytes is sent as the store holds it by streamOneBlock.js, up to directBlockMaxBytes
 //       retrievalModules: { candidateRetrievalLib, hubEdgeType, dmeRoles }: the forge's pure vote and rank modules and the names they read (Rosetta retrieval, design 4.1); they take records by injection and read no store
@@ -20,6 +24,8 @@
 const moduleName = __filename.replace(__dirname + '/', '').replace(/.js$/, '');
 const fs = require('fs');
 const path = require('path');
+const { openOntologyLibrary } = require('./ontologyLibrary');
+const { ONTOLOGY_KIND_LIST } = require('./ontologyDelivery');
 
 const RELATIONSHIP_BLOCK_KIND = 'relationship';
 const REQUIRED_TEXT_CONFIG_NAME_LIST = ['educoreForgeCodePath', 'uriContractFilePath', 'publicPathPrefix', 'directBlockSqliteCommandPath', 'sizeRefusalContactAddress'];
@@ -141,12 +147,25 @@ const readerForRequest = ({ forgeResolver, uriOrPath, uriContractFilePath }) => 
 };
 
 // resolveThroughForge — one resolution; a thrown exception answers 500 by name instead of reaching the API's event loop
-const resolveThroughForge = ({ forgeResolver, uriOrPath, uriContractReader }, callback) => {
+const resolveThroughForge = ({ forgeResolver, uriOrPath, uriContractReader, ontologyReader }, callback) => {
 	const { resolveEdcUri, registry } = forgeResolver;
-	const attempted = attemptForgeCall(() => resolveEdcUri({ uriOrPath, registry, uriContractReader }, (resolveError, resolved) => callback(resolveError ? { httpStatus: 500, body: { error: resolveError } } : resolved)), 'resolving');
+	const attempted = attemptForgeCall(() => resolveEdcUri({ uriOrPath, registry, uriContractReader, ontologyReader }, (resolveError, resolved) => callback(resolveError ? { httpStatus: 500, body: { error: resolveError } } : resolved)), 'resolving');
 	if (attempted.error) {
 		callback({ httpStatus: 500, body: { error: attempted.error } });
 	}
+};
+
+// a forge that lacks one of the ontology kinds is older than them all; its Turtle reader came with them, so it is required only when they are there
+const ontologyLibraryFor = ({ forgeResolver, educoreForgeCodePath, ontologyRegistryFilePath }) => {
+	if (ontologyRegistryFilePath === undefined) {
+		return { isAbsent: true, refusalText: `${moduleName}: this adapter was opened with no ontology registry` };
+	}
+	const absentKindList = ONTOLOGY_KIND_LIST.filter((oneKind) => !forgeResolver.edcUri.KIND_LIST.includes(oneKind));
+	if (absentKindList.length > 0) {
+		return { isAbsent: true, refusalText: `${moduleName}: this forge's address scheme has no ${absentKindList.join(', ')}; no ontology address is answered here` };
+	}
+	const opened = attemptForgeCall(() => openOntologyLibrary({ ontologyRegistryFilePath, readTurtleText: require(path.join(educoreForgeCodePath, 'lib', 'turtle-reader', 'turtle-reader')).readTurtleText, edcUri: forgeResolver.edcUri }), 'opening the published ontologies');
+	return opened.error ? { refusalText: opened.error } : opened.result;
 };
 
 // the forge commit: DEPLOYED_COMMIT.txt where a deploy wrote one (a subtree rsync brings no .git, and the .git beside it on the server is another
@@ -241,7 +260,7 @@ const loadJudgeModulesFrom = (educoreForgeCodePath) => {
 	};
 };
 
-const openForgeAdapter = ({ configValues }) => {
+const openForgeAdapter = ({ configValues, ontologyRegistryFilePath }) => {
 	const configRefusal = configRefusalFor(configValues);
 	if (configRefusal) {
 		return { refusalText: configRefusal };
@@ -263,13 +282,17 @@ const openForgeAdapter = ({ configValues }) => {
 	const wholeBlockMaxBytes = Number(configValues.wholeBlockMaxBytes);
 	const directBlockMaxBytes = Number(configValues.directBlockMaxBytes);
 	const { layerRegistry, agentRegistry } = forgeResolver.registry;
+	const ontologyLibrary = ontologyLibraryFor({ forgeResolver, educoreForgeCodePath, ontologyRegistryFilePath });
 
-	// routeFor(edcRequestPath) → { routeName: 'inProcess' | 'wholeBlockChild' | 'directBlock' | 'overCap', kind, byteSize }
+	// routeFor(edcRequestPath) → { routeName: 'inProcess' | 'wholeBlockChild' | 'directBlock' | 'overCap' | 'ontologyAddress', kind, byteSize }
 	// A query on a kind that takes none is refused before any read, and an absent block reads nothing, so both resolve in process.
 	const routeFor = (edcRequestPath) => {
 		const parsed = forgeResolver.edcUri.parse(forgeResolver.edcIriFor(edcRequestPath));
 		if (parsed.error) {
 			return { routeName: 'inProcess' };
+		}
+		if (ONTOLOGY_KIND_LIST.includes(parsed.kind)) {
+			return { routeName: 'ontologyAddress', kind: parsed.kind, partByName: parsed.partByName };
 		}
 		const wholeBlockRule = WHOLE_BLOCK_RULE_BY_KIND[parsed.kind];
 		if (wholeBlockRule === undefined || (edcRequestPath.indexOf('?') !== -1 && wholeBlockRule.takesQuery !== true)) {
@@ -295,7 +318,8 @@ const openForgeAdapter = ({ configValues }) => {
 
 	return {
 		routeFor,
-		resolveInProcess: (edcRequestPath, callback) => resolveThroughForge({ forgeResolver, uriOrPath: edcRequestPath, uriContractReader: forgeResolver.uriContractReader }, callback),
+		resolveInProcess: (edcRequestPath, callback) => resolveThroughForge({ forgeResolver, uriOrPath: edcRequestPath, uriContractReader: forgeResolver.uriContractReader, ontologyReader: ontologyLibrary.ontologyReader }, callback),
+		ontologyLibrary,
 		edcIriFor: forgeResolver.edcIriFor,
 		edcUri: forgeResolver.edcUri,
 		retrievalModules: forgeResolver.retrievalModules,
@@ -315,7 +339,7 @@ const openForgeAdapter = ({ configValues }) => {
 		sizeRefusalContactAddress: configValues.sizeRefusalContactAddress,
 		wholeBlockMaxOldSpaceMegabytes: Number(configValues.wholeBlockMaxOldSpaceMegabytes),
 		wholeBlockTimeoutMilliseconds: Number(configValues.wholeBlockTimeoutMilliseconds),
-		startupLine: `${moduleName}: resolver open; forge ${educoreForgeCodePath} at commit ${forgeCommitOf(educoreForgeCodePath)}; store ${uriContractFilePath} (read-only); registry ${layerRegistry.layerList.length} layers, ${agentRegistry.agentList.length} agents`,
+		startupLine: `${moduleName}: resolver open; forge ${educoreForgeCodePath} at commit ${forgeCommitOf(educoreForgeCodePath)}; store ${uriContractFilePath} (read-only); registry ${layerRegistry.layerList.length} layers, ${agentRegistry.agentList.length} agents; ontologies ${ontologyLibrary.refusalText === undefined ? ontologyLibrary.summaryText : 'none'}`,
 	};
 };
 

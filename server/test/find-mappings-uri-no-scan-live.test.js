@@ -26,6 +26,9 @@ const ABSENT_URI_LIST = Object.freeze([
 	`${BASE}`,
 	`edc:CEDStandards/hub/14.0.0.0/${ZERO_HASH}`,
 	'edc:bestMatch',
+	// ⟪ontologyAddresses-121526⟫ a word that parses as an ontology term and names nothing
+	`${BASE}NoSuchThing`,
+	'edc:NoSuchThing',
 ]);
 const REAL_CARD_URI = `${BASE}CEDStandards/hub/14.0.0.0/ab39501d8fb28c316fc72ba39c1658cc369796ffd35ec2a4a446e5eb0e0c013d`;
 

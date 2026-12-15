@@ -1,0 +1,19 @@
+{
+	"about": "The ontologies this site publishes at https://w3id.org/EDUcore/ontologies/<ontologyName> (ontologyAddresses-121526). Each version is a FROZEN copy of three files, named here with the sha256 it must have; the server refuses to answer from files that differ. Publishing a version: make its folder, add its entry, move currentVersion. Never edit a published version's files. Authoring happens elsewhere (educore management, educoreOntology-v<version>); the terms are never listed here, because the server reads them from the Turtle.",
+	"ontologyList": [
+		{
+			"ontologyName": "dme",
+			"standardName": "EDUcoreDmeOntology",
+			"currentVersion": "0.4",
+			"versionList": [
+				{
+					"ontologyVersion": "0.4",
+					"directoryPath": "dme/0.4",
+					"ontologyFile": { "fileName": "educoreOntology.ttl", "sha256": "3d29a70d1f7eb321e5d87fc4bc91698debea063fa5f3cfe35d90b9d2790f2deb" },
+					"shapesFile": { "fileName": "educoreOntologyShapes.ttl", "sha256": "b16698578b4de4dba932f3ad703b4bfaa9c5c93ceb4673cc8293aea8fc69664c" },
+					"pageFile": { "fileName": "educoreOntologyViewer.html", "sha256": "5639cd6501ff41360929aa5b3a3d83083814f07549535287c7bade3d44d791ab" }
+				}
+			]
+		}
+	]
+}

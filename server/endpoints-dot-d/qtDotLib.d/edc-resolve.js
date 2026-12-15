@@ -8,14 +8,16 @@
 // path VERBATIM, never a decoded parameter: an edc: path may carry %XX, and the resolver reads ?page=N itself. Every status has a page for a browser.
 // A stale token is read as no token here, since a public read must not refuse a visitor for what their browser remembers.
 // ?format=json or ?format=html wins over Accept (WORKORDER-edcHumanPages-110926); it is taken out of the path before the resolver sees it, and a bad value is a 400 by name.
+// ⟪ontologyAddresses-121526⟫ The ontology addresses also answer ?format=turtle (or Accept: text/turtle) and HEAD; every other address still refuses both.
 
 const moduleName = __filename.replace(__dirname + '/', '').replace(/.js$/, '');
 const makeRefId = require('../../lib/make-ref-id');
-const { pipeRunner, taskListPlus, forwardArgs } = new require('qtools-asynchronous-pipe-plus')();
+const { pipeRunner, taskListPlus, forwardArgs, mergeArgs } = new require('qtools-asynchronous-pipe-plus')();
 const { answerTextFor, CONTENT_TYPE_BY_FORMAT } = require('../../lib/edc-resolver/htmlAnswer');
 const { formatOverrideOf } = require('../../lib/edc-resolver/formatOverride');
+const { acceptTokenOf } = require('../../lib/edc-resolver/ontologyDelivery');
 
-const ANSWER_FORMAT_LIST = Object.keys(CONTENT_TYPE_BY_FORMAT);
+const REFUSAL_FORMAT = 'json';
 const ROUTE_NAME = 'edc';
 
 //START OF moduleFunction() ============================================================
@@ -44,6 +46,9 @@ const moduleFunction = function ({ dotD: endpointsDotD, passThroughParameters })
 		xRes.on('close', handler);
 	};
 
+	// a refusal is said in the form the client takes, where a refusal has that form; Turtle and 'none' have none
+	const refusalFormatOf = (negotiatedFormat) => (CONTENT_TYPE_BY_FORMAT[negotiatedFormat] === undefined ? REFUSAL_FORMAT : negotiatedFormat);
+
 	// a refusal this shell makes itself, in the negotiated form
 	const refusalAnswerFor = ({ httpStatus, errorText, answerFormat, requestPath, extraHeaderByName = {} }) => ({
 		httpStatus,
@@ -51,6 +56,9 @@ const moduleFunction = function ({ dotD: endpointsDotD, passThroughParameters })
 		extraHeaderByName,
 		bodyText: answerTextFor({ answerFormat, httpStatus, answerBody: { error: errorText }, requestPath }),
 	});
+
+	// node counts the body of a GET itself; a HEAD sends none, so the length a GET would send is said here
+	const withHeadLength = (resolverAnswer) => ({ ...resolverAnswer, extraHeaderByName: { ...resolverAnswer.extraHeaderByName, 'Content-Length': String(Buffer.byteLength(resolverAnswer.bodyText)) } });
 
 	// ================================================================================
 	// SERVICE FUNCTION
@@ -63,49 +71,55 @@ const moduleFunction = function ({ dotD: endpointsDotD, passThroughParameters })
 
 		// originalUrl with the route's own prefix cut off by length (routing is case-insensitive); an empty remainder is the root
 		const urlRemainder = xReq.originalUrl.slice(routeBasePath.length);
-		const formatOverride = formatOverrideOf({ edcRequestPath: urlRemainder.startsWith('/') ? urlRemainder : `/${urlRemainder}`, answerFormatList: ANSWER_FORMAT_LIST });
-		const requestPath = formatOverride.refusalText === undefined ? formatOverride.edcRequestPath : `/${urlRemainder.replace(/^\//, '').split('?')[0]}`;
-
-		// ?format= wins; else the first entry is the form when the client states no preference (*/*); no acceptable form is refused, never guessed
-		const negotiatedFormat = formatOverride.overrideFormat || xReq.accepts(ANSWER_FORMAT_LIST);
+		const edcPathAndQuery = urlRemainder.startsWith('/') ? urlRemainder : `/${urlRemainder}`;
 
 		taskList.push((args, next) =>
 			args.permissionValidator(xReq.appValueGetter('authclaims'), forwardArgs({ next, args })),
 		);
 
+		// which forms and methods this address has, so that nothing is negotiated that its kind cannot answer
+		taskList.push((args, next) => args.accessPointsDotD['edc-answer-forms']({ edcRequestPath: edcPathAndQuery }, mergeArgs(args, next, 'answerForms')));
+
 		taskList.push((args, next) => {
+			const { answerFormatList, allowedMethodList } = args.answerForms;
+			const formatOverride = formatOverrideOf({ edcRequestPath: edcPathAndQuery, answerFormatList });
+			const requestPath = formatOverride.refusalText === undefined ? formatOverride.edcRequestPath : edcPathAndQuery.split('?')[0];
+			// ?format= wins; else the first entry is the form when the client states no preference (*/*); no acceptable form is refused, never guessed
+			const acceptedToken = xReq.accepts(answerFormatList.map(acceptTokenOf));
+			const negotiatedFormat = formatOverride.overrideFormat || (acceptedToken !== false && answerFormatList.find((oneFormat) => acceptTokenOf(oneFormat) === acceptedToken));
+			const refuse = (refusalParts) => next('skipRestOfPipe', { ...args, resolverAnswer: refusalAnswerFor({ requestPath, answerFormat: refusalFormatOf(negotiatedFormat), ...refusalParts }) });
+
 			if (formatOverride.refusalText !== undefined) {
-				next('skipRestOfPipe', { ...args, resolverAnswer: refusalAnswerFor({ httpStatus: 400, answerFormat: negotiatedFormat || ANSWER_FORMAT_LIST[0], requestPath, errorText: formatOverride.refusalText }) });
+				refuse({ httpStatus: 400, errorText: formatOverride.refusalText });
 				return;
 			}
 			if (negotiatedFormat === false) {
-				next('skipRestOfPipe', { ...args, resolverAnswer: refusalAnswerFor({ httpStatus: 406, answerFormat: ANSWER_FORMAT_LIST[0], requestPath, errorText: `this resolver answers ${ANSWER_FORMAT_LIST.join(' or ')}; the Accept header '${xReq.get('Accept')}' takes neither` }) });
+				refuse({ httpStatus: 406, errorText: `this resolver answers ${answerFormatList.join(' or ')}; the Accept header '${xReq.get('Accept')}' takes ${answerFormatList.length === 2 ? 'neither' : 'none of them'}` });
 				return;
 			}
-			if (xReq.method !== 'GET') {
-				next('skipRestOfPipe', { ...args, resolverAnswer: refusalAnswerFor({ httpStatus: 405, answerFormat: negotiatedFormat, requestPath, extraHeaderByName: { Allow: 'GET' }, errorText: `${xReq.method} is not served; the resolver answers GET` }) });
+			if (!allowedMethodList.includes(xReq.method)) {
+				refuse({ httpStatus: 405, extraHeaderByName: { Allow: allowedMethodList.join(', ') }, errorText: `${xReq.method} is not served; the resolver answers ${allowedMethodList.join(' and ')}` });
 				return;
 			}
-			next('', args);
+			next('', { ...args, edcRequestPath: requestPath, negotiatedFormat, overrideFormat: formatOverride.overrideFormat });
 		});
 
 		taskList.push((args, next) => {
-			args.accessPointsDotD['edc-resolver']({ edcRequestPath: args.edcRequestPath, answerFormat: negotiatedFormat, whenClientGone: whenClientGoneOf(xRes) }, (accessPointError, resolverAnswer) => {
-				next(accessPointError, { ...args, resolverAnswer });
+			args.accessPointsDotD['edc-resolver']({ edcRequestPath: args.edcRequestPath, answerFormat: args.negotiatedFormat, overrideFormat: args.overrideFormat, whenClientGone: whenClientGoneOf(xRes) }, (accessPointError, resolverAnswer) => {
+				next(accessPointError, { ...args, resolverAnswer: !accessPointError && xReq.method === 'HEAD' ? withHeadLength(resolverAnswer) : resolverAnswer });
 			});
 		});
 
 		const initialData = {
 			accessPointsDotD,
 			permissionValidator,
-			edcRequestPath: requestPath,
 		};
 
 		pipeRunner(taskList.getList(), initialData, (pipeError, args) => {
 			if (pipeError && pipeError !== 'skipRestOfPipe') {
 				const errorId = makeRefId(12);
 				xLog.error(`${moduleName} error (${errorId}): ${pipeError}`);
-				sendAnswer(xRes, refusalAnswerFor({ httpStatus: 500, answerFormat: negotiatedFormat || ANSWER_FORMAT_LIST[0], requestPath, errorText: `${moduleName}: the request failed (${errorId})` }));
+				sendAnswer(xRes, refusalAnswerFor({ httpStatus: 500, answerFormat: refusalFormatOf(args && args.negotiatedFormat), requestPath: edcPathAndQuery.split('?')[0], errorText: `${moduleName}: the request failed (${errorId})` }));
 				return;
 			}
 			sendAnswer(xRes, args.resolverAnswer);
