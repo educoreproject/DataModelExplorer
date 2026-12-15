@@ -1,4 +1,4 @@
-# EDUcore DME ontology, version 0.4 (DRAFT, not published)
+# EDUcore DME ontology, version 0.4 (DRAFT)
 #
 # What a standard, an element, a meaning, a claim and a release are in EDUcore.
 # CEDS, Ed-Fi, SIF, CTDL, PESC and the rest are the instance data.

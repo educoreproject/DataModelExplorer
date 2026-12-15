@@ -1,4 +1,4 @@
-# EDUcore ontology, version 0.1: the rules, as SHACL shapes (DRAFT, not published)
+# EDUcore DME ontology, version 0.4: the rules, as SHACL shapes (DRAFT)
 #
 # These shapes validate an RDF VIEW of an EDUcore graph, not the Neo4j graph itself.
 # The view, in outline (design specification, section 11):

@@ -4,7 +4,7 @@
 //   2. EVERY term both Turtle files state answers, counted against the Turtle by a second reading that is not the forge's reader; the older vocabulary terms keep their own kind
 //   3. what names nothing is refused by name: an ontology, a version, a term, in every form; and no caller takes an invented term for a real one
 //   4. the library refuses whole, by name, for each planted fault (a changed byte, a wrong version, a term in two files, a name another address has, two labels)
-//   5. the three copies of the Turtle (this site's, the one it was written in, the forge's) are one text, where they are beside this checkout
+//   5. the copies of the Turtle agree, where they are beside this checkout: with the one it was written in by bytes, with the forge's frozen snapshot by statements
 //   6. with EDC_BASELINE_FORGE_CODE_PATH (and EDC_BASELINE_SERVER_PATH), the addresses that must not move answer byte for byte as that forge and that server answer them, and this
 //      server over that older forge changes nothing at all
 // The forge is EDUCORE_FORGE_CODE_PATH, else the qbook config's; the store is the config's. It needs both, so it cannot run on GitHub. With a forge older than the ontology kinds, it SKIPS by name.
@@ -234,17 +234,23 @@ startServer(educoreForgeCodePath, SERVER_PATH, (startError, edcServer) => {
 	}));
 
 	const runCopies = (next) => {
-		const dirList = [
-			path.join(systemDirPath, '..', 'management', 'zNotesPlansDocs', `educoreOntology-v${dmeRow.currentVersion}`),
-			path.join(educoreForgeCodePath, 'forges', 'educoredmeontology', 'assets', 'standardSourceData', '02'),
+		// The authoring copy must be this one byte for byte. The forge's snapshot is FROZEN: the live graphs were built from it, so its bytes and hashes never move, not even for
+		// a comment line corrected here before publication. What must agree with it is what the files STATE, so those two are compared triple by triple.
+		const { readTurtleText } = require(path.join(educoreForgeCodePath, 'lib', 'turtle-reader', 'turtle-reader'));
+		const statementListOf = (turtleBytes) => readTurtleText({ turtleText: turtleBytes.toString('utf8'), sourceFileName: 'compared copy' }).tripleList.map(({ subjectTerm, predicateIri, objectTerm }) => JSON.stringify([subjectTerm, predicateIri, objectTerm])).sort();
+		const statesTheSame = (leftBytes, rightBytes) => { const leftList = statementListOf(leftBytes); return leftList.length > 0 && leftList.join('\n') === statementListOf(rightBytes).join('\n'); };
+		const copyRowList = [
+			{ copyDirPath: path.join(systemDirPath, '..', 'management', 'zNotesPlansDocs', `educoreOntology-v${dmeRow.currentVersion}`), ruleText: 'the authoring copy, byte for byte', agrees: (leftBytes, rightBytes) => leftBytes.equals(rightBytes) },
+			{ copyDirPath: path.join(educoreForgeCodePath, 'forges', 'educoredmeontology', 'assets', 'standardSourceData', '02'), ruleText: 'the forge\'s frozen snapshot, statement for statement', agrees: statesTheSame },
 		];
-		dirList.forEach((oneDirPath) => {
-			if (!fs.existsSync(oneDirPath)) {
-				console.log(`  not here, so not compared: ${oneDirPath}`);
+		copyRowList.forEach(({ copyDirPath, ruleText, agrees }) => {
+			if (!fs.existsSync(copyDirPath)) {
+				console.log(`  not here, so not compared: ${copyDirPath}`);
 				return;
 			}
-			['ontologyFile', 'shapesFile'].forEach((fieldName) => ok(`one text: ${path.join(oneDirPath, currentRow[fieldName].fileName).slice(-90)}`, fs.readFileSync(path.join(oneDirPath, currentRow[fieldName].fileName)).equals(bytesOf(fieldName))));
+			['ontologyFile', 'shapesFile'].forEach((fieldName) => ok(`copies: ${currentRow[fieldName].fileName} agrees with ${ruleText}`, agrees(fs.readFileSync(path.join(copyDirPath, currentRow[fieldName].fileName)), bytesOf(fieldName))));
 		});
+		ok('copies: one more statement is seen as a difference (the comparison can fail)', !statesTheSame(ontologyBytes, Buffer.concat([ontologyBytes, Buffer.from('\nedc:ZzAdded a owl:Class .\n')])));
 		next();
 	};
 
