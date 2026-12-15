@@ -8,6 +8,7 @@
 //   d  no candidates at all is unprovable, never ownIriStandard
 //   e  an own-IRI candidate is never the sample, even where it looks resolvable
 //   f  one of our URIs that does not resolve in process is not the sample
+//   g  a URI routed as an ontology address is resolved, never passed over (ontologyAddresses-121526: a word that parses may name nothing); the child's routes still are
 // Every conjunct has a twin, a named mutation of uriPromiseGate.js, OBSERVED RED in memory.
 //
 // Run: node server/test/uri-promise-gate-own-iri.test.js
@@ -69,6 +70,10 @@ const conjunctByRefId = {
 		const proof = proofOf(lib, ['http://purl.org/dc/terms/abstract', 'scd:Absent']);
 		return { pass: proof.stableId !== 'http://purl.org/dc/terms/abstract', detail: JSON.stringify(proof) };
 	},
+	g_ontologyAddressIsAsked: (lib) => {
+		const askedList = ['inProcess', 'ontologyAddress', 'wholeBlockChild', 'directBlock', 'overCap'].filter(lib.isProvedByResolving);
+		return { pass: askedList.join() === 'inProcess,ontologyAddress', detail: askedList.join() };
+	},
 	f_notInProcessNotTheSample: (lib) => {
 		const proof = proofOf(lib, ['scd:Huge', 'scd:Absent']);
 		return { pass: proof.stableId === undefined && proof.verdictName === undefined, detail: JSON.stringify(proof) };
@@ -76,6 +81,7 @@ const conjunctByRefId = {
 };
 
 const TWIN_LIST = [
+	{ conjunctRefId: 'g_ontologyAddressIsAsked', twinName: 'inventedTermPassedOver', find: "Object.freeze(['inProcess', 'ontologyAddress'])", replace: "Object.freeze(['inProcess'])" },
 	{ conjunctRefId: 'a_provableElementIsTheSample', twinName: 'firstCandidateSkipped', find: 'const provable = mintedList.find(', replace: 'const provable = mintedList.slice(1).find(' },
 	{ conjunctRefId: 'b_allOwnIriStandardIsNamed', twinName: 'ownIriStillRefused', find: '		return { verdictName: OWN_IRI_STANDARD_VERDICT };', replace: '		return {};' },
 	{ conjunctRefId: 'c_mixedUnprovableStillRefuses', twinName: 'anyOwnIriIsEnough', find: 'mintedList.every(({ minted }) => minted.isOwnIri === true)', replace: 'mintedList.some(({ minted }) => minted.isOwnIri === true)' },

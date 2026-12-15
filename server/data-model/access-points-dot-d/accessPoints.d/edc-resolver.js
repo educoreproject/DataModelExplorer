@@ -10,11 +10,16 @@
 // nothing retries. Replacing the store file or changing the licence hold list means an API restart (see forgeAdapter.js).
 // An html answer for an element or a meaning is a human page (WORKORDER-edcHumanPages-110926): its graph facts are read here, before the answer, and handed to the page,
 // in this process or in the child's input. A json answer reads no facts, so its bytes are the resolver's alone.
+// ⟪ontologyAddresses-121526⟫ An ontology address is resolved like any other, so it exists or is refused by name first; then its form is the JSON, a published file's bytes or a
+// 303 (ontologyDelivery.js). A second function here, edc-answer-forms { edcRequestPath } → { answerFormatList, allowedMethodList }, tells the endpoint what a kind answers,
+// before it negotiates: only the ontology kinds have a Turtle form and take HEAD.
 
 const moduleName = __filename.replace(__dirname + '/', '').replace(/.js$/, '');
 const { pipeRunner, taskListPlus } = new require('qtools-asynchronous-pipe-plus')();
 const { openForgeAdapter } = require('../../../lib/edc-resolver/forgeAdapter');
 const { wholeBlockRunnerFor } = require('../../../lib/edc-resolver/wholeBlockRunner');
+const { PUBLISHED_ONTOLOGY_REGISTRY_FILE_PATH } = require('../../../lib/edc-resolver/ontologyLibrary');
+const { answerFormsFor, ontologyDeliveryFor, PLAIN_ANSWER_FORMS } = require('../../../lib/edc-resolver/ontologyDelivery');
 const { answerTextFor, CONTENT_TYPE_BY_FORMAT, HUMAN_PAGE_KIND_LIST } = require('../../../lib/edc-resolver/htmlAnswer');
 const { humanPageFactsFor } = require('../../../lib/edc-resolver/humanPageFacts');
 const { sizeRefusalContactFor } = require('../../../lib/standards-query/sizeRefusalContact');
@@ -28,6 +33,8 @@ const WHOLE_BLOCK_BUSY_RETRY_SECONDS = 5;
 const DIRECT_BLOCK_CONTENT_TYPE = 'text/plain; charset=utf-8';
 const MEANING_KIND = 'meaning';
 const HUMAN_PAGE_FORMAT = 'html';
+const REFUSAL_FORMAT = 'json';
+const ANSWER_FORMS_NAME = 'edc-answer-forms';
 const DIRECT_BLOCK_VERIFICATION_TEXT = 'This block is read directly from the store and is not checked before it is sent: check that the sha256 of these bytes equals X-Edc-Expected-Sha256, which is also the name in its URI.';
 
 //START OF moduleFunction() ============================================================
@@ -36,11 +43,14 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 	const { xLog, getConfig } = process.global;
 	const { neo4jDb } = passThroughParameters; // the golden graph handle, as standards-query has it: the meaning answer's ranges are read from it (P7a Addendum 1)
 
-	const forgeAdapter = openForgeAdapter({ configValues: getConfig(moduleName) });
+	const forgeAdapter = openForgeAdapter({ configValues: getConfig(moduleName), ontologyRegistryFilePath: PUBLISHED_ONTOLOGY_REGISTRY_FILE_PATH });
 	if (forgeAdapter.refusalText) {
 		xLog.error(forgeAdapter.refusalText);
 	} else {
 		xLog.status(forgeAdapter.startupLine);
+		if (forgeAdapter.ontologyLibrary.refusalText !== undefined) {
+			xLog[forgeAdapter.ontologyLibrary.isAbsent ? 'status' : 'error'](forgeAdapter.ontologyLibrary.refusalText);
+		}
 	}
 	const wholeBlockRunner = forgeAdapter.refusalText ? null : wholeBlockRunnerFor({ ...forgeAdapter, xLog });
 	const sizeRefusalContact = forgeAdapter.refusalText ? null : sizeRefusalContactFor({ registry: standardsQueryRegistry, contactAddress: forgeAdapter.sizeRefusalContactAddress });
@@ -100,6 +110,19 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 
 	// one answer per route (DATA, no branch); each calls done(answer)
 	const ANSWER_BY_ROUTE_NAME = Object.freeze({
+		ontologyAddress: ({ edcRequestPath, answerFormat, overrideFormat, route }, done) => {
+			// a refusal has no Turtle form: it is said in JSON
+			const textAnswerFormat = CONTENT_TYPE_BY_FORMAT[answerFormat] === undefined ? REFUSAL_FORMAT : answerFormat;
+			const { ontologyLibrary } = forgeAdapter;
+			if (ontologyLibrary.refusalText !== undefined) {
+				done(textAnswerFor({ edcRequestPath, answerFormat: textAnswerFormat, humanPageFacts: null, httpStatus: 503, answerBody: { kind: route.kind, error: ontologyLibrary.refusalText } }));
+				return;
+			}
+			forgeAdapter.resolveInProcess(edcRequestPath, ({ httpStatus, body }) => {
+				const delivery = httpStatus === 200 ? ontologyDeliveryFor({ answerFormat, overrideFormat, partByName: route.partByName, answerBody: body, publicPathPrefix: forgeAdapter.publicPathPrefix, ontologyLibrary }) : undefined;
+				done(delivery === undefined ? textAnswerFor({ edcRequestPath, answerFormat: textAnswerFormat, humanPageFacts: null, httpStatus, answerBody: body }) : delivery);
+			});
+		},
 		inProcess: ({ edcRequestPath, answerFormat, humanPageFacts }, done) =>
 			forgeAdapter.resolveInProcess(edcRequestPath, (resolved) => withRangesWhenMeaning(resolved, ({ httpStatus, body }) => done(textAnswerFor({ edcRequestPath, answerFormat, httpStatus, answerBody: body, humanPageFacts })))),
 		overCap: ({ edcRequestPath, answerFormat, route }, done) =>
@@ -149,7 +172,7 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 	// ================================================================================
 	// SERVICE FUNCTION
 
-	const serviceFunction = ({ edcRequestPath, answerFormat, whenClientGone }, callback) => {
+	const serviceFunction = ({ edcRequestPath, answerFormat, overrideFormat, whenClientGone }, callback) => {
 		const taskList = new taskListPlus();
 
 		// the store is not open: the same cause the startup log gave
@@ -166,7 +189,7 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 		taskList.push((args, next) => humanPageFactsWhenPageFor({ edcRequestPath, answerFormat }, (humanPageFacts) => next('', { ...args, humanPageFacts })));
 
 		taskList.push((args, next) => {
-			ANSWER_BY_ROUTE_NAME[args.route.routeName]({ edcRequestPath, answerFormat, whenClientGone, route: args.route, humanPageFacts: args.humanPageFacts }, (resolverAnswer) => next('', { ...args, resolverAnswer }));
+			ANSWER_BY_ROUTE_NAME[args.route.routeName]({ edcRequestPath, answerFormat, overrideFormat, whenClientGone, route: args.route, humanPageFacts: args.humanPageFacts }, (resolverAnswer) => next('', { ...args, resolverAnswer }));
 		});
 
 		pipeRunner(taskList.getList(), {}, (pipeError, args) => {
@@ -178,10 +201,20 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 		});
 	};
 
+	// with the resolver closed, or an address of no kind, the answer is a refusal in the forms every address has
+	const answerFormsFunction = ({ edcRequestPath }, callback) => {
+		if (forgeAdapter.refusalText) {
+			callback('', PLAIN_ANSWER_FORMS);
+			return;
+		}
+		callback('', answerFormsFor(forgeAdapter.edcUri.parse(forgeAdapter.edcIriFor(edcRequestPath)).kind));
+	};
+
 	// ================================================================================
 	// REGISTRATION
 
 	dotD.library.add(moduleName, serviceFunction);
+	dotD.library.add(ANSWER_FORMS_NAME, answerFormsFunction);
 	return {};
 };
 
