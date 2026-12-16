@@ -1,5 +1,5 @@
 'use strict';
-// rosetta-anonymous-live.test.js — WORKORDER-rosettaMeanings-111026 R2, R3 and R4's Rosetta half, on the real golden with a fake vendor at the forge client's network seam
+// rosetta-anonymous-live.test.js — WORKORDER-rosettaMeanings-111026 R2, R3 and R4's Rosetta half, on the real golden with a fake vendor at the model client's network seam
 // (the real client, judgeOne, renderer, store and graph run; nothing reaches Anthropic). Skipped by name when no graph is reachable.
 //   anonLimits      a visitor's job takes at most anonymousMaxFieldListLength fields; a visitor may submit anonymousJobsPerVisitorWindow jobs in the window, and another visitor is not counted with them
 //   anonLanes       21 visitors at once: the anonymous queue cap refuses by name, anonymous jobs run at most anonymousMaxRunningJobs at once, a signed-in job runs beside them in its own
@@ -9,7 +9,7 @@
 //   anonLink        an anonymous job is read by its jobRefId by anyone; a signed-in job only by its owner (status, fetch and prompts alike)
 //   anonRetention   an anonymous job is deleted after anonymousJobRetentionDays, its prompts with it; a signed-in job keeps its own days
 //   prompts         the stored prompt is the exact text the vendor was sent, paged by promptPageSize; a re-ask stores the re-ask; a cache hit stores the question it answered
-//   meaningVariant  judgePromptVariant rosettaMeaning reaches the vendor framed as meanings (needs EDUCORE_FORGE_CODE_PATH at a forge carrying the variant; skipped by name otherwise)
+//   meaningVariant  judgePromptVariant rosettaMeaning reaches the vendor framed as meanings (the website's own renderer; it always runs)
 //   xff             behind one proxy hop, a client-sent X-Forwarded-For cannot change the visitor's address; the endpoint hands admitRequest req.ip and reads no header
 //   doors           the MCP tool list is 83591df's; an anonymous MCP caller is still refused; the old judgedStep test still refuses the anonymous
 //   node server/test/rosetta-anonymous-live.test.js [gateName ...]
@@ -401,11 +401,6 @@ gate('prompts', (done) => {
 });
 
 gate('meaningVariant', (done) => {
-	if (!process.env.EDUCORE_FORGE_CODE_PATH) {
-		console.log('  SKIP: meaningVariant: EDUCORE_FORGE_CODE_PATH names no forge carrying rosettaMeaning, so the variant gate did not run');
-		done();
-		return;
-	}
 	const vendor = fakeJudgeVendorFor();
 	withHarness({ vendorFetch: vendor.fetch, judgePromptVariant: 'rosettaMeaning' }, (harness, close) => {
 		const ask = askFor(harness);
@@ -524,7 +519,7 @@ gate('cacheIsolation', (done) => {
 	}, done);
 });
 
-// ⟪review B1⟫ a variant the loaded forge does not render turns the judged step off at startup, by name, and nothing is admitted to fail unit by unit
+// ⟪review B1⟫ a variant Rosetta's renderer does not render turns the judged step off at startup, by name, and nothing is admitted to fail unit by unit
 gate('variantAtStartup', (done) => {
 	const vendor = fakeJudgeVendorFor();
 	withHarness({ vendorFetch: vendor.fetch, judgePromptVariant: 'noSuchVariant', judgedOffAllowed: true }, (harness, close) => {

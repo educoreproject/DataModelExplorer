@@ -1,5 +1,5 @@
 'use strict';
-// rosetta-judged-live.test.js — the judged step on the real golden with a fake vendor at the forge client's network seam (standardsQueryService-110326 P4): the real client, judgeOne, renderer, store and graph run, and nothing reaches Anthropic. Skipped by name when no graph is reachable.
+// rosetta-judged-live.test.js — the judged step on the real golden with a fake vendor at the model client's network seam (standardsQueryService-110326 P4): the real client, judgeOne, renderer, store and graph run, and nothing reaches Anthropic. Skipped by name when no graph is reachable.
 // Gates here: G4.2 the fuse, G4.3 a clean record, G4.4 isolation, G4.5 injection, G4.6 retention, G4.8 size and pages, G4.9 cancel and restart, G4.10 the vendor's failure, G4.11 about, and the refusal with no judge. The four arms of G4.1 spend real money and live in runs/P4/.
 //   node server/test/rosetta-judged-live.test.js [gateName ...]   with names, only those run.
 
@@ -621,7 +621,7 @@ gate('masked', (done) => {
 			const maskedCardList = cardList.slice(1);
 			harness.rosettaJudged.jobStore.addJob({ jobRefId: 'd'.repeat(32), ownerPrincipalKind: 'oauthUser', ownerPrincipalRefId: 'maskUser', formatName: 'fieldList', byteSize: 1, fieldList: [oneField], hubNameList: ['CEDS'], submissionNote: {}, expiresAtMs: Date.now() + MILLISECONDS_PER_DAY, estimateUsd: 0, answeredFrom: {}, judgeFacts: {}, embeddingTokensEstimate: 0 }, () => judgeEngine.judgeFieldAgainstPool({ jobRefId: 'd'.repeat(32), ownerPrincipalRefId: 'maskUser', fieldIndex: 0, oneField, hubName: 'CEDS', candidateCardList: maskedCardList, stopReasonNow: (stopDone) => stopDone('', null) }, (judgeError, outcome) => {
 				ok('masked: the core function takes the pool a gate hands it', !judgeError && outcome.unitStatus === 'abstained', judgeError);
-				ok('masked: the masked card is not in the prompt', cardList[0].name && pool.poolSize === cardList.length && !new RegExp(`\\[${cardList.length}\\]`).test(vendor.callLog[0].userPrompt.split('CANDIDATE ELEMENTS')[2] || ''));
+				ok('masked: the masked card is not in the prompt', cardList[0].name && pool.poolSize === cardList.length && !new RegExp(`\\[${cardList.length}\\]`).test(vendor.callLog[0].userPrompt.split('MEANINGS')[2] || ''));
 				const everyInputNameList = registry.operationList.flatMap((oneRow) => oneRow.inputFieldList.map((oneField2) => oneField2.name));
 				ok('masked: no registry input can name it', !everyInputNameList.some((inputName) => /mask|candidateCard|pool/i.test(inputName)));
 				close();
@@ -659,7 +659,7 @@ gate('judgedPoolCap', (done) => {
 		ask('rosettaRetrieval', { fieldList: [field], hubList: ['CEDS'], rowDetail: 'full' }, USER_A, (onAnswer) => {
 			ok('judgedPoolCap on: retrieval\'s public pool is still whole', resultOfHub(onAnswer.answer.fieldList[0], 'CEDS').poolSize === 40, `${resultOfHub(onAnswer.answer.fieldList[0], 'CEDS').poolSize}`);
 			ask('rosettaSubmit', { fieldList: [field], hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, () => {
-				const offeredCount = Number((vendor.callLog[vendor.callLog.length - 1].userPrompt.match(/CANDIDATE ELEMENTS \((\d+)\)/) || [])[1]);
+				const offeredCount = Number((vendor.callLog[vendor.callLog.length - 1].userPrompt.match(/MEANINGS \((\d+)\)/) || [])[1]);
 				// ⟪rosettaMeanings R5, TQ Q90⟫ the shipped search is hubHybrid: the cap and today's cosine-rank-1 card, plus at most hybridMeaningCount meanings the cap lacked
 				const { judgedPoolCap: cardCap, hybridMeaningCount } = require('./lib/rosettaLiveHarness').LIVE_FUSE_VALUES;
 				ok(`judgedPoolCap on: the judge is offered at most ${cardCap + 1 + hybridMeaningCount} (cap, cosine-rank-1, the added meanings), not 40 (${offeredCount})`, offeredCount >= 15 && offeredCount <= cardCap + 1 + hybridMeaningCount, `${offeredCount}`);
@@ -676,9 +676,9 @@ const P7_ORACLE_CYPHER = `MATCH (card:HubReference { stableId: $cardStableId })-
 MATCH (declaration:StandardDefinition { sourceKey: element._source })
 RETURN declaration.nativeIdentifierPropertyName AS propertyName, element[declaration.nativeIdentifierPropertyName] AS nativeIdentifier`;
 gate('P7nativeIdentifier', (done) => {
-	// the prompt lists each candidate as 'CANDIDATE INDEX NUMBER: [n]' followed by its indented fields, its name among them; where the label is not offered (CTDL) the first is picked
+	// the prompt lists each candidate as 'MEANING NUMBER: [n]' followed by its indented fields, its name among them; where the label is not offered (CTDL) the first is picked
 	const candidateNumberFor = (promptText, labelText) => promptText.split('\n').reduce((soFar, oneLine) => {
-		const indexMatch = oneLine.match(/CANDIDATE INDEX NUMBER: \[(\d+)\]/);
+		const indexMatch = oneLine.match(/MEANING NUMBER: \[(\d+)\]/);
 		if (indexMatch) return { ...soFar, currentNumber: indexMatch[1] };
 		return !soFar.chosenNumber && soFar.currentNumber && oneLine.trim() === `name: ${labelText}` ? { ...soFar, chosenNumber: soFar.currentNumber } : soFar;
 	}, {}).chosenNumber || '1';
@@ -711,7 +711,7 @@ const P7A_USER_REF_ID = 'p7aShapeUser';
 const P7A_TUPLE_ORACLE_CYPHER = `MATCH (card:HubReference { stableId: $cardStableId })-[:HAS_CEDS_DOMAIN]->(domainElement) MATCH (card)-[:HAS_CEDS_PROPERTY]->(propertyElement)
 RETURN domainElement.cedsId AS domainCedsId, domainElement.name AS domainName, propertyElement.cedsId AS propertyCedsId, propertyElement.name AS propertyName`;
 const p7aCandidateNumberFor = (promptText, labelText) => promptText.split('\n').reduce((soFar, oneLine) => {
-	const indexMatch = oneLine.match(/CANDIDATE INDEX NUMBER: \[(\d+)\]/);
+	const indexMatch = oneLine.match(/MEANING NUMBER: \[(\d+)\]/);
 	if (indexMatch) return { ...soFar, currentNumber: indexMatch[1] };
 	return !soFar.chosenNumber && soFar.currentNumber && oneLine.trim() === `name: ${labelText}` ? { ...soFar, chosenNumber: soFar.currentNumber } : soFar;
 }, {}).chosenNumber || '1';
@@ -755,7 +755,7 @@ gate('P7aFetchShape', (done) => {
 					console.log(`  P7a lean envelope answeredFrom: ${JSON.stringify(leanFull.answeredFrom)}`);
 					ok('P7a: lean answeredFrom is graphName, manifest and using, nothing else', JSON.stringify(Object.keys(leanFull.answeredFrom)) === JSON.stringify(['graphName', 'manifest', 'using']) && JSON.stringify(Object.keys(leanSummary.answeredFrom)) === JSON.stringify(['graphName', 'manifest', 'using']), JSON.stringify(leanFull.answeredFrom));
 					// ⟪P7b, TQ Q66⟫ the judge is named by promptVersion, read from what each unit recorded
-					ok('P7a: using names promptVersion, provider, model, costUsd and cached, read from the job', JSON.stringify(Object.keys(leanFull.answeredFrom.using)) === JSON.stringify(['promptVersion', 'provider', 'model', 'costUsd', 'cached']) && leanFull.answeredFrom.using.promptVersion === 'derivedJudgeSlot-v1' && leanFull.answeredFrom.using.model === 'claude-opus-5' && leanFull.answeredFrom.using.cached === false && leanFull.answeredFrom.using.costUsd > 0, JSON.stringify(leanFull.answeredFrom.using));
+					ok('P7a: using names promptVersion, provider, model, costUsd and cached, read from the job', JSON.stringify(Object.keys(leanFull.answeredFrom.using)) === JSON.stringify(['promptVersion', 'provider', 'model', 'costUsd', 'cached']) && leanFull.answeredFrom.using.promptVersion === 'rosettaMeaning-v1' && leanFull.answeredFrom.using.model === 'claude-opus-5' && leanFull.answeredFrom.using.cached === false && leanFull.answeredFrom.using.costUsd > 0, JSON.stringify(leanFull.answeredFrom.using));
 					ok('P7a: no uriNote in any form (no Rosetta row carries uriKind or resolvesHere)', [leanSummary, leanFull, auditSummary, auditFull].every((oneBody) => !('uriNote' in oneBody)));
 					ok('P7a: audit answeredFrom is whole, with using and the counts behind cached', ['graphName', 'manifestRefId', 'manifestLabel', 'manifest', 'manifestByContent', 'builtAt', 'graphContractSha256', 'instance', 'apiVersion', 'operation'].every((fieldName) => fieldName in auditFull.answeredFrom) && auditFull.answeredFrom.using.judgeCallCount === vendor.callLog.length && auditFull.answeredFrom.using.judgedUnitCount === 2, JSON.stringify(auditFull.answeredFrom));
 					ok('P7a: the lean answer leads jobRefId, status, fieldList; no job, judge, notes or answeredFromAtSubmit', leanFull.answer.jobRefId === jobRefId && leanFull.answer.status === 'done' && ['job', 'judge', 'strongOnlyNote', 'strongEvidenceNote', 'rationaleNote', 'answeredFromAtSubmit', 'page'].every((fieldName) => !(fieldName in leanFull.answer)), JSON.stringify(Object.keys(leanFull.answer)));
