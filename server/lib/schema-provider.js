@@ -372,7 +372,7 @@ MATCH (rule:ForgedNode {_source: '${exampleSource}'})-[ref:REFERENCES {locator: 
 OPTIONAL MATCH (rule)-[:REFERENCES]->(part:ForgedNode) WHERE part.shapeMessage IS NOT NULL
 RETURN rule.stableId, rule.shapeMessage, collect(part.shapeMessage) AS partSentenceList, rule.proof
 \`\`\`
-- **Addresses**: a term's own IRI does not resolve yet. When you give a term's address, quote the \`uri\` the tools give; never build one from the CURIE.`;
+- **Addresses**: a term's own IRI (\`termIri\`) opens in a browser and answers RDF tools. When you give a term's address, quote \`termIri\` as the tools give it; never build one from the CURIE.`;
 };
 
 // ⟪EDUcoreDmeOntology finish, S2 (b)⟫ READING THIS GRAPH — always present, right after the use-case passage. Sections 1, 3 and 4
