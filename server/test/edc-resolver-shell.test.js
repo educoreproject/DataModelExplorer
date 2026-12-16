@@ -4,7 +4,7 @@
 //      a malformed prefix is refused by name.
 //   2. htmlAnswer: json is the stub's exact bytes; every value on a page is escaped; a w3id link is rewritten under the public prefix, its query kept (an html page now
 //      needs its request path, for its JSON link: WORKORDER-edcHumanPages-110926; the human pages are edc-human-pages.test.js).
-//   3. forgeAdapter: every absent or bad config value is refused by name, with no forge tree needed.
+//   3. addressAdapter: every absent or bad config value is refused by name, with no address file needed.
 // No server, no database. Run: node server/test/edc-resolver-shell.test.js
 
 const path = require('path');
@@ -30,7 +30,7 @@ const ok = (testName, condition, detailText) => {
 const userByUsername = ({ username }, callback) => callback('', username === 'knownUser' ? { username } : undefined);
 const tokenTools = require('../lib/access-token-header-tools')({ expressApp: {}, userByUsername });
 const { answerTextFor } = require('../lib/edc-resolver/htmlAnswer');
-const { openForgeAdapter } = require('../lib/edc-resolver/forgeAdapter');
+const { openAddressAdapter } = require('../lib/edc-resolver/addressAdapter');
 
 tokenTools.declareTokenTolerantPathPrefix('/api/edc/');
 
@@ -76,11 +76,11 @@ runTokenCase(0, () => {
 	ok('a value outside the scheme is not linked', !pageText.includes('href="https://elsewhere'));
 	ok('a page with no scheme known still renders its refusal', /forge is off/.test(answerTextFor({ answerFormat: 'html', httpStatus: 503, answerBody: { error: 'the forge is off' }, requestPath: '/scheme' })));
 
-	const COMPLETE_CONFIG = { educoreForgeCodePath: '/nowhere/forge', uriContractFilePath: '/nowhere/store', publicPathPrefix: '/edc/', directBlockSqliteCommandPath: '/usr/bin/sqlite3', sizeRefusalContactAddress: 'contact@shell.example', directBlockMaxBytes: '2', directBlockTimeoutMilliseconds: '1', wholeBlockMaxBytes: '1', wholeBlockMaxOldSpaceMegabytes: '1', wholeBlockTimeoutMilliseconds: '1' };
-	ok('no section at all is refused by name', /does not give educoreForgeCodePath/.test(openForgeAdapter({ configValues: { _segmentName: 'edc-resolver' } }).refusalText));
-	ok('one absent value is refused, naming it', /does not give publicPathPrefix;/.test(openForgeAdapter({ configValues: { ...COMPLETE_CONFIG, publicPathPrefix: '' } }).refusalText));
-	ok('a cap that is no number is refused, naming it', /wholeBlockMaxBytes must be positive/.test(openForgeAdapter({ configValues: { ...COMPLETE_CONFIG, wholeBlockMaxBytes: 'lots' } }).refusalText));
-	ok('an absent forge tree is refused by path', /educoreForgeCodePath \/nowhere\/forge does not exist/.test(openForgeAdapter({ configValues: COMPLETE_CONFIG }).refusalText));
+	const COMPLETE_CONFIG = { uriContractFilePath: '/nowhere/store', publicPathPrefix: '/edc/', directBlockSqliteCommandPath: '/usr/bin/sqlite3', sizeRefusalContactAddress: 'contact@shell.example', directBlockMaxBytes: '2', directBlockTimeoutMilliseconds: '1', wholeBlockMaxBytes: '1', wholeBlockMaxOldSpaceMegabytes: '1', wholeBlockTimeoutMilliseconds: '1' };
+	ok('no section at all is refused by name', /does not give uriContractFilePath/.test(openAddressAdapter({ configValues: { _segmentName: 'edc-resolver' } }).refusalText));
+	ok('one absent value is refused, naming it', /does not give publicPathPrefix;/.test(openAddressAdapter({ configValues: { ...COMPLETE_CONFIG, publicPathPrefix: '' } }).refusalText));
+	ok('a cap that is no number is refused, naming it', /wholeBlockMaxBytes must be positive/.test(openAddressAdapter({ configValues: { ...COMPLETE_CONFIG, wholeBlockMaxBytes: 'lots' } }).refusalText));
+	ok('an absent address file is refused by path', /uriContractFilePath \/nowhere\/store does not exist/.test(openAddressAdapter({ configValues: COMPLETE_CONFIG }).refusalText));
 
 	console.log(`edc-resolver-shell: ${passedCount} passed, ${failedCount} failed`);
 	process.exit(failedCount === 0 ? 0 : 1);

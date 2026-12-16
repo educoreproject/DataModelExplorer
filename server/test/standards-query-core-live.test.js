@@ -17,7 +17,7 @@ const dmeSearchModule = require('../../cli/lib.d/data-model-explorer/dataModelEx
 const { resolveContainerConnection } = require('../data-model/lib/user-graph/container-connection-resolver');
 const neo4jInstanceFactory = require('../data-model/lib/neo4j-instance/neo4j-instance');
 const { createGoldenGraphHandle, GOLDEN_RETRY_DELAY_MS_LIST } = require('../data-model/lib/neo4j-instance/golden-graph-handle');
-const { openForgeAdapter } = require('../lib/edc-resolver/forgeAdapter');
+const { openAddressAdapter } = require('../lib/edc-resolver/addressAdapter');
 const { createStandardsQueryCore } = require('../lib/standards-query/standardsQueryCore');
 const { stripCoreAdditions } = require('../lib/standards-query/answerSteps');
 const registry = require('../lib/standards-query/standardsQueryOperations.json');
@@ -52,9 +52,9 @@ const resolveConnectionFresh = (containerName, callback) => callback('', resolve
 dmeSearchModule.loadModuleConfig((configError, dmeModuleConfig) => {
 	if (configError) { console.log(`  FAIL: config: ${configError}`); process.exit(1); }
 	const goldenHandle = createGoldenGraphHandle({ goldenContainerName: dmeModuleConfig.goldenContainerName, queryTimeoutMs: 30000, retryDelayMsList: GOLDEN_RETRY_DELAY_MS_LIST, resolveConnectionFresh, neo4jGen });
-	const forgeAdapter = openForgeAdapter({ configValues: edcConfigValues });
-	ok('the forge adapter opens', !forgeAdapter.refusalText, forgeAdapter.refusalText);
-	const makeCore = (limitValues) => createStandardsQueryCore({ registry, limitConfigValues: limitValues, doorLimitValues: { sizeRefusalContactAddress: edcConfigValues.sizeRefusalContactAddress, sessionCapPerSub: 10, sessionIdleTtlSeconds: 1800, edcPublicPathPrefix: '/edc/' }, goldenHandle, forgeAdapter, dmeSearchModule, dmeModuleConfig, usageCounter: { countAnswer() {}, readCounts: (done) => done('', [{ operationName: 'stubbedCounter' }]) }, xLog: process.global.xLog, nowDate: () => new Date() });
+	const addressAdapter = openAddressAdapter({ configValues: edcConfigValues });
+	ok('the address adapter opens', !addressAdapter.refusalText, addressAdapter.refusalText);
+	const makeCore = (limitValues) => createStandardsQueryCore({ registry, limitConfigValues: limitValues, doorLimitValues: { sizeRefusalContactAddress: edcConfigValues.sizeRefusalContactAddress, sessionCapPerSub: 10, sessionIdleTtlSeconds: 1800, edcPublicPathPrefix: '/edc/' }, goldenHandle, addressAdapter, dmeSearchModule, dmeModuleConfig, usageCounter: { countAnswer() {}, readCounts: (done) => done('', [{ operationName: 'stubbedCounter' }]) }, xLog: process.global.xLog, nowDate: () => new Date() });
 	const core = makeCore(LIMITS);
 	const ceilingCore = makeCore({ ...LIMITS, dailyEmbeddingTokenCeiling: 1 });
 	const ask = (whichCore, operationName, input, done) => whichCore.runOperation({ operationName, input, principal: { kind: 'anonymous' } }, (unusedError, answer) => done({ ...answer, body: JSON.parse(answer.bodyText) }));
@@ -138,9 +138,15 @@ dmeSearchModule.loadModuleConfig((configError, dmeModuleConfig) => {
 				runNextExample();
 				return;
 			}
+			// dmeOffOldForge-121626: Rosetta is off by name, so its worked examples answer its refusal; they come back with Rosetta in the website
+			if (registryRow.operationName.startsWith('rosetta')) {
+				console.log(`  SKIP: about: the worked example of ${oneEntry.operation}: Rosetta is off by name while it moves into the website`);
+				runNextExample();
+				return;
+			}
 			const exampleInput = oneEntry.exampleBody || Object.fromEntries(new URL(oneEntry.exampleUrl).searchParams.entries());
 			// a retrieval example needs a store and an embedder, which the harness gives it: the core here has none, as an instance with no [rosetta-fuse] has none
-			const withCoreForExample = (useCore) => (oneEntry.method === 'POST' ? require('./lib/rosettaLiveHarness').openHarness({}, (harnessError, harness) => useCore(harness.core)) : useCore(core));
+			const withCoreForExample = (useCore) => (oneEntry.method === 'POST' ? require('./lib/standardsQueryLiveHarness').openHarness({}, (harnessError, harness) => useCore(harness.core)) : useCore(core));
 			withCoreForExample((exampleCore) => exampleCore.runOperation({ operationName: registryRow.operationName, input: exampleInput, principal: { kind: 'siteUser', role: 'admin', userRefId: 'liveTest' } }, (exampleError, exampleAnswer) => {
 				const exampleBody = JSON.parse(exampleAnswer.bodyText);
 				const exampleObject = registryRow.bodyForm === 'envelope' ? exampleBody.answer : exampleBody;
@@ -228,7 +234,7 @@ dmeSearchModule.loadModuleConfig((configError, dmeModuleConfig) => {
 				}),
 			}, sessionDone), callback); },
 		};
-		const reconnectCore = createStandardsQueryCore({ registry, limitConfigValues: LIMITS, doorLimitValues: { sizeRefusalContactAddress: edcConfigValues.sizeRefusalContactAddress, sessionCapPerSub: 10, sessionIdleTtlSeconds: 1800, edcPublicPathPrefix: '/edc/' }, goldenHandle: reconnectingHandle, forgeAdapter, dmeSearchModule, dmeModuleConfig, usageCounter: { countAnswer() {}, readCounts: (done) => done('', [{ operationName: 'stubbedCounter' }]) }, xLog: process.global.xLog, nowDate: () => new Date() });
+		const reconnectCore = createStandardsQueryCore({ registry, limitConfigValues: LIMITS, doorLimitValues: { sizeRefusalContactAddress: edcConfigValues.sizeRefusalContactAddress, sessionCapPerSub: 10, sessionIdleTtlSeconds: 1800, edcPublicPathPrefix: '/edc/' }, goldenHandle: reconnectingHandle, addressAdapter, dmeSearchModule, dmeModuleConfig, usageCounter: { countAnswer() {}, readCounts: (done) => done('', [{ operationName: 'stubbedCounter' }]) }, xLog: process.global.xLog, nowDate: () => new Date() });
 		const waitForCacheProof = (done) => {
 			const sessionCountBefore = sessionCount;
 			let answeredCount = 0;

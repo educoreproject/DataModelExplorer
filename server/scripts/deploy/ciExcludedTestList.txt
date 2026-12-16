@@ -72,7 +72,6 @@ server/test/forged-use-cases-live.test.js	needs a graph container (Neo4j / docke
 server/test/golden-graph-handle-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/native-identifier-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/neo4j-write-gate.test.js	needs a graph container (Neo4j / docker), not on GitHub
-server/test/ontology-addresses-forge.test.js	needs an educoreForge checkout and the uriContract store, not on GitHub (what needs neither is ontology-published-files.test.js)
 server/test/passport-is-identity.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/prompt-graph-model-identical.test.js	needs the real prompts in the configs repository (the CI stand-in prompts hold no <graph_model> block)
 server/test/rater-preview.test.js	needs a graph container (Neo4j / docker), not on GitHub
@@ -80,12 +79,10 @@ server/test/rater-results.test.js	needs a graph container (Neo4j / docker), not 
 server/test/rater-tool-server.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/read-seam-hardening.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/retired-schema-pages.test.js	needs a graph container (Neo4j / docker), not on GitHub
-server/test/rosetta-interpret.test.js	needs the educoreForge code (a separate repository)
-server/test/rosetta-search-description.test.js	needs the educoreForge code (a separate repository)
 server/test/schema-equivalents-ontology-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/schema-provider-live-timing.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/standard-downloads-publications.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/standard-downloads.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/standards-neighbourhood-allFamilies.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/standards-neighbourhood.test.js	needs a graph container (Neo4j / docker), not on GitHub
-server/test/standards-query-core-live.test.js	needs the educoreForge code (a separate repository)
+server/test/standards-query-core-live.test.js	needs a graph container (Neo4j / docker), not on GitHub

@@ -12,7 +12,7 @@
 // Needs the local golden and the qbook config; with no graph it SKIPs by name. Run: node server/test/explorer-uris-live.test.js
 // (SUBJECT_SERVER_PATH=<another tree's server dir> runs the same gates on that tree's access points.)
 
-const { goldenHandle, forgeAdapter, branchLibrary, baselineLibrary, resolveUri, GATE_WAIT_MILLISECONDS, GATE_WAIT_LIMIT, URI_MINTER_ACCESS_POINT_NAME } = require('./lib/explorerLiveHarness');
+const { goldenHandle, addressAdapter, branchLibrary, baselineLibrary, resolveUri, GATE_WAIT_MILLISECONDS, GATE_WAIT_LIMIT, URI_MINTER_ACCESS_POINT_NAME } = require('./lib/explorerLiveHarness');
 
 let passed = 0;
 let failed = 0;

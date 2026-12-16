@@ -52,7 +52,8 @@ check('B3 admin.vue reads the pending list only when mayUse(\'pending-approvals\
 const unguardedTabList = toolNameList.filter((toolName) => !new RegExp(`v-if="mayUse\\('${toolName}'\\)"[\\s\\S]{0,200}selectTool\\('${toolName}'\\)`).test(adminPageText));
 check('B3 every tab is shown only behind mayUse', !unguardedTabList.length, JSON.stringify(unguardedTabList));
 const notPermittedIndex = adminPageText.indexOf('v-else-if="!mayUse(selectedTool)"');
-const firstToolIndex = Math.min(...['<add-edit-user', '<pending-approvals', '<manifest-editor', '<oauth-admin', '<ceds-rater-admin'].map((tagText) => adminPageText.indexOf(tagText)));
+// the manifest editor mounts no component while it is cut loose from educoreForge (dmeOffOldForge-121626); a tag absent from the page is not a tool to come first
+const firstToolIndex = Math.min(...['<add-edit-user', '<pending-approvals', '<manifest-editor', '<oauth-admin', '<ceds-rater-admin'].map((tagText) => adminPageText.indexOf(tagText)).filter((tagIndex) => tagIndex >= 0));
 check('B3 the not-permitted alert comes before every tool component, so a refused tool is never mounted', notPermittedIndex > 0 && notPermittedIndex < firstToolIndex, `alert at ${notPermittedIndex}, first tool at ${firstToolIndex}`);
 
 // B4

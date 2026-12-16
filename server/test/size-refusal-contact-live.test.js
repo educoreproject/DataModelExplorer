@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
-const { openHarness } = require('./lib/rosettaLiveHarness');
+const { openHarness } = require('./lib/standardsQueryLiveHarness');
 const registry = require('../lib/standards-query/standardsQueryOperations.json');
 
 const anonymous = { kind: 'anonymous', userRefId: '', role: '' };
@@ -57,6 +57,12 @@ openHarness({ limitOverrideValues: {}, doorOverrideValues: { sizeRefusalContactA
 			return;
 		}
 		const oneCase = CASE_LIST[caseIndex];
+		// dmeOffOldForge-121626: Rosetta is off by name, so its own size refusals are not reached; they come back with Rosetta in the website
+		if (oneCase.operationName.startsWith('rosetta')) {
+			console.log(`  SKIP: ${oneCase.refusalName}: ${oneCase.operationName} is off by name while Rosetta moves into the website`);
+			runCase(caseIndex + 1);
+			return;
+		}
 		ask(oneCase.operationName, oneCase.input, (httpStatus, answer) => {
 			ok(`${oneCase.refusalName}: the refusal says who to write to, from config`, answer.refusalName === oneCase.refusalName && bodyHasContact(answer), `${httpStatus} ${JSON.stringify(answer).slice(0, 240)}`);
 			runCase(caseIndex + 1);
@@ -70,7 +76,7 @@ openHarness({ limitOverrideValues: {}, doorOverrideValues: { sizeRefusalContactA
 		const resolverConfig = { ...harness.edcConfigValues, wholeBlockMaxBytes: CAP_BYTES, directBlockMaxBytes: CAP_BYTES, sizeRefusalContactAddress: CONFIGURED_ADDRESS };
 		process.global = { ...process.global, xLog: { status() {}, verbose() {}, result() {}, error() {} }, getConfig: () => resolverConfig };
 		const library = {};
-		require('../data-model/access-points-dot-d/accessPoints.d/edc-resolver.js')({ dotD: { library: { add: (moduleName, serviceFunction) => { library.serviceFunction = serviceFunction; } } }, passThroughParameters: {} });
+		require('../data-model/access-points-dot-d/accessPoints.d/edc-resolver.js')({ dotD: { library: { add: (accessPointName, serviceFunction) => { if (accessPointName === 'edc-resolver') { library.serviceFunction = serviceFunction; } } } }, passThroughParameters: {} });
 		library.serviceFunction({ edcRequestPath: `/schemaBlock/sha256/${OVER_CAP_SCHEMA_BLOCK}`, answerFormat: 'json', whenClientGone: () => {} }, (accessPointError, answered) => {
 			const body = JSON.parse(answered.bodyText);
 			ok('the resolver\'s 413 says who to write to, from config', answered.httpStatus === 413 && body.contact === CONFIGURED_ADDRESS && body.error.includes(CONFIGURED_ADDRESS), answered.bodyText.slice(0, 300));

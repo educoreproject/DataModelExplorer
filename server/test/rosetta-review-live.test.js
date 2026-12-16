@@ -1,4 +1,6 @@
 'use strict';
+console.log('  SKIP: rosetta-review-live: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
+process.exit(0);
 // rosetta-review-live.test.js — the outside read of P4 (REVIEW-P4-rosettaJudged-110526.md), each finding a gate seen failing first. A fake vendor at the forge client's network seam: nothing reaches Anthropic. A file with no graph says SKIP: by name, and the suite counts it.
 //   node server/test/rosetta-review-live.test.js [gateName ...]
 

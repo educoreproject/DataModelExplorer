@@ -9,7 +9,7 @@
 // Needs the local golden and the qbook config; with no graph it SKIPs by name. Run: node server/test/meanings-explorer-live.test.js
 // (SUBJECT_SERVER_PATH=<another tree's server dir> runs the same gates on that tree, eg the branch base, to watch them fail there.)
 
-const { goldenHandle, forgeAdapter, branchLibrary, baselineLibrary, resolveUri, GATE_WAIT_MILLISECONDS, GATE_WAIT_LIMIT, URI_MINTER_ACCESS_POINT_NAME } = require('./lib/explorerLiveHarness');
+const { goldenHandle, addressAdapter, branchLibrary, baselineLibrary, resolveUri, GATE_WAIT_MILLISECONDS, GATE_WAIT_LIMIT, URI_MINTER_ACCESS_POINT_NAME } = require('./lib/explorerLiveHarness');
 
 let passed = 0;
 let failed = 0;
@@ -224,7 +224,7 @@ stepList.push((done) => timeRead(`meaning:${CEDS_CARD_STABLE_ID}`, (nodeError, n
 	ok('the meaning names itself: kind meaning, its tier, its uri the card\'s stableId', meaningNode.kind === 'meaning' && meaningNode.referenceTier === 'property' && meaningNode.uri === CEDS_CARD_STABLE_ID && meaningNode.uriKind === 'edc');
 	const slotNameList = Object.keys(meaningNode.tuple || {});
 	ok('its tuple holds the role-named slots domain, property and range, in that order', JSON.stringify(slotNameList) === JSON.stringify(['domain', 'property', 'range']), JSON.stringify(meaningNode.tuple || meaningNode.tupleAbsentName));
-	ok('every tuple slot carries its kind, native id, label and an EDUcore uri', slotNameList.length > 0 && slotNameList.every((slotName) => { const onePart = meaningNode.tuple[slotName]; return onePart.kind && onePart.nativeId && onePart.label && typeof onePart.uri === 'string' && onePart.uri.startsWith(forgeAdapter.baseIri); }));
+	ok('every tuple slot carries its kind, native id, label and an EDUcore uri', slotNameList.length > 0 && slotNameList.every((slotName) => { const onePart = meaningNode.tuple[slotName]; return onePart.kind && onePart.nativeId && onePart.label && typeof onePart.uri === 'string' && onePart.uri.startsWith(addressAdapter.baseIri); }));
 	const groupList = meaningNode.expressedInGroupList || [];
 	const elementList = groupList.flatMap((oneGroup) => oneGroup.elementList);
 	ok(`"Expressed in" groups its ${meaningNode.expressionCount} elements by standard, every one listed`, groupList.length > 1 && elementList.length === meaningNode.expressionCount && !meaningNode.expressionsTruncated, `${groupList.length} groups, ${elementList.length} of ${meaningNode.expressionCount}`);

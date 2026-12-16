@@ -1,4 +1,6 @@
 'use strict';
+console.log('  SKIP: rosetta-judged-live: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
+process.exit(0);
 // rosetta-judged-live.test.js — the judged step on the real golden with a fake vendor at the forge client's network seam (standardsQueryService-110326 P4): the real client, judgeOne, renderer, store and graph run, and nothing reaches Anthropic. Skipped by name when no graph is reachable.
 // Gates here: G4.2 the fuse, G4.3 a clean record, G4.4 isolation, G4.5 injection, G4.6 retention, G4.8 size and pages, G4.9 cancel and restart, G4.10 the vendor's failure, G4.11 about, and the refusal with no judge. The four arms of G4.1 spend real money and live in runs/P4/.
 //   node server/test/rosetta-judged-live.test.js [gateName ...]   with names, only those run.
