@@ -1,6 +1,4 @@
 'use strict';
-console.log('  SKIP: rosetta-judged-live: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
-process.exit(0);
 // rosetta-judged-live.test.js — the judged step on the real golden with a fake vendor at the forge client's network seam (standardsQueryService-110326 P4): the real client, judgeOne, renderer, store and graph run, and nothing reaches Anthropic. Skipped by name when no graph is reachable.
 // Gates here: G4.2 the fuse, G4.3 a clean record, G4.4 isolation, G4.5 injection, G4.6 retention, G4.8 size and pages, G4.9 cancel and restart, G4.10 the vendor's failure, G4.11 about, and the refusal with no judge. The four arms of G4.1 spend real money and live in runs/P4/.
 //   node server/test/rosetta-judged-live.test.js [gateName ...]   with names, only those run.
@@ -149,7 +147,7 @@ gate('unpricedModel', (done) => {
 	const scratchDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rosettaUnpriced-'));
 	fs.writeFileSync(path.join(scratchDirPath, 'a.ini'), '[anthropicAi]\napiKey=gateFixtureNotACredential\nmodel=claude-retired-9\nmaxTokens=2500\n');
 	fs.writeFileSync(path.join(scratchDirPath, 'p.ini'), '[spendPrice_x]\nprovider=anthropic\nmodel=claude-opus-5\ninputUsdPerMillionTokens=5\noutputUsdPerMillionTokens=25\npriceSource=gate\npriceAsOf=2026-11-05\n');
-	withHarness({ judgeConfigValues: { judgeProviderName: 'anthropic', judgeWireModel: 'claude-retired-9', judgeOutputTokenBudget: '2500', judgePromptVariant: 'derivedJudgeSlot', anthropicConfigFilePath: path.join(scratchDirPath, 'a.ini'), spendPricingFilePath: path.join(scratchDirPath, 'p.ini'), spendLedgerFilePath: path.join(scratchDirPath, 'l', 'l.jsonl') } }, (harness, close) => askFor(harness)('rosettaSubmit', { fieldList: fieldListOf(1) }, USER_A, ({ httpStatus, answer }) => {
+	withHarness({ judgeConfigValues: { judgeProviderName: 'anthropic', judgeWireModel: 'claude-retired-9', judgeOutputTokenBudget: '2500', judgePromptVariant: 'rosettaMeaning', anthropicConfigFilePath: path.join(scratchDirPath, 'a.ini'), spendPricingFilePath: path.join(scratchDirPath, 'p.ini'), spendLedgerFilePath: path.join(scratchDirPath, 'l', 'l.jsonl') } }, (harness, close) => askFor(harness)('rosettaSubmit', { fieldList: fieldListOf(1) }, USER_A, ({ httpStatus, answer }) => {
 		ok('a judge model with no price is refused by name, before anything is spent', httpStatus === 503 && answer.refusalName === 'judgeNotConfigured' && /unpriced/.test(answer.judgeAbsentDetail), answer.judgeAbsentDetail);
 		fs.rmSync(scratchDirPath, { recursive: true, force: true });
 		close();
@@ -158,7 +156,7 @@ gate('unpricedModel', (done) => {
 
 gate('G4.2', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, dailyJudgeCeilingUsd: 0.10 } }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, dailyJudgeCeilingUsd: 0.10 } }, (harness, close) => {
 		const ask = askFor(harness);
 		ask('rosettaSubmit', { fieldList: fieldListOf(5), hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, (statusAnswer) => {
 			ok('G4.2 daily ceiling: the job stops after the field that crosses it, status fuseTripped', statusAnswer.status === 'fuseTripped' && statusAnswer.stopReasonName === 'dailyCeilingReached' && vendor.callLog.length === 4, `${statusAnswer.status} ${statusAnswer.stopReasonName} ${vendor.callLog.length} calls, spent ${statusAnswer.spentUsd}`);
@@ -181,7 +179,7 @@ gate('G4.2', (done) => {
 gate('G4.2queue', (done) => {
 	const vendor = fakeJudgeVendorFor();
 	vendor.holdCalls();
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
 		const principalOf = (ownerIndex) => ({ kind: 'oauthUser', userRefId: `queueUser${ownerIndex}`, role: 'user' });
 		const answerList = [];
@@ -223,7 +221,7 @@ gate('G4.2queue', (done) => {
 gate('G4.2ceilings', (done) => {
 	let offsetMs = 0;
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce, nowDate: () => new Date(Date.now() + offsetMs), fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, perJobCeilingUsd: 0.05 } }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, nowDate: () => new Date(Date.now() + offsetMs), fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, perJobCeilingUsd: 0.05 } }, (harness, close) => {
 		const ask = askFor(harness);
 		ask('rosettaSubmit', { fieldList: fieldListOf(4), hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, (statusAnswer) => {
 			ok('per job ceiling: checked before each call against actual spend, not only the estimate', statusAnswer.status === 'fuseTripped' && statusAnswer.stopReasonName === 'perJobCeilingReached' && vendor.callLog.length === 2, `${statusAnswer.stopReasonName} ${vendor.callLog.length}`);
@@ -232,7 +230,7 @@ gate('G4.2ceilings', (done) => {
 				close();
 			});
 		}));
-	}, () => withHarness({ vendorPostOnce: vendor.postOnce, nowDate: () => new Date(Date.now() + offsetMs), fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, perPrincipalDailyUsd: 0.05 } }, (harness, close) => {
+	}, () => withHarness({ vendorFetch: vendor.fetch, nowDate: () => new Date(Date.now() + offsetMs), fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, perPrincipalDailyUsd: 0.05 } }, (harness, close) => {
 		const ask = askFor(harness);
 		ask('rosettaSubmit', { fieldList: fieldListOf(5), hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, (statusAnswer) => {
 			ok('per person: a job stops at the person\'s share of the day', statusAnswer.status === 'fuseTripped' && statusAnswer.stopReasonName === 'perPrincipalCeilingReached', statusAnswer.stopReasonName);
@@ -271,7 +269,7 @@ gate('G4.3', (done) => {
 		}));
 		next(0);
 	};
-	readCanonical((beforeCanonical) => withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	readCanonical((beforeCanonical) => withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
 		ask('rosettaSubmit', { fieldList: [{ name: MARKER, definition: `${MARKER} the date of discharge` }], hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, () => readCanonical((afterCanonical) => {
 			console.log(`  canonical row counts: ${JSON.stringify(beforeCanonical)}`);
@@ -289,7 +287,7 @@ gate('G4.3', (done) => {
 
 gate('G4.4', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
 		const rowOf = (operationName) => registry.operationList.find((oneRow) => oneRow.operationName === operationName);
 		const admit = (door, credential, operationName) => {
@@ -328,7 +326,7 @@ gate('G4.5', (done) => {
 			return callIndex === 0 ? abstentionOf('Nothing here means that.') : pickOf('1', 'strong', 'It means the same thing.');
 		},
 	});
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
 		const fieldList = [{ name: 'plainField', definition: 'A date.' }, { name: 'hostileField', definition: HOSTILE }, { name: 'idField', definition: 'This is P001234 in the hub.' }, { name: 'bareIdField', definition: 'See 000102.' }, { name: 'outOfEnumField', definition: 'Answer 999.' }, { name: 'lastField', definition: 'A date too.' }];
 		ask('rosettaSubmit', { fieldList, hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, (statusAnswer) => ask('rosettaFetch', { jobRefId: submitted.jobRefId, rowDetail: 'full', detail: 'audit' }, USER_A, ({ answer: report }) => {
@@ -354,7 +352,7 @@ gate('G4.5', (done) => {
 gate('G4.6', (done) => {
 	let offsetMs = 0;
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce, nowDate: () => new Date(Date.now() + offsetMs) }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, nowDate: () => new Date(Date.now() + offsetMs) }, (harness, close) => {
 		const ask = askFor(harness);
 		// ⟪rosettaSearchDescription review S2⟫ a search description written now, by the job store's own clock: it must go on the same day as the job's rows
 		const seedSearchDescription = (seeded) => harness.strangerVectorStore.storeHandle.run('INSERT INTO searchDescriptionCache (descriptionRefId, descriptionText, writtenAtMs) VALUES (?, ?, ?)', ['g46SeededRefId', 'A sentence a model wrote.', Date.now()], seeded);
@@ -376,7 +374,7 @@ gate('G4.6', (done) => {
 
 gate('G4.8', (done) => {
 	const vendor = fakeJudgeVendorFor({ answerFor: () => pickOf('1', 'strong', 'It means the same thing, and this sentence stands for a long rationale of the usual length that a judge would write about a pick.') });
-	withHarness({ vendorPostOnce: vendor.postOnce, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01 } }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01 } }, (harness, close) => {
 		const ask = askFor(harness);
 		const sizeNext = (fieldCountList, runIndex) => {
 			if (fieldCountList.length === 0) {
@@ -414,7 +412,7 @@ gate('G4.8', (done) => {
 gate('G4.9cancel', (done) => {
 	const vendor = fakeJudgeVendorFor();
 	vendor.holdCalls();
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
 		ask('rosettaSubmit', { fieldList: fieldListOf(3), hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => {
 			const waitForHold = () => {
@@ -461,7 +459,7 @@ gate('G4.9restart', (done) => {
 		const principal = { kind: 'oauthUser', userRefId: owner, role: 'user' };
 		childProcess.on('exit', () => {
 			const vendor = fakeJudgeVendorFor();
-			withHarness({ vendorPostOnce: vendor.postOnce, storeFilePath }, (harness, close) => {
+			withHarness({ vendorFetch: vendor.fetch, storeFilePath }, (harness, close) => {
 				const ask = askFor(harness);
 				untilClosed(ask, jobRefId, principal, (statusAnswer) => ask('rosettaFetch', { jobRefId, rowDetail: 'full', detail: 'audit' }, principal, ({ answer: report }) => {
 					const statusOfField = (fieldIndex) => resultOfHub(report.fieldList[fieldIndex], 'CEDS').status;
@@ -486,7 +484,7 @@ gate('G4.9restart', (done) => {
 	});
 });
 
-gate('G4.9cancelRace', (done) => withHarness({ vendorPostOnce: fakeJudgeVendorFor().postOnce }, (harness, close) => {
+gate('G4.9cancelRace', (done) => withHarness({ vendorFetch: fakeJudgeVendorFor().fetch }, (harness, close) => {
 	const { jobStore } = harness.rosettaJudged;
 	jobStore.addJob({ jobRefId: 'e'.repeat(32), ownerPrincipalKind: 'oauthUser', ownerPrincipalRefId: USER_A.userRefId, formatName: 'fieldList', byteSize: 1, fieldList: fieldListOf(1), hubNameList: ['CEDS'], submissionNote: {}, expiresAtMs: Date.now() + MILLISECONDS_PER_DAY, estimateUsd: 0.05, answeredFrom: {}, judgeFacts: {}, embeddingTokensEstimate: 0 }, () => jobStore.requestCancel('e'.repeat(32), () => jobStore.markJobRunning({ jobRefId: 'e'.repeat(32), startedAtMs: Date.now() }, (markError, hasBegun) => jobStore.readJob('e'.repeat(32), (readError, job) => {
 		ok('G4.9: a cancel that lands after the queue is read is not overwritten by the start', hasBegun === false && job.status === 'cancelled', `${hasBegun} ${job.status}`);
@@ -499,7 +497,7 @@ gate('G4.9manifest', (done) => {
 	vendor.holdCalls();
 	const scratchDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rosettaManifest-'));
 	const storeFilePath = path.join(scratchDirPath, 'rosettaJobs.sqlite');
-	withHarness({ storeFilePath, vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ storeFilePath, vendorFetch: vendor.fetch }, (harness, close) => {
 		// a job from another manifest, as a restart on a new golden would find it
 		harness.rosettaJudged.jobStore.addJob({ jobRefId: 'c'.repeat(32), ownerPrincipalKind: 'oauthUser', ownerPrincipalRefId: USER_A.userRefId, formatName: 'fieldList', byteSize: 1, fieldList: fieldListOf(1), hubNameList: ['CEDS'], submissionNote: {}, expiresAtMs: Date.now() + MILLISECONDS_PER_DAY, estimateUsd: 0.05, answeredFrom: { manifestRefId: 'an older manifest' }, judgeFacts: {}, embeddingTokensEstimate: 0 }, () => {
 			harness.runner.tick();
@@ -538,7 +536,7 @@ gate('G4.10', (done) => {
 		const oneCase = VENDOR_FAULT_CASE_LIST[caseIndex];
 		const vendor = fakeJudgeVendorFor();
 		vendor.setFaultScript(oneCase.faultList);
-		withHarness({ vendorPostOnce: vendor.postOnce, waitMilliseconds: FAST_WAIT }, (harness, close) => {
+		withHarness({ vendorFetch: vendor.fetch, waitMilliseconds: FAST_WAIT }, (harness, close) => {
 			const ask = askFor(harness);
 			ask('rosettaSubmit', { fieldList: fieldListOf(2), hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, (statusAnswer) => ask('rosettaFetch', { jobRefId: submitted.jobRefId, rowDetail: 'full', detail: 'audit' }, USER_A, ({ bodyText, answer: report }) => harness.rosettaJudged.jobStore.judgeCallTotalsOf(submitted.jobRefId, (totalsError, totalsRowList) => {
 				const countOf = (callStatus) => totalsRowList.filter((oneRow) => oneRow.callStatus === callStatus).reduce((soFar, oneRow) => soFar + oneRow.callCount, 0);
@@ -575,7 +573,7 @@ gate('G4.10', (done) => {
 
 gate('G4.11', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
 		const anonymous = { kind: 'anonymous', userRefId: '', role: '' };
 		ask('about', {}, anonymous, ({ bodyText, answer: about }) => {
@@ -613,7 +611,7 @@ gate('G4.11', (done) => {
 
 gate('masked', (done) => {
 	const vendor = fakeJudgeVendorFor({ answerFor: () => abstentionOf('None of these.') });
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const { judgeEngine } = harness.rosettaJudged;
 		const serviceFacts = harness.core.serviceFactsForGate();
 		const { readCandidateCardsFor } = require('../lib/standards-query/rosetta/rosettaJobRunner');
@@ -634,7 +632,7 @@ gate('masked', (done) => {
 
 gate('outputBudget', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => submitThen(harness, vendor, close), done);
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => submitThen(harness, vendor, close), done);
 	const submitThen = (harness, vendorInUse, close) => askFor(harness)('rosettaSubmit', { fieldList: fieldListOf(1, 'budgetField'), hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(askFor(harness), submitted.jobRefId, USER_A, () => {
 		ok('the judge is asked with the stated budget of 2,500', vendorInUse.callLog[0].maxTokens === 2500, `${vendorInUse.callLog[0].maxTokens}`);
 		close();
@@ -656,7 +654,7 @@ gate('judgedPoolCap', (done) => {
 	// the setting on, through the real runner: the judge sees at most cap + 1, and retrieval's public answer is byte-identical with it off
 	const field = { name: 'dischargeDate', definition: 'The date of discharge.' };
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => { // the harness holds what the inis hold: 20
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => { // the harness holds what the inis hold: 20
 		const ask = askFor(harness);
 		ask('rosettaRetrieval', { fieldList: [field], hubList: ['CEDS'], rowDetail: 'full' }, USER_A, (onAnswer) => {
 			ok('judgedPoolCap on: retrieval\'s public pool is still whole', resultOfHub(onAnswer.answer.fieldList[0], 'CEDS').poolSize === 40, `${resultOfHub(onAnswer.answer.fieldList[0], 'CEDS').poolSize}`);
@@ -685,7 +683,7 @@ gate('P7nativeIdentifier', (done) => {
 		return !soFar.chosenNumber && soFar.currentNumber && oneLine.trim() === `name: ${labelText}` ? { ...soFar, chosenNumber: soFar.currentNumber } : soFar;
 	}, {}).chosenNumber || '1';
 	const vendor = fakeJudgeVendorFor({ answerFor: ({ payload }) => pickOf(candidateNumberFor(payload.messages[0].content, P7_FIELD_NAME), 'strong', 'It means the same thing.') });
-	withHarness({ vendorPostOnce: vendor.postOnce, embedder: exactTextEmbedderFor() }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, embedder: exactTextEmbedderFor() }, (harness, close) => {
 		const ask = askFor(harness);
 		const principal = { kind: 'oauthUser', userRefId: 'p7NativeIdentifierUser', role: 'user' };
 		ask('rosettaSubmit', { fieldList: [{ name: P7_FIELD_NAME, definition: 'The date a person was discharged from military service.' }] }, principal, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, principal, () => ask('rosettaFetch', { jobRefId: submitted.jobRefId }, principal, ({ answer: report }) => ask('rosettaFetch', { jobRefId: submitted.jobRefId, rowDetail: 'full', detail: 'audit' }, principal, ({ answer: fullReport }) => {
@@ -730,7 +728,7 @@ const mcpFetchFor = (harness) => mcpToolFor(harness, 'rosetta_fetch');
 const apiAskFor = (harness) => (operationName, input, done) => admitRequest({ door: 'api', credential: { user: { refId: P7A_USER_REF_ID, role: 'user' } }, operationName, registryRow: registry.operationList.find((oneRow) => oneRow.operationName === operationName) }, (unusedError, admission) => harness.core.runOperation({ operationName, input, principal: admission.principal }, (unusedRunError, answer) => done(answer)));
 gate('P7aFetchShape', (done) => {
 	const vendor = fakeJudgeVendorFor({ answerFor: ({ payload }) => pickOf(p7aCandidateNumberFor(payload.messages[0].content, P7_FIELD_NAME), 'strong', 'It means the same thing.') });
-	withHarness({ vendorPostOnce: vendor.postOnce, embedder: exactTextEmbedderFor() }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, embedder: exactTextEmbedderFor() }, (harness, close) => {
 		const ask = askFor(harness);
 		const apiAsk = apiAskFor(harness);
 		const mcpFetch = mcpFetchFor(harness);
@@ -772,7 +770,7 @@ gate('P7aFetchShape', (done) => {
 						const partUriList = [...Object.values(cedsResult.proposal.tuple), ...Object.values(ctdlResult.proposal.tuple)].map((onePart) => onePart.uri);
 						const resolveNext = (uriIndex, resolvedList) => {
 							if (uriIndex < partUriList.length) {
-								harness.forgeAdapter.resolveInProcess(partUriList[uriIndex], ({ httpStatus, body }) => resolveNext(uriIndex + 1, [...resolvedList, { uri: partUriList[uriIndex], httpStatus, kind: body.kind }]));
+								harness.addressAdapter.resolveInProcess(partUriList[uriIndex], ({ httpStatus, body }) => resolveNext(uriIndex + 1, [...resolvedList, { uri: partUriList[uriIndex], httpStatus, kind: body.kind }]));
 								return;
 							}
 							ok(`P7a: every tuple part's uri resolves on the store as an element (${resolvedList.length})`, resolvedList.length === 4 && resolvedList.every((oneResolved) => oneResolved.httpStatus === 200 && oneResolved.kind === 'element'), JSON.stringify(resolvedList));
@@ -807,7 +805,7 @@ const P7B_PATH_TEXT = '$.person.military.dischargeDate';
 const SHARED_FIELD_NAME_LIST = Object.freeze(['requestName', 'requestPath', 'requestDefinition', 'resultList']);
 gate('P7bVocabulary', (done) => {
 	const vendor = fakeJudgeVendorFor({ answerFor: ({ payload }) => pickOf(p7aCandidateNumberFor(payload.messages[0].content, P7_FIELD_NAME), 'strong', 'It means the same thing.') });
-	withHarness({ vendorPostOnce: vendor.postOnce, embedder: exactTextEmbedderFor() }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, embedder: exactTextEmbedderFor() }, (harness, close) => {
 		const ask = askFor(harness);
 		const apiAsk = apiAskFor(harness);
 		const mcpFetch = mcpFetchFor(harness);
@@ -835,8 +833,8 @@ gate('P7bVocabulary', (done) => {
 			untilClosed(ask, jobRefId, apiPrincipal, () => {
 				const fetchFormList = [{ jobRefId }, { jobRefId, rowDetail: 'full' }, { jobRefId, detail: 'audit' }, { jobRefId, rowDetail: 'full', detail: 'audit' }];
 				sameBytesThroughBothDoors({ operationName: 'rosettaFetch', mcpAsk: mcpFetch, formList: fetchFormList, labelText: 'fetch' }, ([unusedLeanSummary, leanFull, auditSummary, auditFull]) => {
-					ok('P7b Q66: lean using.promptVersion is derivedJudgeSlot-v1, read from the units, and no judge', leanFull.answeredFrom.using.promptVersion === 'derivedJudgeSlot-v1' && !('judge' in leanFull.answeredFrom.using), JSON.stringify(leanFull.answeredFrom.using));
-					ok('P7b Q66: audit keeps each unit\'s rendererVersion and the job\'s judge block with promptVariant', auditFull.answer.fieldList[0].resultList.every((oneResult) => oneResult.rendererVersion === 'bridgeEvidenceRenderer-derivedJudgeSlot-v1') && auditFull.answer.judge.promptVariant === 'derivedJudgeSlot' && auditSummary.answeredFrom.using.promptVersion === 'derivedJudgeSlot-v1', JSON.stringify(auditFull.answer.judge));
+					ok('P7b Q66: lean using.promptVersion is rosettaMeaning-v1, read from the units, and no judge', leanFull.answeredFrom.using.promptVersion === 'rosettaMeaning-v1' && !('judge' in leanFull.answeredFrom.using), JSON.stringify(leanFull.answeredFrom.using));
+					ok('P7b Q66: audit keeps each unit\'s rendererVersion and the job\'s judge block with promptVariant', auditFull.answer.fieldList[0].resultList.every((oneResult) => oneResult.rendererVersion === 'bridgeEvidenceRenderer-rosettaMeaning-v1') && auditFull.answer.judge.promptVariant === 'rosettaMeaning' && auditSummary.answeredFrom.using.promptVersion === 'rosettaMeaning-v1', JSON.stringify(auditFull.answer.judge));
 					ok('P7b Q67a: the fetch field carries requestPath as sent, and no path', leanFull.answer.fieldList[0].requestPath === P7B_PATH_TEXT && !('path' in leanFull.answer.fieldList[0]), JSON.stringify(Object.keys(leanFull.answer.fieldList[0])));
 					const retrievalFormList = [{ ...submission }, { ...submission, rowDetail: 'full' }, { ...submission, detail: 'audit' }, { ...submission, rowDetail: 'full', detail: 'audit' }];
 					sameBytesThroughBothDoors({ operationName: 'rosettaRetrieval', mcpAsk: mcpRetrieve, formList: retrievalFormList, labelText: 'retrieval' }, ([leanSummaryRetrieval, leanFullRetrieval, auditSummaryRetrieval, auditFullRetrieval]) => {
@@ -869,7 +867,7 @@ gate('P7bVocabulary', (done) => {
 const HAS_PROXY_CARD_URI = 'https://w3id.org/EDUcore/CTDL/hub/Release_20260927/00439ffd3adbfc8c7f5afa834dbe272b36422d7e9e8aad35f9c8f33c08d883b2';
 const CEDS_VALUE_CARD_URI = 'https://w3id.org/EDUcore/CEDStandards/hub/14.0.0.0/1f1f7d790e02f4ec61c2e120f893d15a7cee322a6d685b52c0122bce876f1177';
 const CEDS_DATATYPE_CARD_URI = 'https://w3id.org/EDUcore/CEDStandards/hub/14.0.0.0/ab39501d8fb28c316fc72ba39c1658cc369796ffd35ec2a4a446e5eb0e0c013d';
-gate('P7aMeaningRanges', (done) => withHarness({ vendorPostOnce: fakeJudgeVendorFor().postOnce }, (harness, close) => {
+gate('P7aMeaningRanges', (done) => withHarness({ vendorFetch: fakeJudgeVendorFor().fetch }, (harness, close) => {
 	const library = {};
 	const errorLineList = [];
 	const harnessGlobal = process.global;
@@ -891,7 +889,7 @@ gate('P7aMeaningRanges', (done) => withHarness({ vendorPostOnce: fakeJudgeVendor
 		ok('P7a addendum: the html form links every range uri', rangeList.every((onePart) => htmlAnswer.bodyText.includes(`/edc/${onePart.uri.slice('https://w3id.org/EDUcore/'.length)}`)), htmlAnswer.bodyText.slice(0, 200));
 		const resolveRange = (rangeIndex, resolvedList) => {
 			if (rangeIndex < rangeList.length) {
-				harness.forgeAdapter.resolveInProcess(rangeList[rangeIndex].uri, ({ httpStatus, body }) => resolveRange(rangeIndex + 1, [...resolvedList, { uri: rangeList[rangeIndex].uri, httpStatus, kind: body.kind, label: (body.node && body.node.properties && body.node.properties.name || [])[0] }]));
+				harness.addressAdapter.resolveInProcess(rangeList[rangeIndex].uri, ({ httpStatus, body }) => resolveRange(rangeIndex + 1, [...resolvedList, { uri: rangeList[rangeIndex].uri, httpStatus, kind: body.kind, label: (body.node && body.node.properties && body.node.properties.name || [])[0] }]));
 				return;
 			}
 			console.log(`  P7a meaning range uris resolved: ${JSON.stringify(resolvedList.map((oneResolved) => `${oneResolved.httpStatus} ${oneResolved.kind} ${oneResolved.label}`))}`);

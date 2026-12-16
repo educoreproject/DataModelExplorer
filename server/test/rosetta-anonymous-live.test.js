@@ -1,6 +1,4 @@
 'use strict';
-console.log('  SKIP: rosetta-anonymous-live: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
-process.exit(0);
 // rosetta-anonymous-live.test.js — WORKORDER-rosettaMeanings-111026 R2, R3 and R4's Rosetta half, on the real golden with a fake vendor at the forge client's network seam
 // (the real client, judgeOne, renderer, store and graph run; nothing reaches Anthropic). Skipped by name when no graph is reachable.
 //   anonLimits      a visitor's job takes at most anonymousMaxFieldListLength fields; a visitor may submit anonymousJobsPerVisitorWindow jobs in the window, and another visitor is not counted with them
@@ -96,7 +94,7 @@ const gate = (gateName, runGate) => GATE_LIST.push({ gateName, runGate });
 
 gate('anonLimits', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
 		const { judgedValues } = harness.rosettaJudged;
 		visitorFor('203.0.113.10', (visitor) => visitorFor('203.0.113.11', (otherVisitor) => {
@@ -140,7 +138,7 @@ gate('anonLanes', (done) => {
 	vendor.holdCalls();
 	const VISITOR_COUNT = 21;
 	// the core is held to 2 slots, and the anonymous queue opened to all 21: if a submission took a core slot, the third would be refused busy
-	withHarness({ vendorPostOnce: vendor.postOnce, limitOverrideValues: { inFlightMax: 2 }, fuseOverrideValues: { anonymousMaxQueuedJobs: VISITOR_COUNT, anonymousJobServiceMaxInFlight: VISITOR_COUNT + 4, anonymousJobsOpenPerVisitor: 2, jobRunnerPollSeconds: 1 } }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, limitOverrideValues: { inFlightMax: 2 }, fuseOverrideValues: { anonymousMaxQueuedJobs: VISITOR_COUNT, anonymousJobServiceMaxInFlight: VISITOR_COUNT + 4, anonymousJobsOpenPerVisitor: 2, jobRunnerPollSeconds: 1 } }, (harness, close) => {
 		const ask = askFor(harness);
 		const { judgedValues } = harness.rosettaJudged;
 		const visitorList = [];
@@ -205,7 +203,7 @@ gate('anonLanes', (done) => {
 	}, () => {
 		const cappedVendor = fakeJudgeVendorFor();
 		cappedVendor.holdCalls();
-		withHarness({ vendorPostOnce: cappedVendor.postOnce }, (harness, close) => {
+		withHarness({ vendorFetch: cappedVendor.fetch }, (harness, close) => {
 			const ask = askFor(harness);
 			const { judgedValues } = harness.rosettaJudged;
 			const answerList = [];
@@ -227,7 +225,7 @@ gate('anonLanes', (done) => {
 			// the job rows' own cap: 21 at once past jobServiceMaxInFlight, the excess refused by name to retry, and the service still answering
 			const burstVendor = fakeJudgeVendorFor();
 			burstVendor.holdCalls();
-			withHarness({ vendorPostOnce: burstVendor.postOnce, fuseOverrideValues: { anonymousMaxQueuedJobs: VISITOR_COUNT } }, (harness, close) => {
+			withHarness({ vendorFetch: burstVendor.fetch, fuseOverrideValues: { anonymousMaxQueuedJobs: VISITOR_COUNT } }, (harness, close) => {
 				const ask = askFor(harness);
 				const { judgedValues } = harness.rosettaJudged;
 				const visitorList = [];
@@ -271,7 +269,7 @@ gate('anonLanes', (done) => {
 
 gate('anonCeilingSubmit', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.07, anonymousDailyCeilingUsd: 10 } }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.07, anonymousDailyCeilingUsd: 10 } }, (harness, close) => {
 		const ask = askFor(harness);
 		visitorFor('203.0.113.20', (visitor) => seedSpend({ harness, ownerPrincipalKind: 'anonymous', ownerPrincipalRefId: 'seededVisitor', usdSpent: 9.99 }, (seedError) => {
 			ok('seeded: $9.99 of anonymous judging today', !seedError, seedError);
@@ -293,7 +291,7 @@ gate('anonCeilingSubmit', (done) => {
 
 gate('anonCeilingCall', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, anonymousDailyCeilingUsd: 10 } }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, anonymousDailyCeilingUsd: 10 } }, (harness, close) => {
 		const ask = askFor(harness);
 		visitorFor('203.0.113.21', (visitor) => seedSpend({ harness, ownerPrincipalKind: 'anonymous', ownerPrincipalRefId: 'seededVisitor', usdSpent: 9.95 }, () => {
 			ask('rosettaSubmit', { fieldList: fieldListOf(1), hubList: ['CEDS'] }, visitor, (submitAnswer) => {
@@ -312,7 +310,7 @@ gate('anonCeilingCall', (done) => {
 		// at $9.00 spent the worst case fits: the call goes, entered at its worst case and corrected to the bill
 		const vendor2 = fakeJudgeVendorFor();
 		vendor2.holdCalls();
-		withHarness({ vendorPostOnce: vendor2.postOnce, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, anonymousDailyCeilingUsd: 10 } }, (harness, close) => {
+		withHarness({ vendorFetch: vendor2.fetch, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, anonymousDailyCeilingUsd: 10 } }, (harness, close) => {
 			const ask = askFor(harness);
 			visitorFor('203.0.113.22', (visitor) => seedSpend({ harness, ownerPrincipalKind: 'anonymous', ownerPrincipalRefId: 'seededVisitor', usdSpent: 9.0 }, () => ask('rosettaSubmit', { fieldList: fieldListOf(1), hubList: ['CEDS'] }, visitor, (submitAnswer) => {
 				const waitForCall = (waitCount) => (vendor2.heldCallCount() > 0 || waitCount > 200 ? afterCall() : setTimeout(() => waitForCall(waitCount + 1), 25));
@@ -332,7 +330,7 @@ gate('anonCeilingCall', (done) => {
 
 gate('anonLink', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
 		visitorFor('203.0.113.30', (visitor) => visitorFor('203.0.113.31', (otherVisitor) => ask('rosettaSubmit', { fieldList: fieldListOf(1), hubList: ['CEDS'] }, visitor, ({ answer: anonymousJob }) => untilClosed(ask, anonymousJob.jobRefId, visitor, () => ask('rosettaSubmit', { fieldList: fieldListOf(1), hubList: ['CEDS'] }, USER_A, ({ answer: signedInJob }) => untilClosed(ask, signedInJob.jobRefId, USER_A, () => {
 			const readerList = [['another visitor', otherVisitor], ['a signed-in person', USER_B]];
@@ -362,7 +360,7 @@ gate('anonLink', (done) => {
 gate('anonRetention', (done) => {
 	let offsetMs = 0;
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce, nowDate: () => new Date(Date.now() + offsetMs) }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, nowDate: () => new Date(Date.now() + offsetMs) }, (harness, close) => {
 		const ask = askFor(harness);
 		const { judgedValues, jobStore } = harness.rosettaJudged;
 		visitorFor('203.0.113.40', (visitor) => ask('rosettaSubmit', { fieldList: fieldListOf(1), hubList: ['CEDS'] }, visitor, ({ answer: anonymousJob }) => untilClosed(ask, anonymousJob.jobRefId, visitor, () => ask('rosettaSubmit', { fieldList: fieldListOf(1), hubList: ['CEDS'] }, USER_A, ({ answer: signedInJob }) => untilClosed(ask, signedInJob.jobRefId, USER_A, () => jobStore.readJob(anonymousJob.jobRefId, (unusedError, anonymousRow) => jobStore.readJob(signedInJob.jobRefId, (unusedSignedInError, signedInRow) => {
@@ -383,7 +381,7 @@ gate('anonRetention', (done) => {
 gate('prompts', (done) => {
 	// the first call answers with an ordinal-only rationale, which judgeOne re-asks once: the unit's stored prompt is then the re-ask's
 	const vendor = fakeJudgeVendorFor({ answerFor: ({ callIndex }) => (callIndex === 0 ? pickOf('1', 'strong', 'Candidate 1.') : pickOf('1', 'strong', 'The first candidate means the same thing as the field.')) });
-	withHarness({ vendorPostOnce: vendor.postOnce, fuseOverrideValues: { promptPageSize: 2 } }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, fuseOverrideValues: { promptPageSize: 2 } }, (harness, close) => {
 		const ask = askFor(harness);
 		ask('rosettaSubmit', { fieldList: fieldListOf(3, 'promptGate'), hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, () => ask('rosettaPrompts', { jobRefId: submitted.jobRefId }, USER_A, (firstPage) => ask('rosettaPrompts', { jobRefId: submitted.jobRefId, page: '2' }, USER_A, (secondPage) => {
 			const promptList = [...firstPage.answer.promptList, ...secondPage.answer.promptList];
@@ -409,7 +407,7 @@ gate('meaningVariant', (done) => {
 		return;
 	}
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce, judgePromptVariant: 'rosettaMeaning' }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, judgePromptVariant: 'rosettaMeaning' }, (harness, close) => {
 		const ask = askFor(harness);
 		ask('rosettaSubmit', { fieldList: [{ name: 'staffID', definition: 'The unique identifier assigned to a staff member.' }], hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, (statusAnswer) => ask('rosettaFetch', { jobRefId: submitted.jobRefId, detail: 'audit' }, USER_A, (fetchAnswer) => {
 			const sentCall = vendor.callLog[0];
@@ -460,7 +458,7 @@ gate('doors', (done) => {
 // ⟪review S1⟫ separate pots: anonymous spend never takes the signed-in day, nor signed-in spend the anonymous one
 gate('separatePots', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, dailyJudgeCeilingUsd: 0.5, anonymousDailyCeilingUsd: 0.5, perPrincipalDailyUsd: 10, anonymousPerVisitorDailyUsd: 10 } }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, dailyJudgeCeilingUsd: 0.5, anonymousDailyCeilingUsd: 0.5, perPrincipalDailyUsd: 10, anonymousPerVisitorDailyUsd: 10 } }, (harness, close) => {
 		const ask = askFor(harness);
 		visitorFor('203.0.113.60', (visitor) => seedSpend({ harness, ownerPrincipalKind: 'anonymous', ownerPrincipalRefId: 'seededVisitor', usdSpent: 0.495 }, () => ask('rosettaSubmit', { fieldList: fieldListOf(1), hubList: ['CEDS'] }, USER_A, (signedInAnswer) => {
 			ok('$0.495 of anonymous spend against a $0.50 signed-in day: a signed-in job is still admitted', signedInAnswer.httpStatus === 200, signedInAnswer.answer.refusalName);
@@ -479,7 +477,7 @@ gate('separatePots', (done) => {
 gate('perVisitor', (done) => {
 	const vendor = fakeJudgeVendorFor();
 	vendor.holdCalls();
-	withHarness({ vendorPostOnce: vendor.postOnce, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, anonymousPerVisitorDailyUsd: 0.5 } }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01, anonymousPerVisitorDailyUsd: 0.5 } }, (harness, close) => {
 		const ask = askFor(harness);
 		const { judgedValues } = harness.rosettaJudged;
 		visitorFor('203.0.113.70', (visitor) => {
@@ -504,7 +502,7 @@ gate('perVisitor', (done) => {
 // ⟪review⟫ no cached answer may reveal another submitter's text or identity: two visitors behind ONE address, and two signed-in people, each send the same field
 gate('cacheIsolation', (done) => {
 	const vendor = fakeJudgeVendorFor({ answerFor: ({ callIndex }) => pickOf('1', 'strong', `The first candidate means the same thing; answer number ${callIndex}.`) });
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
 		const sharedField = [{ name: 'cacheProbeField', definition: 'The date the student was discharged.' }];
 		const jobOf = (principal, jobDone) => ask('rosettaSubmit', { fieldList: sharedField, hubList: ['CEDS'] }, principal, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, principal, () => ask('rosettaFetch', { jobRefId: submitted.jobRefId, detail: 'audit', rowDetail: 'full' }, principal, (fetched) => jobDone(fetched))));
@@ -529,17 +527,17 @@ gate('cacheIsolation', (done) => {
 // ⟪review B1⟫ a variant the loaded forge does not render turns the judged step off at startup, by name, and nothing is admitted to fail unit by unit
 gate('variantAtStartup', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce, judgePromptVariant: 'noSuchVariant', judgedOffAllowed: true }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch, judgePromptVariant: 'noSuchVariant', judgedOffAllowed: true }, (harness, close) => {
 		askFor(harness)('rosettaSubmit', { fieldList: fieldListOf(1), hubList: ['CEDS'] }, USER_A, ({ httpStatus, answer }) => {
-			ok('an unknown judgePromptVariant: every submission is refused judgeNotConfigured, naming the variant and those the forge renders', httpStatus === 503 && answer.refusalName === 'judgeNotConfigured' && /judgePromptVariant 'noSuchVariant' is not a variant the loaded forge renders; it renders .*derivedJudgeSlot/.test(answer.judgeAbsentDetail), `${httpStatus} ${answer.judgeAbsentDetail}`);
+			ok('an unknown judgePromptVariant: every submission is refused judgeNotConfigured, naming the variant and those the renderer renders', httpStatus === 503 && answer.refusalName === 'judgeNotConfigured' && /judgePromptVariant 'noSuchVariant' is not a variant Rosetta's renderer renders; it renders rosettaMeaning/.test(answer.judgeAbsentDetail), `${httpStatus} ${answer.judgeAbsentDetail}`);
 			ok('and the vendor was never called', vendor.callLog.length === 0);
 			close();
 		});
 	}, () => {
 		const knownVendor = fakeJudgeVendorFor();
-		withHarness({ vendorPostOnce: knownVendor.postOnce, judgePromptVariant: 'derivedJudgeSlot' }, (harness, close) => {
+		withHarness({ vendorFetch: knownVendor.fetch, judgePromptVariant: 'rosettaMeaning' }, (harness, close) => {
 			askFor(harness)('rosettaSubmit', { fieldList: fieldListOf(1), hubList: ['CEDS'] }, USER_A, ({ httpStatus, answer }) => {
-				ok('a variant the forge renders: admitted', httpStatus === 200, answer.refusalName);
+				ok('a variant the renderer renders: admitted', httpStatus === 200, answer.refusalName);
 				untilClosed(askFor(harness), answer.jobRefId, USER_A, () => close());
 			});
 		}, done);
@@ -551,7 +549,7 @@ gate('sweepWithoutSecret', (done) => {
 	const storeDirPath = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rosettaSweepNoSecret-'));
 	const storeFilePath = path.join(storeDirPath, 'rosettaJobs.sqlite');
 	const vendor = fakeJudgeVendorFor();
-	openHarness({ embedder: (() => { const embedder = anyTextEmbedderFor(); return embedder; })(), storeFilePath, vendorPostOnce: vendor.postOnce }, (harnessError, harness) => {
+	openHarness({ embedder: (() => { const embedder = anyTextEmbedderFor(); return embedder; })(), storeFilePath, vendorFetch: vendor.fetch }, (harnessError, harness) => {
 		if (harnessError) { ok(`harness: ${harnessError}`, false); done(); return; }
 		harness.usedEmbedder.setGoldenHandle(harness.goldenHandle);
 		const ask = askFor(harness);
@@ -579,7 +577,7 @@ gate('sweepWithoutSecret', (done) => {
 // ⟪re-verification N2⟫ nothing a job reports may tell its owner that someone else sent the same text: the embedding estimate is the same cached or not
 gate('estimateCacheBlind', (done) => {
 	const vendor = fakeJudgeVendorFor();
-	withHarness({ vendorPostOnce: vendor.postOnce }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
 		const sameField = [{ name: 'estimateProbeField', definition: 'The date the learner left the programme.' }];
 		visitorFor('203.0.113.91', (firstVisitor) => visitorFor('203.0.113.92', (secondVisitor) => ask('rosettaSubmit', { fieldList: sameField, hubList: ['CEDS'] }, firstVisitor, ({ answer: firstJob }) => untilClosed(ask, firstJob.jobRefId, firstVisitor, (firstStatus) => ask('rosettaSubmit', { fieldList: sameField, hubList: ['CEDS'] }, secondVisitor, ({ answer: secondJob }) => untilClosed(ask, secondJob.jobRefId, secondVisitor, (secondStatus) => {

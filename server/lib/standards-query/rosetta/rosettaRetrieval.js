@@ -4,7 +4,7 @@
 //
 //   rosettaFuseValuesOf(configValues) → { fuseValues } | { refusalText }
 //   retrievalAnswerOf({ submissionForm, parsed, hubRowList, poolByTargetName, fieldVectorList, describedList, facts, fuseValues, detail }) → the answer (pure; detail lean | audit)
-//   createRosettaRetrieval({ fuseValues, strangerVectorStore, embedder, forgeRetrievalModules, searchDescriber, runCypher, checkGraphEmbeddingContract, neo4jIntegerOf, nowDate, xLog })
+//   createRosettaRetrieval({ fuseValues, strangerVectorStore, embedder, searchDescriber, runCypher, checkGraphEmbeddingContract, neo4jIntegerOf, nowDate, xLog })
 //     searchDescriber (rosettaSearchDescriber) is required, off or on: a field sent with no definition gets its search description as a second text, and the runner reads it here too
 //     → { runRetrieval({ withReadSession, serviceFacts, input, principal, detail, namedSubjectList, answerNoteValues }, done(err, { answer, retryAfterSeconds? })), retrieveCandidates(...), hubRowListFor({ withReadSession, serviceFacts }, done(err, hubRowList)), searchDescriber, stats() }
 //   retrieveCandidates({ session, serviceFacts, queryTextList: [name, definition?, searchDescription?], target }, done(err, { refusal } | { candidateList, poolSize, admittedCount, cosineRankOneOutsidePool?, target, embeddingModelVersion, status })): hitsPerText, minScore and k are the fuse's values, read once
@@ -32,7 +32,6 @@ const TEXT_INDEX_LABEL = 'DmeEmbedText';
 const TEXT_INDEX_PROPERTY_NAME = 'textEmbedding';
 const SHOW_VECTOR_INDEXES_CYPHER = 'SHOW INDEXES YIELD name, type, entityType, labelsOrTypes, properties';
 const HUB_LIST_CYPHER = 'MATCH (hub:HubDefinition) RETURN hub.hubName AS hubName, hub._source AS sourceName, hub.version AS hubVersion ORDER BY hubName';
-const BASE_ROLE_BY_KIND_FROM_VOCABULARY = Object.freeze({ class: 'CLASS', property: 'PROPERTY', optionSet: 'OPTION_SET' });
 const TIER_OFFERED = 'property';
 const OMITTED_COUNT_NAME_LIST = Object.freeze(['unresolvedRefOmittedCount', 'unresolvedContextOmittedCount', 'notWalkedOmittedCount']);
 
@@ -153,12 +152,10 @@ const fieldTextListOf = (oneField, searchDescriptionText) => {
 	return [...textRoleListByText.entries()].map(([textValue, textRoleList]) => ({ textValue, textHash: textHashOf(textValue), textRoleList }));
 };
 
-const createRosettaRetrieval = ({ fuseValues, strangerVectorStore, embedder, forgeRetrievalModules, searchDescriber, runCypher, checkGraphEmbeddingContract, neo4jIntegerOf, nowDate, xLog }) => {
+const createRosettaRetrieval = ({ fuseValues, strangerVectorStore, embedder, searchDescriber, runCypher, checkGraphEmbeddingContract, neo4jIntegerOf, nowDate, xLog }) => {
 	if (!searchDescriber || typeof searchDescriber.describeFieldList !== 'function') {
 		throw new Error(`${moduleName}: createRosettaRetrieval needs searchDescriber (rosettaSearchDescriber.buildRosettaSearchDescriber answers one, off or on)`);
 	}
-	const { candidateRetrievalLib, hubEdgeType, dmeRoles } = forgeRetrievalModules;
-	const baseRoleByBaseKind = Object.keys(BASE_ROLE_BY_KIND_FROM_VOCABULARY).reduce((soFar, baseKind) => ({ ...soFar, [baseKind]: dmeRoles[BASE_ROLE_BY_KIND_FROM_VOCABULARY[baseKind]] }), {});
 	const parserLimitValues = fuseValues;
 	const retrievalStats = { textsEmbeddedTotal: 0, embedCallsTotal: 0, cachedTextsServedTotal: 0, estimatedTokensTotal: 0, lastRequest: null };
 	let inFlightCount = 0;
@@ -281,10 +278,7 @@ const createRosettaRetrieval = ({ fuseValues, strangerVectorStore, embedder, for
 	};
 
 	const driverFor = ({ serviceFacts, graphFacts }) => createRetrievalDriver({
-		candidateRetrievalLib,
 		neo4jIntegerOf,
-		hubEdgeType,
-		baseRoleByBaseKind,
 		runCypher,
 		uriMinter: serviceFacts.uriMinter,
 		embeddingModelVersion: graphFacts.embeddingModelVersion,

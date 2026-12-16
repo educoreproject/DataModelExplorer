@@ -1,0 +1,84 @@
+{
+	"_comment": "DATA: what Rosetta's judged step knows of each hub it judges toward. SIBLING: educoreForge forges/ceds/lib/cedsHubBridging.js and forges/ctdl/lib/ctdlHubBridging.js (hubBridging), only the members Rosetta reads; this replaces rosettaJudgedSettings.json hubRowByName, which named those files. A hub in the graph with no row here is refused at submit by name. candidateRenderingAllowList: what the judge is shown of a candidate card, in this order. sourceAnchorBlindingNameList: names the rendered question may never show. renderedProseIdentifierRule: a rewrite of every rendered candidate string (null for none). toolCandidateNoun: how the select_candidate tool names a candidate.",
+	"_identifierScanComment": "identifierScan: a hub identifier in a field's text lets the judge match by id instead of meaning, so the field is not judged (design 4.8). identifierPatternList: each pattern matches a whole alphanumeric token, ignoring case. graphIdentifierSource { sourceName, identifierPropertyName }, when not null, reads the hub's own identifiers from the graph at startup (every node of that _source: its identifierPropertyName value, the last segment of its stableId when it holds a digit, and every run of six or more digits inside those), and the hub is refused by name when the graph gives none. retiredIdentifierList: identifiers the graph no longer carries that are still identifiers (the CEDS 14 remodel table's retired property ids, from educoreForge forges/ceds/data remodel tables), added with their digit runs.",
+	"_identifierReadComment": "A hub whose identifiers come from the graph has none until the golden graph is connected: rosettaJudgeModules reads them at every connection (a new golden can come back under the same container name), and until the first read lands that hub answers identifierNotReadTemplate, which the job service reports as hubNotJudged and the search describer as describerNotConfigured. {hubName} and {readState} are filled in.",
+	"identifierNotReadTemplate": "hub {hubName}'s identifiers have not been read from the graph yet ({readState})",
+	"identifierReadStateWording": {
+		"waitingForGraph": "the graph is not connected yet",
+		"reading": "the read is under way"
+	},
+	"hubFactsByName": {
+		"CEDS": {
+			"candidateRenderingAllowList": [
+				"name",
+				"propertyDefinition",
+				"domainName",
+				"domainDefinition",
+				"rangeOptionSetName",
+				"rangeOptionSetDefinition",
+				"rangeClassName",
+				"rangeClassDefinition",
+				"componentIdeaList"
+			],
+			"sourceAnchorBlindingNameList": [
+				"cedsId",
+				"cedsOriginalAnchorPropertyName",
+				"cedsOptionCode",
+				"cedsOptionOriginalAnchorPropertyName"
+			],
+			"renderedProseIdentifierRule": null,
+			"toolCandidateNoun": "CEDS candidate",
+			"identifierScan": {
+				"identifierPatternList": [
+					{
+						"patternName": "cedsPropertyId",
+						"regexSource": "P\\d{6}"
+					},
+					{
+						"patternName": "cedsClassId",
+						"regexSource": "C\\d{6}"
+					}
+				],
+				"graphIdentifierSource": {
+					"sourceName": "CEDS",
+					"identifierPropertyName": "cedsId"
+				},
+				"retiredIdentifierList": [
+					"P001070",
+					"P001071",
+					"P001072",
+					"P001073",
+					"P001074",
+					"P001075"
+				]
+			}
+		},
+		"CTDL": {
+			"candidateRenderingAllowList": [
+				"name",
+				"propertyDefinition",
+				"domainName",
+				"domainDefinition",
+				"rangeClassNameList",
+				"componentIdeaList"
+			],
+			"sourceAnchorBlindingNameList": [],
+			"renderedProseIdentifierRule": {
+				"patternSource": "\\b(?:ceterms|ceasn|qdata):([A-Za-z][A-Za-z0-9_]*)",
+				"replacementTemplate": "$1"
+			},
+			"toolCandidateNoun": "CTDL candidate",
+			"identifierScan": {
+				"identifierPatternList": [
+					{
+						"patternName": "ctdlTermCurie",
+						"regexSource": "\\b(?:ceterms|ceasn|qdata):[A-Za-z][A-Za-z0-9_]*"
+					}
+				],
+				"graphIdentifierSource": null,
+				"retiredIdentifierList": []
+			}
+		}
+	},
+	"minimumBareDigitRunLength": 6
+}

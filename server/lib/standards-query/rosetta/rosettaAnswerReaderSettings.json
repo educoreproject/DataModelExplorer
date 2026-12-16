@@ -1,0 +1,14 @@
+{
+	"_comment": "DATA for rosettaAnswerReader.js. SIBLING: educoreForge lib/bridge-framework/judgeComponent.js (judgeOne) and confidenceBandTable.js, with vocabulary.js CONFIDENCE_BAND_TABLE. confidenceByCategory: the confidence a picking category stands for; its names are the picking members of the tool's category enum (rosettaJudgeTool.json), and the reader refuses to load when they differ. abstainCategory: the category of an abstention. absentCategoryMark: what an abstention with no category is recorded as. ordinalRationalePattern: a rationale that names its pick only as 'candidate 3' is re-asked once to name it. reaskInstructionTemplateByFaultName: the re-ask's words, after the original user prompt; {rationaleQuote} is the JSON of the first rationaleQuoteLength characters of the refused rationale. The re-ask is in the forensic record, never in promptHash.",
+	"confidenceByCategory": { "strong": 0.9, "moderate": 0.7, "weakButReal": 0.5 },
+	"abstainCategory": "none",
+	"abstainChoice": "NONE",
+	"absentCategoryMark": "absent",
+	"ordinalRationalePattern": "\\b(candidate|option|choice)\\s+#?(\\d+)\\b",
+	"rationaleQuoteLength": 200,
+	"reaskInstructionTemplateByFaultName": {
+		"ordinalRationale": "{userPrompt}\n\nRESTATE YOUR RATIONALE: your previous rationale ({rationaleQuote}) identified your choice ONLY by its number, candidate {choice}. Restate it naming the candidate you chose by its NAME, so the reason is readable without the numbered list. When you CONTRAST two candidates, name BOTH of them by their names, never by number. Keep the same choice unless you have a reason to change it.",
+		"absentAbstainRationale": "{userPrompt}\n\nSTATE YOUR REASON: you answered {abstainChoice} — none of the candidates — but gave no rationale. State briefly why none of the candidates means the same thing as the source element. Keep the same answer unless you have a reason to change it."
+	},
+	"judgmentAnswerFieldList": ["choice", "chosenStableId", "category", "predicate"]
+}

@@ -4,7 +4,7 @@
 // The page shows the result for review and never goes on by itself. Rungs 1 and 2 (JSON, name/description lines) run in the browser, html/stores/rosettaFreeText.js.
 //
 //   rosettaInterpreterValuesOf(judgeConfigValues) → { interpreterValues } | { refusalText }. [rosetta-judge] holds the interpreter's keys beside the judge's, and shares its credential, price and ledger files.
-//   buildRosettaInterpreter({ judgeConfigValues, forgeAdapter, nowMs, xLog }, callback({ rosettaInterpreter } | { refusalText })). The forge's client, prices, spend record and ledger; an unpriced model is refused here, at startup.
+//   buildRosettaInterpreter({ judgeConfigValues, rosettaJudgeModules, nowMs, xLog }, callback({ rosettaInterpreter } | { refusalText })). Rosetta's own model client, prices, spend record and ledger; an unpriced model is refused here, at startup.
 //   createRosettaInterpreter({ interpreterValues, forcedToolClient, spendPricer, spendRecordLib, spendLedgerLib, nowMs, xLog }) → { interpretText, interpreterFacts }
 //   interpretText({ pastedText, refusedByName }, done(errText, answer)) → answer is { fieldList, droppedFieldCount, unusedLineCount, inputLineCount, interpretedBy }
 //     or a refusal { refusedByName, refusalName, reason, retryAfterSeconds? }
@@ -26,7 +26,7 @@
 
 const interpreterSettings = require('./rosettaInterpreterSettings.json');
 const { reasonOf } = require('./rosettaReasonWords');
-const { createGuardedModelCall, buildForgeModelParts, PROVIDER_NAME_ANTHROPIC, GUARD_REFUSAL_BUSY, GUARD_REFUSAL_SPEND_CEILING } = require('./rosettaGuardedModelCall');
+const { createGuardedModelCall, buildModelParts, PROVIDER_NAME_ANTHROPIC, GUARD_REFUSAL_BUSY, GUARD_REFUSAL_SPEND_CEILING } = require('./rosettaGuardedModelCall');
 
 const STOP_REASON_MAX_TOKENS = 'max_tokens';
 const INTEGER_SETTING_NAME_LIST = Object.freeze(['interpreterOutputTokenBudget', 'interpreterOutputTokenFloor', 'interpreterOutputTokensPerLine', 'interpreterMaxInputChars', 'interpreterMaxInputLines', 'interpreterMaxLineChars', 'interpreterMaxAttempts', 'interpreterMaxInFlight']);
@@ -254,21 +254,21 @@ const createRosettaInterpreter = ({ interpreterValues, forcedToolClient, spendPr
 };
 
 // ================================================================================
-// ASSEMBLY: the forge's own client, prices, spend record and ledger, as the judge uses them (rosettaGuardedModelCall.buildForgeModelParts)
+// ASSEMBLY: Rosetta's own client, prices, spend record and ledger, as the judge uses them (rosettaGuardedModelCall.buildModelParts)
 
-const buildRosettaInterpreter = ({ judgeConfigValues, forgeAdapter, nowMs, xLog }, callback) => {
+const buildRosettaInterpreter = ({ judgeConfigValues, rosettaJudgeModules, nowMs, xLog }, callback) => {
 	const valuesRead = rosettaInterpreterValuesOf(judgeConfigValues || {});
 	if (valuesRead.refusalText) {
 		callback({ refusalText: valuesRead.refusalText });
 		return;
 	}
 	const { interpreterValues } = valuesRead;
-	buildForgeModelParts({ forgeAdapter, wireModel: interpreterValues.interpreterWireModel, anthropicConfigFilePath: interpreterValues.anthropicConfigFilePath, spendPricingFilePath: interpreterValues.spendPricingFilePath, spendLedgerFilePath: interpreterValues.spendLedgerFilePath, ownerLabel: 'the interpreter' }, (partsBuilt) => {
+	buildModelParts({ rosettaJudgeModules, wireModel: interpreterValues.interpreterWireModel, anthropicConfigFilePath: interpreterValues.anthropicConfigFilePath, spendPricingFilePath: interpreterValues.spendPricingFilePath, spendLedgerFilePath: interpreterValues.spendLedgerFilePath, ownerLabel: 'the interpreter' }, (partsBuilt) => {
 		if (partsBuilt.refusalText) {
 			callback({ refusalText: partsBuilt.refusalText });
 			return;
 		}
-		const { forcedToolClient, spendPricer, spendRecordLib, spendLedgerLib } = partsBuilt.forgeModelParts;
+		const { forcedToolClient, spendPricer, spendRecordLib, spendLedgerLib } = partsBuilt.modelParts;
 		callback({ rosettaInterpreter: createRosettaInterpreter({ interpreterValues, forcedToolClient, spendPricer, spendRecordLib, spendLedgerLib, nowMs, xLog }) });
 	});
 };

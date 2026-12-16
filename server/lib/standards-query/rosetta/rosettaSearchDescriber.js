@@ -6,10 +6,12 @@
 //
 //   rosettaSearchDescriberValuesOf({ judgeConfigValues, fuseConfigValues }) → { describerValues } | { isOff: true } | { refusalText }. Its keys are [rosetta-judge]'s searchDescriber…;
 //     the vendor, credential, prices and ledger are the judge's and the interpreter's; the cache's retention is [rosetta-fuse]'s jobRetentionDays, as for job text.
-//   buildRosettaSearchDescriber({ judgeConfigValues, fuseConfigValues, storeHandle, forgeAdapter, nowMs, xLog }, callback({ searchDescriber }))
+//   buildRosettaSearchDescriber({ judgeConfigValues, fuseConfigValues, storeHandle, rosettaJudgeModules, nowMs, xLog }, callback({ searchDescriber }))
 //     ALWAYS answers a describer. Off, or not buildable, it is one that names why for every bare field (describerOff, describerNotConfigured), and retrieval goes on as before.
 //     The cache's retention sweep is armed FIRST, whatever the switch says, so sentences already kept still age out when the describer is turned off (review S2).
-//   createRosettaSearchDescriber({ describerValues, forgeModelParts, identifierScanList, searchDescriptionCache, nowMs, xLog }) → searchDescriber
+//   createRosettaSearchDescriber({ describerValues, modelParts, identifierScanListFor, searchDescriptionCache, nowMs, xLog }) → searchDescriber
+//     identifierScanListFor() → { identifierScanList } | { refusalText }: every judged hub's scan NOW (a hub's identifiers are read from the graph at each connection,
+//     rosettaJudgeModules). Asked before each model call: with any hub unread, that field is describerNotConfigured and nothing is spent.
 //   searchDescriber.describeFieldList({ fieldList, isAnonymous }, done('', { describedList })): describedList[i] is undefined for a field that has a description, else
 //     { searchDescription: { descriptionText, writtenByModel } } or { searchDescriptionAbsent: absentName, searchDescriptionAbsentReason: words }. It never errs: a failure is a name.
 //     isAnonymous (required, true or false) picks the pot that pays: a visitor who is not signed in, or a signed-in person and their judged jobs (review S3).
@@ -29,7 +31,7 @@
 const crypto = require('crypto');
 const describerSettings = require('./rosettaSearchDescriberSettings.json');
 const { reasonOf } = require('./rosettaReasonWords');
-const { createGuardedModelCall, buildForgeModelParts, PROVIDER_NAME_ANTHROPIC, GUARD_REFUSAL_BUSY, GUARD_REFUSAL_SPEND_CEILING, GUARD_STEP_NAME } = require('./rosettaGuardedModelCall');
+const { createGuardedModelCall, buildModelParts, PROVIDER_NAME_ANTHROPIC, GUARD_REFUSAL_BUSY, GUARD_REFUSAL_SPEND_CEILING, GUARD_STEP_NAME } = require('./rosettaGuardedModelCall');
 const { createSearchDescriptionCache, descriptionRefIdOf } = require('./searchDescriptionCache');
 const { judgedSettings, hubIdentifierScanFor, surfacesOfPart } = require('./rosettaJudgeEngine');
 
@@ -168,8 +170,8 @@ const eachAtMostAtOnce = ({ itemList, callsAtOnce, workOnOne }, done) => {
 	Array.from({ length: Math.min(callsAtOnce, itemList.length) }).forEach(startNext);
 };
 
-const createRosettaSearchDescriber = ({ describerValues, forgeModelParts, identifierScanList, searchDescriptionCache, nowMs, xLog }) => {
-	const { forcedToolClient, spendPricer, spendRecordLib, spendLedgerLib } = forgeModelParts;
+const createRosettaSearchDescriber = ({ describerValues, modelParts, identifierScanListFor, searchDescriptionCache, nowMs, xLog }) => {
+	const { forcedToolClient, spendPricer, spendRecordLib, spendLedgerLib } = modelParts;
 	const writtenByModel = forcedToolClient.wireModel;
 	const systemPrompt = describerSettings.systemPromptLineList.join('\n');
 	// one guard per pot: its own ceiling, its own recipes, its own in-flight cap, so a crowd of visitors can never make a signed-in person's request busy or broke
@@ -194,7 +196,16 @@ const createRosettaSearchDescriber = ({ describerValues, forgeModelParts, identi
 	const FAILED_STEP_ABSENT_NAME_BY_STEP = Object.freeze({ [GUARD_STEP_NAME.ledgerRead]: 'describerSpendUnknown', [GUARD_STEP_NAME.modelCall]: 'describerVendorFailed', [GUARD_STEP_NAME.ledgerWrite]: 'describerSpendUnknown' });
 
 	// one field, one call: answers its described entry and the sentence to cache, if any
-	const describeOne = ({ askRow, guardedModelCall }, done) => guardedModelCall.callGuarded({
+	const describeOne = ({ askRow, guardedModelCall }, done) => {
+		const scanRead = identifierScanListFor();
+		if (scanRead.refusalText) {
+			xLog.error(`${MODULE_NAME}: a field was not described, as a hub's identifier scan is not ready: ${scanRead.refusalText}`);
+			done({ described: absentOf('describerNotConfigured') });
+			return;
+		}
+		describeWithScans({ askRow, guardedModelCall, identifierScanList: scanRead.identifierScanList }, done);
+	};
+	const describeWithScans = ({ askRow, guardedModelCall, identifierScanList }, done) => guardedModelCall.callGuarded({
 		systemPrompt,
 		userPrompt: userPromptOf(askRow),
 		tool: describerSettings.tool,
@@ -286,7 +297,7 @@ const createRosettaSearchDescriber = ({ describerValues, forgeModelParts, identi
 // ================================================================================
 // ASSEMBLY
 
-const buildRosettaSearchDescriber = ({ judgeConfigValues, fuseConfigValues, storeHandle, forgeAdapter, nowMs, xLog }, callback) => {
+const buildRosettaSearchDescriber = ({ judgeConfigValues, fuseConfigValues, storeHandle, rosettaJudgeModules, nowMs, xLog }, callback) => {
 	const notConfigured = (refusalText) => {
 		xLog.error(`${MODULE_NAME}: off, every bare field says describerNotConfigured: ${refusalText}`);
 		callback({ searchDescriber: searchDescriberAbsentOf('describerNotConfigured') });
@@ -316,19 +327,19 @@ const buildRosettaSearchDescriber = ({ judgeConfigValues, fuseConfigValues, stor
 			return;
 		}
 		const { describerValues } = valuesRead;
-		buildForgeModelParts({ forgeAdapter, wireModel: describerValues.searchDescriberWireModel, anthropicConfigFilePath: describerValues.anthropicConfigFilePath, spendPricingFilePath: describerValues.spendPricingFilePath, spendLedgerFilePath: describerValues.spendLedgerFilePath, ownerLabel: 'the search describer' }, (partsBuilt) => {
+		buildModelParts({ rosettaJudgeModules, wireModel: describerValues.searchDescriberWireModel, anthropicConfigFilePath: describerValues.anthropicConfigFilePath, spendPricingFilePath: describerValues.spendPricingFilePath, spendLedgerFilePath: describerValues.spendLedgerFilePath, ownerLabel: 'the search describer' }, (partsBuilt) => {
 			if (partsBuilt.refusalText) {
 				notConfigured(partsBuilt.refusalText);
 				return;
 			}
-			const { forgeModelParts } = partsBuilt;
-			const scanReadList = Object.keys(judgedSettings.hubRowByName).map((hubName) => hubIdentifierScanFor({ judgeModules: forgeModelParts.judgeModules, hubName }));
-			const scanRefusal = scanReadList.find((scanRead) => scanRead.refusalText);
-			if (scanRefusal) {
-				notConfigured(`a hub's identifier scan would not build: ${scanRefusal.refusalText}`);
-				return;
-			}
-			callback({ searchDescriber: createRosettaSearchDescriber({ describerValues, forgeModelParts, identifierScanList: scanReadList.map((scanRead) => scanRead.identifierScan), searchDescriptionCache, nowMs, xLog }) });
+			const { modelParts } = partsBuilt;
+			// read at each call, not here: at startup the graph may not be connected yet, so no hub's identifiers are read
+			const identifierScanListFor = () => {
+				const scanReadList = rosettaJudgeModules.hubNameList.map((hubName) => hubIdentifierScanFor({ judgeModules: rosettaJudgeModules, hubName }));
+				const scanRefusal = scanReadList.find((scanRead) => scanRead.refusalText);
+				return scanRefusal ? { refusalText: scanRefusal.refusalText } : { identifierScanList: scanReadList.map((scanRead) => scanRead.identifierScan) };
+			};
+			callback({ searchDescriber: createRosettaSearchDescriber({ describerValues, modelParts, identifierScanListFor, searchDescriptionCache, nowMs, xLog }) });
 		});
 	});
 };

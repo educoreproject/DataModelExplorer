@@ -1,0 +1,127 @@
+{
+	"_comment": "DATA for rosettaModelClient.js: the select_candidate tool, judgeSlot-v1, anthropic dialect, copied from educoreForge apps/graph-builder/apps/bridge-maker/lib/selectCandidateSchema.js (SIBLING) by rendering it. At each call the choice enum is the question's choiceEnum and {toolCandidateNoun} is the hub's noun; nothing else varies, so the bytes on the wire are the old schema's bytes. The member order is the wire order.",
+	"_toolTextComment": "toolTextLineList: the tool as the identifier scan reads it (its toolText surface), one line per dialect the old scan rendered: {tool} is the JSON of the whole tool, {inputSchema} the JSON of its input_schema, which is what the ollama dialect was. Joined with a newline.",
+	"predicateRule": "judgeSlot-v1",
+	"toolCandidateNounPlaceholder": "{toolCandidateNoun}",
+	"toolTextLineList": [
+		"anthropic: {tool}",
+		"ollama: {inputSchema}"
+	],
+	"selectCandidateTool": {
+		"name": "select_candidate",
+		"description": "FIRST record sourceElementIdeaList: the distinct ideas the SOURCE ELEMENT refers to. THEN record candidateIdeaList: the same for every candidate. THEN record sortedCandidateList: every CANDIDATE INDEX NUMBER ordered from closest in meaning to furthest. THEN record ideaCoverage for the candidate you are about to choose: which SOURCE ELEMENT nouns it covers and which it misses. THEN record the single best matching {toolCandidateNoun} by its number, or NONE if no candidate is a correct match. You MUST ALSO record a discrete confidence CATEGORY (never a numeric probability) and a short RATIONALE — both are REQUIRED on every answer. When choice is NONE, category MUST be none: an abstention carries no confidence about any candidate. You MUST ALSO record a PREDICATE: how the chosen candidate relates in meaning to the SOURCE ELEMENT. When choice is NONE, predicate MUST be none.",
+		"input_schema": {
+			"type": "object",
+			"properties": {
+				"choice": {
+					"type": "string",
+					"enum": [
+						"1",
+						"NONE"
+					],
+					"description": "The chosen candidate number, or the string NONE."
+				},
+				"category": {
+					"type": "string",
+					"enum": [
+						"strong",
+						"moderate",
+						"weakButReal",
+						"none"
+					],
+					"description": "A discrete confidence category for the choice — strong, moderate, or weakButReal for a pick, reflecting how strongly the evidence supports it, never a numeric probability — or exactly none when choice is NONE. Always required."
+				},
+				"predicate": {
+					"type": "string",
+					"enum": [
+						"exactMatch",
+						"closeMatch",
+						"broadMatch",
+						"narrowMatch",
+						"none"
+					],
+					"description": "How the chosen candidate relates in meaning to the SOURCE ELEMENT. exactMatch: they mean the same thing and can be used interchangeably. closeMatch: close enough to be used in place of each other for most purposes, but not exactly the same. broadMatch: the candidate is BROADER than the source element; the source element is a more specific case of it. narrowMatch: the candidate is NARROWER than the source element; it is a more specific case of the source element. Exactly none when choice is NONE, and never otherwise. Always required."
+				},
+				"rationale": {
+					"type": "string",
+					"description": "A short rationale (one or two sentences) explaining the choice."
+				},
+				"sourceElementIdeaList": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "ADDITIONAL things the SOURCE ELEMENT refers to that are NOT already listed in its componentIdeaList, as bare nouns. One noun per entry, no phrases. An empty list is a correct answer when the provided list is complete. Do NOT describe what the element holds and do NOT restate its description."
+				},
+				"candidateIdeaList": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"candidateIndexNumber": {
+								"type": "string"
+							},
+							"ideaList": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							}
+						},
+						"required": [
+							"candidateIndexNumber",
+							"ideaList"
+						],
+						"additionalProperties": false
+					},
+					"description": "For EVERY candidate: its CANDIDATE INDEX NUMBER and any ADDITIONAL things that candidate refers to which are NOT already listed in its componentIdeaList, as bare nouns. One noun per entry, no phrases. An empty list is a correct answer."
+				},
+				"ideaCoverage": {
+					"type": "object",
+					"properties": {
+						"candidateIndexNumber": {
+							"type": "string"
+						},
+						"sourceNounsCovered": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"sourceNounsNotCovered": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						}
+					},
+					"required": [
+						"candidateIndexNumber",
+						"sourceNounsCovered",
+						"sourceNounsNotCovered"
+					],
+					"additionalProperties": false,
+					"description": "For the candidate you are about to choose: which of the SOURCE ELEMENT nouns it covers, and which it does not. Fill this in BEFORE deciding. When choice is NONE, use the closest candidate you considered."
+				},
+				"sortedCandidateList": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "Every CANDIDATE INDEX NUMBER offered, ordered from closest in meaning to the source element to furthest. Use the ORIGINAL index numbers; every candidate appears exactly once."
+				}
+			},
+			"required": [
+				"choice",
+				"category",
+				"predicate",
+				"rationale",
+				"sourceElementIdeaList",
+				"candidateIdeaList",
+				"sortedCandidateList",
+				"ideaCoverage"
+			],
+			"additionalProperties": false
+		}
+	}
+}
