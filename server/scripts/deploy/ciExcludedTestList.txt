@@ -72,7 +72,6 @@ server/test/forged-use-cases-live.test.js	needs a graph container (Neo4j / docke
 server/test/golden-graph-handle-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/native-identifier-live.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/neo4j-write-gate.test.js	needs a graph container (Neo4j / docker), not on GitHub
-server/test/ontology-addresses-forge.test.js	needs the uriContract address file in dataStores/, not on GitHub (what needs no address file is ontology-published-files.test.js)
 server/test/passport-is-identity.test.js	needs a graph container (Neo4j / docker), not on GitHub
 server/test/prompt-graph-model-identical.test.js	needs the real prompts in the configs repository (the CI stand-in prompts hold no <graph_model> block)
 server/test/rater-preview.test.js	needs a graph container (Neo4j / docker), not on GitHub
