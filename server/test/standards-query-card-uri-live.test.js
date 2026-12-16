@@ -2,7 +2,7 @@
 // standards-query-card-uri-live.test.js — mappings given a hub card's uri answers who maps to that card, in summary and full (cardUriAnswers-110426). Before, a card uri matched the card node,
 // no arm reached its mappers, and it answered no rows with CTDL neverOffered: a reader took that for "nobody maps here". Runs against the real golden; skips by name when no graph is reachable.
 
-const { openHarness } = require('./lib/rosettaLiveHarness');
+const { openHarness } = require('./lib/standardsQueryLiveHarness');
 
 const SUMMARY_BYTE_BOUND = 20000;
 const anonymous = { kind: 'anonymous', userRefId: '', role: '' };

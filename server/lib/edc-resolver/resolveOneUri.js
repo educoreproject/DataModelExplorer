@@ -5,7 +5,7 @@
 // TEXT column blocks a whole process, so these kinds read here, under a heap cap, and never in the API.
 //
 //   node --max-old-space-size=<megabytes> resolveOneUri.js < <one JSON object>
-//   stdin:  { educoreForgeCodePath, uriContractFilePath, uriOrPath, answerFormat, publicPathPrefix, humanPageFacts }  every part required; humanPageFacts is null unless the
+//   stdin:  { uriContractFilePath, uriOrPath, answerFormat, publicPathPrefix, humanPageFacts }  every part required; humanPageFacts is null unless the
 //           answer is a human page, when it is what the API read from the graph for it (this child has no graph: WORKORDER-edcHumanPages-110926)
 //   stdout: one line {"httpStatus":N}, then the answer's bytes
 // Reads the store read-only, changes nothing. Exit 0 with an answer; exit 2 on bad input, with the refusal on stderr. The input arrives on stdin, not
@@ -15,7 +15,7 @@ const moduleName = __filename.replace(__dirname + '/', '').replace(/.js$/, '');
 const fs = require('fs');
 const path = require('path');
 const commandLineParser = require('qtools-parse-command-line');
-const { loadForgeResolver, readerForRequest, resolveThroughForge } = require(path.join(__dirname, 'forgeAdapter'));
+const { loadAddressResolver, readerForRequest, resolveThroughReader } = require(path.join(__dirname, 'addressAdapter'));
 const { answerTextFor } = require(path.join(__dirname, 'htmlAnswer'));
 
 const { switches } = commandLineParser.getParameters();
@@ -29,7 +29,7 @@ const refuseAndExit = (refusalText) => {
 	process.exit(2);
 };
 
-const REQUIRED_INPUT_NAME_LIST = ['educoreForgeCodePath', 'uriContractFilePath', 'uriOrPath', 'answerFormat', 'publicPathPrefix'];
+const REQUIRED_INPUT_NAME_LIST = ['uriContractFilePath', 'uriOrPath', 'answerFormat', 'publicPathPrefix'];
 const inputText = fs.readFileSync(0, 'utf8');
 const inputObject = inputText.charAt(0) === '{' ? JSON.parse(inputText) : refuseAndExit('stdin must be one JSON object');
 const absentNameList = REQUIRED_INPUT_NAME_LIST.filter((inputName) => !inputObject[inputName]);
@@ -40,14 +40,14 @@ if (!('humanPageFacts' in inputObject)) {
 	refuseAndExit('stdin lacks humanPageFacts (null when the answer is not a human page)');
 }
 
-const { educoreForgeCodePath, uriContractFilePath, uriOrPath, answerFormat, publicPathPrefix, humanPageFacts } = inputObject;
-const forgeResolver = loadForgeResolver({ educoreForgeCodePath, uriContractFilePath });
-if (forgeResolver.error) {
-	refuseAndExit(forgeResolver.error);
+const { uriContractFilePath, uriOrPath, answerFormat, publicPathPrefix, humanPageFacts } = inputObject;
+const addressResolver = loadAddressResolver({ uriContractFilePath });
+if (addressResolver.error) {
+	refuseAndExit(addressResolver.error);
 }
 
-resolveThroughForge({ forgeResolver, uriOrPath, uriContractReader: readerForRequest({ forgeResolver, uriOrPath, uriContractFilePath }) }, ({ httpStatus, body }) => {
-	const answerText = answerTextFor({ answerFormat, httpStatus, answerBody: body, edcIri: forgeResolver.edcIriFor(uriOrPath), publicPathPrefix, baseIri: forgeResolver.edcUri.URI_SCHEME.baseIri, requestPath: uriOrPath, humanPageFacts });
+resolveThroughReader({ addressResolver, uriOrPath, uriContractReader: readerForRequest({ addressResolver, uriOrPath, uriContractFilePath }) }, ({ httpStatus, body }) => {
+	const answerText = answerTextFor({ answerFormat, httpStatus, answerBody: body, edcIri: addressResolver.edcIriFor(uriOrPath), publicPathPrefix, baseIri: addressResolver.edcUri.URI_SCHEME.baseIri, requestPath: uriOrPath, humanPageFacts });
 	process.stdout.write(`${JSON.stringify({ httpStatus })}\n`);
 	process.stdout.write(answerText);
 });

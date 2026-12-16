@@ -6,7 +6,8 @@ import { ref, computed, onMounted } from 'vue';
 
 // Import tool components
 import AddEditUser from '@/components/tools/add-edit-user.vue';
-import ManifestEditor from '@/components/tools/manifest-editor.vue';
+// the manifest editor is cut loose from educoreForge (dmeOffOldForge-121626): its tab says so; components/tools/manifest-editor.vue is kept for the rebuild
+import manifestEditorUnavailable from '@/components/tools/manifestEditorUnavailable.json';
 import OauthAdmin from '@/components/tools/oauth-admin.vue';
 import CedsRaterAdmin from '@/components/tools/ceds-rater-admin.vue';
 import PendingApprovals from '@/components/tools/pending-approvals.vue';
@@ -197,10 +198,17 @@ onMounted(() => {
 									v-else-if="selectedTool === 'pending-approvals'"
 								/>
 
-								<!-- Manifest Editor -->
-								<manifest-editor
+								<!-- Manifest Editor: unavailable until it is rebuilt on educoreForge's graphBuilder -->
+								<v-alert
 									v-else-if="selectedTool === 'manifest-editor'"
-								/>
+									type="info"
+									variant="tonal"
+									class="ma-4"
+									:title="manifestEditorUnavailable.unavailableTitle"
+									data-testid="admin-manifest-editor-unavailable"
+								>
+									{{ manifestEditorUnavailable.unavailableText }}
+								</v-alert>
 
 								<!-- OAuth Access (connections / revoke / clients / audit) -->
 								<oauth-admin

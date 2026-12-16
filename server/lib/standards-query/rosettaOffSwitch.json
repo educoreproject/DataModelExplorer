@@ -1,0 +1,6 @@
+{
+	"about": "THE ONE PLACE Rosetta is switched off (dmeOffOldForge-121626). accessPoints.d/standards-query.js builds nothing of Rosetta and hands the core stand-ins that answer every Rosetta operation (retrieval, submit, status, fetch, cancel, prompts, interpret) with this refusal. Rosetta's own code is untouched; it is being moved into the website (feat/ownRosetta), and turning it back on means wiring it again in accessPoints.d/standards-query.js and retiring this file.",
+	"refusalName": "serviceNotConfigured",
+	"refusalReason": "Rosetta is being moved into the website and will be back shortly.",
+	"jobActionNameList": ["submit", "status", "fetch", "cancel", "prompts"]
+}

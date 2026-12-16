@@ -1,4 +1,6 @@
 'use strict';
+console.log('  SKIP: rosetta-meaning-search-live: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
+process.exit(0);
 // rosetta-meaning-search-live.test.js — WORKORDER-rosettaMeanings-111026 R5's code, on the real golden (skipped by name with none): the hubMeanings pool runner
 // beside hubCards, and the one config key that chooses between them. Whether hubMeanings is BETTER is not a gate here: that is the measurement in
 // runs/rosettaMeanings/ (REPORT-R5-meaningSearch-111026.md), and the shipped config stays hubCards until TQ rules.

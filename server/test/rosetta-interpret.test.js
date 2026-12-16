@@ -1,4 +1,6 @@
 'use strict';
+console.log('  SKIP: rosetta-interpret: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
+process.exit(0);
 // rosetta-interpret.test.js — rung 3 of the Rosetta input ladder, rosetta/interpret (WORKORDER-rosettaFreeInput-111026, gates 1d, 1e, 1f, 1g and the registry half of 5). No graph, no model,
 // no spend: the model is a stub at the forced-tool seam; the prices and the ledger are the forge's own modules, writing to a scratch ledger.
 //   1. THE CHECK: a name not in the text, a definition not in the text, a definition reworded or stitched from two places: each dropped and counted. What comes back is

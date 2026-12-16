@@ -2,7 +2,7 @@
 
 // standardsQueryCore — one module answers every question about the standards; the Query API, MCP and later doors hold no query of their own (design, first page).
 //
-//   createStandardsQueryCore({ registry, limitConfigValues, doorLimitValues, goldenHandle, forgeAdapter, dmeSearchModule, dmeModuleConfig, usageCounter, xLog, nowDate, rosettaRetrieval?, rosettaJobService?, rosettaInterpreter? })
+//   createStandardsQueryCore({ registry, limitConfigValues, doorLimitValues, goldenHandle, addressAdapter, dmeSearchModule, dmeModuleConfig, usageCounter, xLog, nowDate, rosettaRetrieval?, rosettaJobService?, rosettaInterpreter? })
 //     → { runOperation({ operationName, input, principal }, callback('', { httpStatus, bodyText, cachePolicy, retryAfterSeconds })), registryRowFor, serviceState }
 //
 // An operation runs IN PROCESS on the golden handle's READ session: no spawned node, docker inspect or new driver per call (design 1.6). Query logic stays in the DME CLI module;
@@ -42,7 +42,7 @@ const limitNumbersOf = (limitConfigValues) => {
 	return { limitNumberByName: REQUIRED_LIMIT_NAME_LIST.reduce((soFar, limitName) => ({ ...soFar, [limitName]: Number(limitConfigValues[limitName]) }), {}) };
 };
 
-// the store reads a step needs. THE try IS THE BOUNDARY, as forgeAdapter's attemptForgeCall is: better-sqlite3 throws, and a thrown read must not reach the event loop.
+// the store reads a step needs. THE try IS THE BOUNDARY, as addressAdapter's attemptAddressCall is: better-sqlite3 throws, and a thrown read must not reach the event loop.
 const storeReadsFor = (storeHandle) => {
 	const abstentionStatement = storeHandle.prepare('SELECT interpretationEntryJson FROM derivedAssertions INDEXED BY derivedAssertionsBySubject WHERE decisionBlockHash = ? AND subjectStableId = ? AND assertionRecordJson IS NULL');
 	const anyAbstentionStatement = storeHandle.prepare('SELECT interpretationEntryJson FROM derivedAssertions WHERE decisionBlockHash = ? AND assertionRecordJson IS NULL LIMIT 1');
@@ -68,7 +68,7 @@ const STRUCTURED_INPUT_TEST_BY_TYPE = Object.freeze({
 	object: (inputValue) => inputValue !== null && typeof inputValue === 'object' && !Array.isArray(inputValue),
 });
 
-const createStandardsQueryCore = ({ registry, limitConfigValues, doorLimitValues, goldenHandle, forgeAdapter, dmeSearchModule, dmeModuleConfig, usageCounter, xLog, nowDate, rosettaRetrieval, rosettaJobService, rosettaInterpreter }) => {
+const createStandardsQueryCore = ({ registry, limitConfigValues, doorLimitValues, goldenHandle, addressAdapter, dmeSearchModule, dmeModuleConfig, usageCounter, xLog, nowDate, rosettaRetrieval, rosettaJobService, rosettaInterpreter }) => {
 	const registryRowByOperationName = registry.operationList.reduce((soFar, registryRow) => ({ ...soFar, [registryRow.operationName]: registryRow }), {});
 	// ⟪P7a⟫ a row's envelopeRule must name a detail input the row declares with an enum holding the lean value and a default: a registry that does not is a build fault, said at startup
 	registry.operationList.filter((registryRow) => registryRow.envelopeRule).forEach((registryRow) => {
@@ -80,7 +80,7 @@ const createStandardsQueryCore = ({ registry, limitConfigValues, doorLimitValues
 	});
 	const refusalStatusByName = { ...registry.verbRefusalHttpStatusByName, ...registry.envelopeRefusalHttpStatusByName };
 	const limits = limitNumbersOf(limitConfigValues);
-	const setupRefusalText = limits.refusalText || (forgeAdapter.refusalText ? `${moduleName}: the URI store is not open: ${forgeAdapter.refusalText}` : (goldenHandle ? '' : `${moduleName}: this instance names no golden graph`));
+	const setupRefusalText = limits.refusalText || (addressAdapter.refusalText ? `${moduleName}: the URI store is not open: ${addressAdapter.refusalText}` : (goldenHandle ? '' : `${moduleName}: this instance names no golden graph`));
 
 	const inputCapByName = limits.limitNumberByName || {};
 
@@ -117,7 +117,7 @@ const createStandardsQueryCore = ({ registry, limitConfigValues, doorLimitValues
 	// ================================================================================
 	// THE GATE
 
-	const storeOpen = setupRefusalText ? {} : forgeAdapter.openStoreReadHandle();
+	const storeOpen = setupRefusalText ? {} : addressAdapter.openStoreReadHandle();
 	const storeHandle = storeOpen.storeHandle;
 	const storeReads = storeHandle ? storeReadsFor(storeHandle) : null;
 
@@ -129,7 +129,7 @@ const createStandardsQueryCore = ({ registry, limitConfigValues, doorLimitValues
 			xLog.error(`${moduleName}: ${unavailableReason}`);
 			return;
 		}
-		goldenHandle.withReadSession((session, sessionDone) => runUriPromiseGate({ session, forgeAdapter, storeHandle }, sessionDone), (gateError, gateResult) => {
+		goldenHandle.withReadSession((session, sessionDone) => runUriPromiseGate({ session, addressAdapter, storeHandle }, sessionDone), (gateError, gateResult) => {
 			if (gateError) {
 				unavailableReason = `the URI promise gate could not run: ${gateError}`;
 				xLog.error(`${moduleName}: ${unavailableReason}`);
@@ -253,7 +253,7 @@ const createStandardsQueryCore = ({ registry, limitConfigValues, doorLimitValues
 	// An answer hands out uris, so an input marked acceptsUri takes one back: an element uri of the version this manifest holds, or a declared spelling (ceds:P000033), becomes the stableId it names, by the forge's
 	// own parser. Anything else stays as sent for the verb to read as it always has: a card uri already is a stableId, and an element uri of another version names nothing here, so it is nothingMatched as before.
 	const stableIdOfUriInput = (inputText) => {
-		const { edcUri } = forgeAdapter;
+		const { edcUri } = addressAdapter;
 		const spelledStableId = edcUri.elementStableIdOfSpelling(inputText);
 		if (spelledStableId !== inputText) {
 			return spelledStableId;

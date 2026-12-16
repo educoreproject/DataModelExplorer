@@ -1,0 +1,11 @@
+{
+	"about": "How a decision block's predicate is spelled in its assertion ids, by the block header's matchBasis: the one fact the whole-block oracle needed from educoreForge's materialiser (lib/bridge-framework/materialiser.js edgeShapeRowFor over bridgePluginContract.js SOURCE_ACQUISITION_REGISTRY, at 4842991f). skosPrefixed: skos:<predicate>; asWritten: the predicate as the block wrote it. A matchBasis not listed is refused by name.",
+	"predicateSpellingByMatchBasis": {
+		"standard": "skosPrefixed",
+		"crosswalk": "skosPrefixed",
+		"derived": "skosPrefixed",
+		"declaredIdentity": "skosPrefixed",
+		"declared": "asWritten",
+		"declaredNodeIdentity": "asWritten"
+	}
+}

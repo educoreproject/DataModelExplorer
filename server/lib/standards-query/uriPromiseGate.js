@@ -4,7 +4,7 @@
 // golden can arrive under the same container name. It reads the passport, requires the store to publish the passport's manifest, and proves by resolving: one element
 // per standard the passport includes, one card per hub, one instance node where the graph has them.
 //
-//   runUriPromiseGate({ session, forgeAdapter, storeHandle }, callback) → callback('', { serviceFacts } | { unavailableReason })
+//   runUriPromiseGate({ session, addressAdapter, storeHandle }, callback) → callback('', { serviceFacts } | { unavailableReason })
 //   serviceFacts: { passport, graphTierFacts, manifestLabel, manifestUri, manifestByContentUri, standardVersionByName, decisionBlockHashListByStandard, uriMinter, resolvedUriCount, ownIriStandardList }
 //   ⟪odite P6⟫ graphTierFacts { graphTier, tierLabel, goldCertified } (graphTier.js): a graph whose passport graphName carries no declared tier prefix is unavailable, by name.
 // A sampled element is one that resolves in process: an element with over 200 siblings runs in the resolver's child because its answer mints every sibling, and
@@ -89,9 +89,9 @@ const elementProofFor = ({ candidateStableIdList, standardName, uriMinter, isInP
 const ROUTE_NAME_LIST_PROVED_BY_RESOLVING = Object.freeze(['inProcess', 'ontologyAddress']);
 const isProvedByResolving = (routeName) => ROUTE_NAME_LIST_PROVED_BY_RESOLVING.includes(routeName);
 
-const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => {
+const runUriPromiseGate = ({ session, addressAdapter, storeHandle }, callback) => {
 	// the adapter's routeFor and resolveInProcess take the request path, the part after the base IRI, as the /edc/ route hands them
-	const pathOfUri = (uriText) => `/${uriText.slice(forgeAdapter.baseIri.length)}`;
+	const pathOfUri = (uriText) => `/${uriText.slice(addressAdapter.baseIri.length)}`;
 	const taskList = new taskListPlus();
 
 	taskList.push((args, next) => readPassport({ session, verbName: 'describeGraph' }, (passportError, passportRead) => {
@@ -125,7 +125,7 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 			next('skipRestOfPipe', { ...args, unavailableReason: storeFacts.unavailableReason });
 			return;
 		}
-		next('', { ...args, storeFacts, uriMinter: uriMinterFor({ edcUri: forgeAdapter.edcUri, storeHandle, manifestLabel: storeFacts.manifestRow.publicLabel, standardVersionByName: storeFacts.standardVersionByName }) });
+		next('', { ...args, storeFacts, uriMinter: uriMinterFor({ edcUri: addressAdapter.edcUri, storeHandle, manifestLabel: storeFacts.manifestRow.publicLabel, standardVersionByName: storeFacts.standardVersionByName }) });
 	});
 
 	// the samples: for each standard the first few elements, of which the first that resolves in process is proved
@@ -152,7 +152,7 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 					// resolver's child (a family over ELEMENT_SIBLING_COUNT_IN_PROCESS, e.g. use cases 1.1, 223 under one root) is accepted as the standard's sample.
 					// proveNext below does not resolve a non-inProcess sample at startup, so such a standard is sampled but not resolved. Bug report:
 					// educoreForge odite/P7/BUGREPORT-demoDeploy-120626.md, item on the speed limit acting as a correctness gate.
-					isInProcessUri: (uriText) => ['inProcess', 'wholeBlockChild'].includes(forgeAdapter.routeFor(pathOfUri(uriText)).routeName),
+					isInProcessUri: (uriText) => ['inProcess', 'wholeBlockChild'].includes(addressAdapter.routeFor(pathOfUri(uriText)).routeName),
 				});
 				if (elementProof.verdictName === OWN_IRI_STANDARD_VERDICT) {
 					ownIriStandardList.push(standardName);
@@ -191,11 +191,11 @@ const runUriPromiseGate = ({ session, forgeAdapter, storeHandle }, callback) => 
 				next('skipRestOfPipe', { ...args, unavailableReason: `the ${sampleKind} ${stableId} of ${standardName} has no URI: ${minted.absentReason}` });
 				return;
 			}
-			if (!isProvedByResolving(forgeAdapter.routeFor(pathOfUri(minted.uri)).routeName)) {
+			if (!isProvedByResolving(addressAdapter.routeFor(pathOfUri(minted.uri)).routeName)) {
 				proveNext(proofIndex + 1);
 				return;
 			}
-			forgeAdapter.resolveInProcess(pathOfUri(minted.uri), ({ httpStatus }) => {
+			addressAdapter.resolveInProcess(pathOfUri(minted.uri), ({ httpStatus }) => {
 				if (httpStatus !== 200) {
 					next('skipRestOfPipe', { ...args, unavailableReason: `the ${sampleKind} URI ${minted.uri} answers ${httpStatus}, not 200` });
 					return;

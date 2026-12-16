@@ -1,4 +1,6 @@
 'use strict';
+console.log('  SKIP: rosetta-search-description: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
+process.exit(0);
 // rosetta-search-description.test.js — the search describer (WORKORDER-rosettaSearchDescription-111226, gate 1). No model is called and nothing is spent: the model is a
 // stub at the forced-tool seam; the prices, spend record and ledger are the forge's own modules writing to a scratch ledger; the identifier scan is the forge's own, per hub.
 //   1. A BARE FIELD gets a searchDescription, by its model; a field with a definition gets none, and is never sent to the model.

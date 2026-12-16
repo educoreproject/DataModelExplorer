@@ -1,4 +1,6 @@
 'use strict';
+console.log('  SKIP: rosetta-anonymous-live: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
+process.exit(0);
 // rosetta-anonymous-live.test.js — WORKORDER-rosettaMeanings-111026 R2, R3 and R4's Rosetta half, on the real golden with a fake vendor at the forge client's network seam
 // (the real client, judgeOne, renderer, store and graph run; nothing reaches Anthropic). Skipped by name when no graph is reachable.
 //   anonLimits      a visitor's job takes at most anonymousMaxFieldListLength fields; a visitor may submit anonymousJobsPerVisitorWindow jobs in the window, and another visitor is not counted with them

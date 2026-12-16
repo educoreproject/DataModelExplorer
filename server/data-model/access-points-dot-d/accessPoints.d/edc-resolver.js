@@ -3,11 +3,11 @@
 // @concept: [[AccessPointPattern]]
 
 // edc-resolver — answers one edc: request path (edcResolverEndpoint-110226). Input { edcRequestPath, answerFormat, whenClientGone }; output { httpStatus, contentType,
-// bodyText, extraHeaderByName } or, for a whole-block child, { httpStatus, contentType, deliverTo }. Dispatch by forgeAdapter.routeFor: the single-row kinds
+// bodyText, extraHeaderByName } or, for a whole-block child, { httpStatus, contentType, deliverTo }. Dispatch by addressAdapter.routeFor: the single-row kinds
 // resolve in this process; the whole-block kinds and the slow listings in a spawned child, one at a time; a block over wholeBlockMaxBytes is sent as the store holds it, by a child reading it with sqlite3; over directBlockMaxBytes it answers 413 without spawning. Every
 // refusal the resolver or this module makes is an ANSWER, never a pipe error: its status and its words are the contract.
-// The store and the forge load once, here, at startup. A failure is logged once and every request answers 503 with the same cause until a restart;
-// nothing retries. Replacing the store file or changing the licence hold list means an API restart (see forgeAdapter.js).
+// The store and the address reader load once, here, at startup. A failure is logged once and every request answers 503 with the same cause until a restart;
+// nothing retries. Replacing the store file or changing the licence hold list means an API restart (see addressAdapter.js).
 // An html answer for an element or a meaning is a human page (WORKORDER-edcHumanPages-110926): its graph facts are read here, before the answer, and handed to the page,
 // in this process or in the child's input. A json answer reads no facts, so its bytes are the resolver's alone.
 // ⟪ontologyAddresses-121526⟫ An ontology address is resolved like any other, so it exists or is refused by name first; then its form is the JSON, a published file's bytes or a
@@ -16,7 +16,7 @@
 
 const moduleName = __filename.replace(__dirname + '/', '').replace(/.js$/, '');
 const { pipeRunner, taskListPlus } = new require('qtools-asynchronous-pipe-plus')();
-const { openForgeAdapter } = require('../../../lib/edc-resolver/forgeAdapter');
+const { openAddressAdapter } = require('../../../lib/edc-resolver/addressAdapter');
 const { wholeBlockRunnerFor } = require('../../../lib/edc-resolver/wholeBlockRunner');
 const { PUBLISHED_ONTOLOGY_REGISTRY_FILE_PATH } = require('../../../lib/edc-resolver/ontologyLibrary');
 const { answerFormsFor, ontologyDeliveryFor, PLAIN_ANSWER_FORMS } = require('../../../lib/edc-resolver/ontologyDelivery');
@@ -43,20 +43,20 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 	const { xLog, getConfig } = process.global;
 	const { neo4jDb } = passThroughParameters; // the golden graph handle, as standards-query has it: the meaning answer's ranges are read from it (P7a Addendum 1)
 
-	const forgeAdapter = openForgeAdapter({ configValues: getConfig(moduleName), ontologyRegistryFilePath: PUBLISHED_ONTOLOGY_REGISTRY_FILE_PATH });
-	if (forgeAdapter.refusalText) {
-		xLog.error(forgeAdapter.refusalText);
+	const addressAdapter = openAddressAdapter({ configValues: getConfig(moduleName), ontologyRegistryFilePath: PUBLISHED_ONTOLOGY_REGISTRY_FILE_PATH });
+	if (addressAdapter.refusalText) {
+		xLog.error(addressAdapter.refusalText);
 	} else {
-		xLog.status(forgeAdapter.startupLine);
-		if (forgeAdapter.ontologyLibrary.refusalText !== undefined) {
-			xLog[forgeAdapter.ontologyLibrary.isAbsent ? 'status' : 'error'](forgeAdapter.ontologyLibrary.refusalText);
+		xLog.status(addressAdapter.startupLine);
+		if (addressAdapter.ontologyLibrary.refusalText !== undefined) {
+			xLog[addressAdapter.ontologyLibrary.isAbsent ? 'status' : 'error'](addressAdapter.ontologyLibrary.refusalText);
 		}
 	}
-	const wholeBlockRunner = forgeAdapter.refusalText ? null : wholeBlockRunnerFor({ ...forgeAdapter, xLog });
-	const sizeRefusalContact = forgeAdapter.refusalText ? null : sizeRefusalContactFor({ registry: standardsQueryRegistry, contactAddress: forgeAdapter.sizeRefusalContactAddress });
+	const wholeBlockRunner = addressAdapter.refusalText ? null : wholeBlockRunnerFor({ ...addressAdapter, xLog });
+	const sizeRefusalContact = addressAdapter.refusalText ? null : sizeRefusalContactFor({ registry: standardsQueryRegistry, contactAddress: addressAdapter.sizeRefusalContactAddress });
 
 	// ⟪P7a Addendum 1, TQ Q65⟫ a card's meaning answer lists its ranges. Element uris are minted at the card's own hub version, through the store, as every answer mints them.
-	const meaningStoreOpened = forgeAdapter.refusalText ? { error: forgeAdapter.refusalText } : forgeAdapter.openStoreReadHandle();
+	const meaningStoreOpened = addressAdapter.refusalText ? { error: addressAdapter.refusalText } : addressAdapter.openStoreReadHandle();
 	if (meaningStoreOpened.error) {
 		xLog.error(`${moduleName}: meaning answers will name no ranges: ${meaningStoreOpened.error}`);
 	}
@@ -65,7 +65,7 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 	const uriForElementFor = ({ hubName, hubVersion }) => {
 		const hubReleaseName = `${hubName}\u0000${hubVersion}`;
 		if (!uriForElementByHubRelease.has(hubReleaseName)) {
-			uriForElementByHubRelease.set(hubReleaseName, uriMinterFor({ edcUri: forgeAdapter.edcUri, storeHandle: meaningStoreOpened.storeHandle, manifestLabel: '', standardVersionByName: { [hubName]: hubVersion } }).uriForNode);
+			uriForElementByHubRelease.set(hubReleaseName, uriMinterFor({ edcUri: addressAdapter.edcUri, storeHandle: meaningStoreOpened.storeHandle, manifestLabel: '', standardVersionByName: { [hubName]: hubVersion } }).uriForNode);
 		}
 		return uriForElementByHubRelease.get(hubReleaseName);
 	};
@@ -74,8 +74,8 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 
 	// null when the request is not a human page (json, or a kind with none); else the facts, absent by name when the graph cannot say
 	const humanPageFactsWhenPageFor = ({ edcRequestPath, answerFormat }, done) => {
-		const edcIri = forgeAdapter.edcIriFor(edcRequestPath);
-		const parsed = forgeAdapter.edcUri.parse(edcIri);
+		const edcIri = addressAdapter.edcIriFor(edcRequestPath);
+		const parsed = addressAdapter.edcUri.parse(edcIri);
 		if (answerFormat !== HUMAN_PAGE_FORMAT || !HUMAN_PAGE_KIND_LIST.includes(parsed.kind)) {
 			done(null);
 			return;
@@ -100,9 +100,9 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 			answerFormat,
 			httpStatus,
 			answerBody,
-			edcIri: forgeAdapter.refusalText ? edcRequestPath : forgeAdapter.edcIriFor(edcRequestPath),
-			publicPathPrefix: forgeAdapter.publicPathPrefix,
-			baseIri: forgeAdapter.baseIri,
+			edcIri: addressAdapter.refusalText ? edcRequestPath : addressAdapter.edcIriFor(edcRequestPath),
+			publicPathPrefix: addressAdapter.publicPathPrefix,
+			baseIri: addressAdapter.baseIri,
 			requestPath: edcRequestPath,
 			humanPageFacts,
 		}),
@@ -113,33 +113,33 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 		ontologyAddress: ({ edcRequestPath, answerFormat, overrideFormat, route }, done) => {
 			// a refusal has no Turtle form: it is said in JSON
 			const textAnswerFormat = CONTENT_TYPE_BY_FORMAT[answerFormat] === undefined ? REFUSAL_FORMAT : answerFormat;
-			const { ontologyLibrary } = forgeAdapter;
+			const { ontologyLibrary } = addressAdapter;
 			if (ontologyLibrary.refusalText !== undefined) {
 				done(textAnswerFor({ edcRequestPath, answerFormat: textAnswerFormat, humanPageFacts: null, httpStatus: 503, answerBody: { kind: route.kind, error: ontologyLibrary.refusalText } }));
 				return;
 			}
-			forgeAdapter.resolveInProcess(edcRequestPath, ({ httpStatus, body }) => {
-				const delivery = httpStatus === 200 ? ontologyDeliveryFor({ answerFormat, overrideFormat, partByName: route.partByName, answerBody: body, publicPathPrefix: forgeAdapter.publicPathPrefix, ontologyLibrary }) : undefined;
+			addressAdapter.resolveInProcess(edcRequestPath, ({ httpStatus, body }) => {
+				const delivery = httpStatus === 200 ? ontologyDeliveryFor({ answerFormat, overrideFormat, partByName: route.partByName, answerBody: body, publicPathPrefix: addressAdapter.publicPathPrefix, ontologyLibrary }) : undefined;
 				done(delivery === undefined ? textAnswerFor({ edcRequestPath, answerFormat: textAnswerFormat, humanPageFacts: null, httpStatus, answerBody: body }) : delivery);
 			});
 		},
 		inProcess: ({ edcRequestPath, answerFormat, humanPageFacts }, done) =>
-			forgeAdapter.resolveInProcess(edcRequestPath, (resolved) => withRangesWhenMeaning(resolved, ({ httpStatus, body }) => done(textAnswerFor({ edcRequestPath, answerFormat, httpStatus, answerBody: body, humanPageFacts })))),
+			addressAdapter.resolveInProcess(edcRequestPath, (resolved) => withRangesWhenMeaning(resolved, ({ httpStatus, body }) => done(textAnswerFor({ edcRequestPath, answerFormat, httpStatus, answerBody: body, humanPageFacts })))),
 		overCap: ({ edcRequestPath, answerFormat, route }, done) =>
 			done(textAnswerFor({
 				edcRequestPath,
 				answerFormat,
 				humanPageFacts: null,
 				httpStatus: 413,
-				answerBody: { kind: route.kind, blockIdentity: route.blockIdentity, byteSize: route.byteSize, wholeBlockMaxBytes: forgeAdapter.wholeBlockMaxBytes, contact: sizeRefusalContact.contact, error: `${route.kind} ${route.blockIdentity} is ${route.byteSize} bytes, over this instance's cap of ${forgeAdapter.directBlockMaxBytes}; it is not served here. ${sizeRefusalContact.sentence}` },
+				answerBody: { kind: route.kind, blockIdentity: route.blockIdentity, byteSize: route.byteSize, wholeBlockMaxBytes: addressAdapter.wholeBlockMaxBytes, contact: sizeRefusalContact.contact, error: `${route.kind} ${route.blockIdentity} is ${route.byteSize} bytes, over this instance's cap of ${addressAdapter.directBlockMaxBytes}; it is not served here. ${sizeRefusalContact.sentence}` },
 			})),
 		directBlock: ({ edcRequestPath, answerFormat, whenClientGone, route }, done) => {
 			if (wholeBlockRunner.isBusy()) {
 				done(textAnswerFor({ edcRequestPath, answerFormat, humanPageFacts: null, httpStatus: 503, extraHeaderByName: { 'Retry-After': String(WHOLE_BLOCK_BUSY_RETRY_SECONDS) }, answerBody: { kind: route.kind, error: `another long read is running; this instance runs one at a time. Retry after ${WHOLE_BLOCK_BUSY_RETRY_SECONDS} seconds` } }));
 				return;
 			}
-			const { educoreForgeCodePath, uriContractFilePath, publicPathPrefix, directBlockSqliteCommandPath } = forgeAdapter;
-			wholeBlockRunner.runOneChild({ childPlanName: 'directBlock', whenClientGone, childInput: { educoreForgeCodePath, uriContractFilePath, sqliteCommandPath: directBlockSqliteCommandPath, kind: route.kind, blockIdentity: route.blockIdentity, answerFormat, publicPathPrefix } }, (childFault, childAnswer) => {
+			const { uriContractFilePath, publicPathPrefix, directBlockSqliteCommandPath } = addressAdapter;
+			wholeBlockRunner.runOneChild({ childPlanName: 'directBlock', whenClientGone, childInput: { uriContractFilePath, sqliteCommandPath: directBlockSqliteCommandPath, kind: route.kind, blockIdentity: route.blockIdentity, answerFormat, publicPathPrefix } }, (childFault, childAnswer) => {
 				if (childFault) {
 					xLog.error(childFault.errorText);
 					done(textAnswerFor({ edcRequestPath, answerFormat, humanPageFacts: null, httpStatus: childFault.httpStatus, answerBody: { kind: route.kind, error: childFault.errorText } }));
@@ -157,8 +157,8 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 				done(textAnswerFor({ edcRequestPath, answerFormat, humanPageFacts: null, httpStatus: 503, extraHeaderByName: { 'Retry-After': String(WHOLE_BLOCK_BUSY_RETRY_SECONDS) }, answerBody: { kind: route.kind, error: `another long read is running; this instance runs one at a time. Retry in ${WHOLE_BLOCK_BUSY_RETRY_SECONDS} seconds` } }));
 				return;
 			}
-			const { educoreForgeCodePath, uriContractFilePath, publicPathPrefix } = forgeAdapter;
-			wholeBlockRunner.runOneChild({ childPlanName: 'wholeBlock', whenClientGone, childInput: { educoreForgeCodePath, uriContractFilePath, uriOrPath: edcRequestPath, answerFormat, publicPathPrefix, humanPageFacts } }, (childFault, childAnswer) => {
+			const { uriContractFilePath, publicPathPrefix } = addressAdapter;
+			wholeBlockRunner.runOneChild({ childPlanName: 'wholeBlock', whenClientGone, childInput: { uriContractFilePath, uriOrPath: edcRequestPath, answerFormat, publicPathPrefix, humanPageFacts } }, (childFault, childAnswer) => {
 				if (childFault) {
 					xLog.error(childFault.errorText);
 					done(textAnswerFor({ edcRequestPath, answerFormat, humanPageFacts: null, httpStatus: childFault.httpStatus, answerBody: { kind: route.kind, error: childFault.errorText } }));
@@ -177,14 +177,14 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 
 		// the store is not open: the same cause the startup log gave
 		taskList.push((args, next) => {
-			if (forgeAdapter.refusalText) {
-				next('skipRestOfPipe', { ...args, resolverAnswer: textAnswerFor({ edcRequestPath, answerFormat, humanPageFacts: null, httpStatus: 503, answerBody: { error: forgeAdapter.refusalText } }) });
+			if (addressAdapter.refusalText) {
+				next('skipRestOfPipe', { ...args, resolverAnswer: textAnswerFor({ edcRequestPath, answerFormat, humanPageFacts: null, httpStatus: 503, answerBody: { error: addressAdapter.refusalText } }) });
 				return;
 			}
 			next('', args);
 		});
 
-		taskList.push((args, next) => next('', { ...args, route: forgeAdapter.routeFor(edcRequestPath) }));
+		taskList.push((args, next) => next('', { ...args, route: addressAdapter.routeFor(edcRequestPath) }));
 
 		taskList.push((args, next) => humanPageFactsWhenPageFor({ edcRequestPath, answerFormat }, (humanPageFacts) => next('', { ...args, humanPageFacts })));
 
@@ -203,11 +203,11 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 
 	// with the resolver closed, or an address of no kind, the answer is a refusal in the forms every address has
 	const answerFormsFunction = ({ edcRequestPath }, callback) => {
-		if (forgeAdapter.refusalText) {
+		if (addressAdapter.refusalText) {
 			callback('', PLAIN_ANSWER_FORMS);
 			return;
 		}
-		callback('', answerFormsFor(forgeAdapter.edcUri.parse(forgeAdapter.edcIriFor(edcRequestPath)).kind));
+		callback('', answerFormsFor(addressAdapter.edcUri.parse(addressAdapter.edcIriFor(edcRequestPath)).kind));
 	};
 
 	// ================================================================================

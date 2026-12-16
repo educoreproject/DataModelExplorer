@@ -1,4 +1,6 @@
 'use strict';
+console.log('  SKIP: rosetta-memory-live: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
+process.exit(0);
 // rosetta-memory-live.test.js — the standing memory gate. 200 fields on two hubs once took a process from 180 MB to 2.2 GB, and demo's box under 1 GB available: neo4j-driver's Session keeps every Result until it closes, and one session read every admitted card's vector. Peak RSS growth, sampled while it runs, over repeated retrievals, against a stated bound. Also: no statement sends a card vector to this process. Skipped by name when no graph is reachable.
 
 const { openHarness, holdOutSubjectsOf } = require('./lib/rosettaLiveHarness');

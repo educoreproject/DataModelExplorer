@@ -1,0 +1,90 @@
+{
+	"comment": "The website's own copy of the licence hold list: which standards' block texts answer 451. educoreForge OWNS this list (apps/graph-builder/lib/downloadArtifactsRules.json licenceHoldList at 4842991f, and its successor in graphBuilder); this file is a copy, never edited here. sourceListSha256 is sha256 of JSON.stringify(licenceHoldList) as copied; server/test/licence-hold-copy.test.js compares it with the owner's list when that file is reachable. A change takes a new copy and an API restart.",
+	"copiedFromPath": "educoreForge/system/code/educoreForge/apps/graph-builder/lib/downloadArtifactsRules.json",
+	"copiedFromCommit": "4842991f",
+	"copiedAt": "2026-12-16",
+	"sourceListSha256": "f738205c5ee0f2a9a5a361fe880ef8865db962a65f32b89157c629c3b977ee56",
+	"licenceHoldList": [
+		{
+			"bundleToken": "edfi",
+			"facetList": [
+				"source",
+				"graph"
+			],
+			"unavailableReason": "Withheld under the Ed-Fi Alliance License Agreement: its §3.1(a) and §3.5 do not permit redistributing the Ed-Fi model or works derived from it without the Ed-Fi Alliance's written consent. The round trip was still run against this graph; its totals are shown.",
+			"rulingText": "IVORY_QUEST 2026-10-15, approving CORAL_BEACON's proposal: both Ed-Fi entries unavailable until TQ rules otherwise"
+		},
+		{
+			"bundleToken": "openbadges",
+			"facetList": [
+				"source",
+				"graph"
+			],
+			"unavailableReason": "Withheld under the 1EdTech Specification Document License (https://www.imsglobal.org/license.html): its §4 licenses using the Specification to develop and distribute PRODUCTS that implement it, and §5 grants no right to create modifications or derivatives of 1EdTech documents, so neither the specification's bytes nor a graph derived from them is redistributed here. The round trip was still run against this graph; its totals are shown.",
+			"rulingText": "TQ 2026-10-23 (plan nextStandards-102326 Q-N1, via BRONZE_CROWN): 1EdTech standards are treated like Ed-Fi, forged and bridged with both download facets withheld"
+		},
+		{
+			"bundleToken": "case",
+			"facetList": [
+				"source",
+				"graph"
+			],
+			"unavailableReason": "Withheld under the 1EdTech Specification Document License (https://www.imsglobal.org/license.html; the CASE YAML's own header: 'Use of this specification to develop products or services is governed by the license with 1EdTech'): its §4 licenses using the Specification to develop and distribute PRODUCTS that implement it, and §5 grants no right to create modifications or derivatives of 1EdTech documents, so neither the specification's bytes nor a graph derived from them is redistributed here. The round trip was still run against this graph; its totals are shown.",
+			"rulingText": "TQ 2026-10-23 (plan nextStandards-102326 Q-N1, via BRONZE_CROWN; wave-2 work order 2026-10-24): 1EdTech standards are treated like Ed-Fi, forged and bridged with both download facets withheld"
+		},
+		{
+			"bundleToken": "sedm",
+			"facetList": [
+				"source",
+				"graph"
+			],
+			"unavailableReason": "Withheld: the held SEDM files are WORKING DOCUMENTS of the SEDM working group, not a published release, and they carry no licence line (forges/sedm/assets/standardSourceData/01/README_PROVENANCE.md). The A4L decks mark SEDM artefacts CC BY 4.0, but no published SEDM artefact exists to which that licence attaches. The round trip was still run against this graph; its totals are shown.",
+			"rulingText": "TQ 2026-10-23 (PLAN-nextStandards-102326 section 12, via BRONZE_CROWN): SEDM forged from the attic working documents, downloads held because the held files carry no licence line"
+		},
+		{
+			"bundleToken": "eduapi",
+			"facetList": [
+				"source",
+				"graph"
+			],
+			"unavailableReason": "Withheld under the 1EdTech Specification Document License (https://www.imsglobal.org/license.html; the document's own info.license, 'IMS Global Specification Document License'): its §4 licenses using the Specification to develop and distribute PRODUCTS that implement it, and §5 grants no right to create modifications or derivatives of 1EdTech documents, so neither the specification's bytes nor a graph derived from them is redistributed here. The round trip was still run against this graph; its totals are shown.",
+			"rulingText": "TQ 2026-10-23 (plan nextStandards-102326 Q-N1, via BRONZE_CROWN; wave-2 work order 2026-10-24): 1EdTech standards are treated like Ed-Fi, forged and bridged with both download facets withheld"
+		},
+		{
+			"bundleToken": "clr",
+			"facetList": [
+				"source",
+				"graph"
+			],
+			"unavailableReason": "Withheld under the 1EdTech Specification Document License (https://www.imsglobal.org/license.html; the CLR OpenAPI document's own info.license names it 'IMS Global Specification Document License'): its §4 licenses using the Specification to develop and distribute PRODUCTS that implement it, and §5 grants no right to create modifications or derivatives of 1EdTech documents, so neither the specification's bytes nor a graph derived from them is redistributed here. The round trip was still run against this graph; its totals are shown.",
+			"rulingText": "TQ 2026-10-23 (plan nextStandards-102326 Q-N1, via BRONZE_CROWN; wave-2 work order 2026-10-24): 1EdTech standards are treated like Ed-Fi, forged and bridged with both download facets withheld"
+		},
+		{
+			"bundleToken": "onerosterrostering",
+			"facetList": [
+				"source",
+				"graph"
+			],
+			"unavailableReason": "Withheld under the 1EdTech Specification Document License (https://www.imsglobal.org/license.html; the OneRoster 1.2 Rostering OpenAPI document's own info.license names it 'IMS Global Specification Document License', and its publisher package's SKILL.md says 'license: proprietary'): its §4 licenses using the Specification to develop and distribute PRODUCTS that implement it, and §5 grants no right to create modifications or derivatives of 1EdTech documents, so neither the specification's bytes nor a graph derived from them is redistributed here. The round trip was still run against this graph; its totals are shown.",
+			"rulingText": "TQ 2026-10-23 (plan nextStandards-102326 Q-N1, via BRONZE_CROWN; wave-3 work order 2026-10-24): 1EdTech standards are treated like Ed-Fi, forged and bridged with both download facets withheld"
+		},
+		{
+			"bundleToken": "onerostergradebook",
+			"facetList": [
+				"source",
+				"graph"
+			],
+			"unavailableReason": "Withheld under the 1EdTech Specification Document License (https://www.imsglobal.org/license.html; the OneRoster 1.2 Gradebook OpenAPI document's own info.license names it 'IMS Global Specification Document License', and its publisher package's SKILL.md says 'license: proprietary'): its §4 licenses using the Specification to develop and distribute PRODUCTS that implement it, and §5 grants no right to create modifications or derivatives of 1EdTech documents, so neither the specification's bytes nor a graph derived from them is redistributed here. The round trip was still run against this graph; its totals are shown.",
+			"rulingText": "TQ 2026-10-23 (plan nextStandards-102326 Q-N1, via BRONZE_CROWN; wave-3 work order 2026-10-24): 1EdTech standards are treated like Ed-Fi, forged and bridged with both download facets withheld"
+		},
+		{
+			"bundleToken": "onerosterresources",
+			"facetList": [
+				"source",
+				"graph"
+			],
+			"unavailableReason": "Withheld under the 1EdTech Specification Document License (https://www.imsglobal.org/license.html; the OneRoster 1.2 Resources OpenAPI document's own info.license names it 'IMS Global Specification Document License', and its publisher package's SKILL.md says 'license: proprietary'): its §4 licenses using the Specification to develop and distribute PRODUCTS that implement it, and §5 grants no right to create modifications or derivatives of 1EdTech documents, so neither the specification's bytes nor a graph derived from them is redistributed here. The round trip was still run against this graph; its totals are shown.",
+			"rulingText": "TQ 2026-10-23 (plan nextStandards-102326 Q-N1, via BRONZE_CROWN; wave-3 work order 2026-10-24): 1EdTech standards are treated like Ed-Fi, forged and bridged with both download facets withheld"
+		}
+	]
+}

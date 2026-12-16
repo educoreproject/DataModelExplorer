@@ -17,7 +17,7 @@ const { checkGraphEmbeddingContract } = require('../../../cli/lib.d/data-model-e
 const { resolveContainerConnection } = require('../../data-model/lib/user-graph/container-connection-resolver');
 const neo4jInstanceFactory = require('../../data-model/lib/neo4j-instance/neo4j-instance');
 const { createGoldenGraphHandle, GOLDEN_RETRY_DELAY_MS_LIST } = require('../../data-model/lib/neo4j-instance/golden-graph-handle');
-const { openForgeAdapter } = require('../../lib/edc-resolver/forgeAdapter');
+const { openAddressAdapter } = require('../../lib/edc-resolver/addressAdapter'); // dmeOffOldForge-121626: every test on this harness is skipped by name until feat/ownRosetta
 const { createStandardsQueryCore } = require('../../lib/standards-query/standardsQueryCore');
 const { createRosettaRetrieval, rosettaFuseValuesOf } = require('../../lib/standards-query/rosetta/rosettaRetrieval');
 const { createStrangerVectorStore } = require('../../lib/standards-query/rosetta/strangerVectorStore');
@@ -58,8 +58,7 @@ const qbookConfigOf = () => {
 
 // ⟪rosettaSearchDescription⟫ searchDescriber: the describer retrieval and the runner use. Unnamed, it is off (describerOff), as the graph-text embedder can embed only the graph's own texts.
 const openHarness = ({ fuseOverrideValues = {}, limitOverrideValues = {}, doorOverrideValues = {}, embedder, storeFilePath, searchDescriber = searchDescriberAbsentOf('describerOff'), runCypher = runCypherQuery, vendorPostOnce, judgeConfigValues, judgePromptVariant = 'derivedJudgeSlot', waitMilliseconds, wrapJudgeModules, nowDate: suppliedNowDate, judgedOffAllowed, quietRunner } = {}, done) => {
-	// ⟪rosettaMeanings⟫ EDUCORE_FORGE_CODE_PATH points the forge adapter at a forge worktree (a variant the shared checkout does not carry yet); unset, the config's checkout
-	const edcConfigValues = { ...DIRECT_BLOCK_CONFIG_VALUES, ...qbookConfigOf()['edc-resolver'], ...(process.env.EDUCORE_FORGE_CODE_PATH ? { educoreForgeCodePath: process.env.EDUCORE_FORGE_CODE_PATH } : {}) };
+	const edcConfigValues = { ...DIRECT_BLOCK_CONFIG_VALUES, ...qbookConfigOf()['edc-resolver'] };
 	dmeSearchModule.loadModuleConfig((configError, dmeModuleConfig) => {
 		if (configError) {
 			done(`config: ${configError}`);
@@ -73,7 +72,7 @@ const openHarness = ({ fuseOverrideValues = {}, limitOverrideValues = {}, doorOv
 		const scratchDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rosettaHarness-'));
 		const rosettaStoreFilePath = storeFilePath || path.join(scratchDirPath, 'rosettaJobs.sqlite');
 		const goldenHandle = createGoldenGraphHandle({ goldenContainerName: dmeModuleConfig.goldenContainerName, queryTimeoutMs: 30000, retryDelayMsList: GOLDEN_RETRY_DELAY_MS_LIST, resolveConnectionFresh: (containerName, callback) => callback('', resolveContainerConnection(containerName)), neo4jGen: neo4jInstanceFactory({ unused: true }) });
-		const forgeAdapter = openForgeAdapter({ configValues: edcConfigValues });
+		const forgeAdapter = openAddressAdapter({ configValues: edcConfigValues });
 		if (forgeAdapter.refusalText) {
 			done(`forge: ${forgeAdapter.refusalText}`);
 			return;
