@@ -872,7 +872,7 @@ gate('P7aMeaningRanges', (done) => withHarness({ vendorFetch: fakeJudgeVendorFor
 	const errorLineList = [];
 	const harnessGlobal = process.global;
 	process.global = { ...harnessGlobal, getConfig: () => harness.edcConfigValues, xLog: { status() {}, verbose() {}, result() {}, error: (errorText) => errorLineList.push(String(errorText)) } };
-	require('../data-model/access-points-dot-d/accessPoints.d/edc-resolver')({ dotD: { library: { add: (unusedName, serviceFunction) => { library.serviceFunction = serviceFunction; } } }, passThroughParameters: { neo4jDb: harness.goldenHandle } });
+	require('../data-model/access-points-dot-d/accessPoints.d/edc-resolver')({ dotD: { library: { add: (addedName, serviceFunction) => { if (addedName === 'edc-resolver') { library.serviceFunction = serviceFunction; } } } }, passThroughParameters: { neo4jDb: harness.goldenHandle } });
 	process.global = harnessGlobal;
 	const resolveOne = (edcRequestPath, answerFormat, resolved) => library.serviceFunction({ edcRequestPath, answerFormat, whenClientGone: () => {} }, (unusedError, resolverAnswer) => resolved(resolverAnswer));
 	resolveOne(HAS_PROXY_CARD_URI, 'json', (hasProxyAnswer) => resolveOne(CEDS_VALUE_CARD_URI, 'json', (valueAnswer) => resolveOne(CEDS_DATATYPE_CARD_URI, 'json', (datatypeAnswer) => resolveOne(HAS_PROXY_CARD_URI, 'html', (htmlAnswer) => {
