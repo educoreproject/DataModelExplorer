@@ -1,5 +1,5 @@
 {
-	"comment": "The website's own copy of the licence hold list: which standards' block texts answer 451. educoreForge OWNS this list (apps/graph-builder/lib/downloadArtifactsRules.json licenceHoldList at 4842991f, and its successor in graphBuilder); this file is a copy, never edited here. sourceListSha256 is sha256 of JSON.stringify(licenceHoldList) as copied; server/test/licence-hold-copy.test.js compares it with the owner's list when that file is reachable. A change takes a new copy and an API restart.",
+	"comment": "The website's own copy of the licence hold list: which standards' block texts answer 451. educoreForge OWNS this list (apps/graph-builder/lib/downloadArtifactsRules.json licenceHoldList at 4842991f, and its successor in graphBuilder); this file is a copy, never edited here. sourceListSha256 is sha256 of JSON.stringify(licenceHoldList) as copied; server/test/address-reader-file.test.js checks that this hash still matches the list in this file; no test reads educoreForge's files: educoreForge prints its own list's hash, and drift is found by comparing the two. A change takes a new copy and an API restart.",
 	"copiedFromPath": "educoreForge/system/code/educoreForge/apps/graph-builder/lib/downloadArtifactsRules.json",
 	"copiedFromCommit": "4842991f",
 	"copiedAt": "2026-12-16",
