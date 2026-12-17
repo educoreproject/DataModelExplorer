@@ -1,7 +1,7 @@
 'use strict';
-// rosettaOffStandIns.js — what the standards query core is given for Rosetta while Rosetta is OFF BY NAME (dmeOffOldForge-121626): every Rosetta
-// operation answers the refusal in rosettaOffSwitch.json through the core's own injection points, so each door shapes it as it shapes any refusal.
-// One module, so the access point (accessPoints.d/standards-query.js) and the live test harness (test/lib/rosettaLiveHarness.js) build the same thing.
+// rosettaOffStandIns.js — TEST STAND-INS ONLY: what a Rosetta-free test harness (test/lib/standardsQueryLiveHarness.js) gives the standards query core for
+// Rosetta, so the address and standards-query gates run without building it: every Rosetta operation answers the refusal in rosettaOffSwitch.json through
+// the core's own injection points, so each door shapes it as it shapes any refusal. The server never loads this module (dmeOffOldForge-121626).
 //   rosettaOffStandInsFor({ registry }) → { rosettaRetrieval, rosettaJobService, rosettaInterpreter }
 
 const ROSETTA_OFF_SWITCH = require('./rosettaOffSwitch.json');
