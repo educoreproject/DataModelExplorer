@@ -7,7 +7,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const sqlite3 = require('sqlite3');
 const { openHarness, holdOutSubjectsOf } = require('./lib/rosettaLiveHarness');
 const { fakeJudgeVendorFor, pickOf, abstentionOf } = require('./lib/fakeJudgeVendor');
 const { admitRequest } = require('../lib/standards-query/admitRequest');
@@ -22,7 +21,6 @@ const ok = (testName, condition, detailText) => {
 	console.log(`  FAIL: ${testName}${detailText ? ` — ${detailText}` : ''}`);
 };
 
-const FORGE_DATA_STORES_PATH = process.env.FORGE_DATA_STORES_PATH || path.join(__dirname, '..', '..', '..', '..', '..', 'educoreForge', 'system', 'dataStores');
 const USER_A = Object.freeze({ kind: 'oauthUser', userRefId: 'userAlpha', role: 'user' });
 const USER_B = Object.freeze({ kind: 'oauthUser', userRefId: 'userBravo', role: 'user' });
 const OPEN_STATUS_LIST = ['queued', 'running', 'cancelling'];
@@ -96,34 +94,6 @@ const untilClosed = (ask, jobRefId, principal, done) => {
 	poll();
 };
 const fieldListOf = (fieldCount, prefix = 'gateField') => Array.from({ length: fieldCount }, (unusedItem, fieldIndex) => ({ name: `${prefix}${fieldIndex}`, definition: `The date of discharge, number ${fieldIndex}.` }));
-const countRows = (filePath, tableNameList, done) => {
-	if (!fs.existsSync(filePath)) {
-		done(`no file ${filePath}`);
-		return;
-	}
-	const handle = new sqlite3.Database(filePath, sqlite3.OPEN_READONLY, (openError) => {
-		if (openError) {
-			done(openError.message);
-			return;
-		}
-		const countByTable = {};
-		const nextTable = (tableIndex) => {
-			if (tableIndex >= tableNameList.length) {
-				handle.close(() => done('', countByTable));
-				return;
-			}
-			handle.get(`SELECT count(*) AS rowCount FROM ${tableNameList[tableIndex]}`, [], (readError, oneRow) => {
-				if (readError) {
-					handle.close(() => done(readError.message));
-					return;
-				}
-				countByTable[tableNameList[tableIndex]] = oneRow.rowCount;
-				nextTable(tableIndex + 1);
-			});
-		};
-		nextTable(0);
-	});
-};
 
 const GATE_LIST = [];
 const gate = (gateName, runGate) => GATE_LIST.push({ gateName, runGate });
@@ -255,34 +225,21 @@ gate('G4.2ceilings', (done) => {
 });
 
 gate('G4.3', (done) => {
-	const MARKER = 'zzStrangerMarkerNotInAnyForgeStore';
+	const MARKER = 'zzStrangerMarkerNotInAnyStore';
 	const vendor = fakeJudgeVendorFor();
-	const canonicalList = [
-		{ filePath: path.join(FORGE_DATA_STORES_PATH, 'graphBuilder', 'graphBuilderSupport.sqlite'), tableNameList: ['judgmentCacheEntries', 'judgmentFillingSpend'] },
-		{ filePath: path.join(FORGE_DATA_STORES_PATH, 'vectorCache', 'vectorCache.sqlite3'), tableNameList: ['vectorCacheEntries'] },
-	];
-	const readCanonical = (readDone) => {
-		const soFar = {};
-		const next = (listIndex) => (listIndex >= canonicalList.length ? readDone(soFar) : countRows(canonicalList[listIndex].filePath, canonicalList[listIndex].tableNameList, (countError, countByTable) => {
-			soFar[canonicalList[listIndex].filePath] = countError ? { countError } : { ...countByTable, modifiedAtMs: fs.statSync(canonicalList[listIndex].filePath).mtimeMs };
-			next(listIndex + 1);
-		}));
-		next(0);
-	};
-	readCanonical((beforeCanonical) => withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
+	withHarness({ vendorFetch: vendor.fetch }, (harness, close) => {
 		const ask = askFor(harness);
-		ask('rosettaSubmit', { fieldList: [{ name: MARKER, definition: `${MARKER} the date of discharge` }], hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, () => readCanonical((afterCanonical) => {
-			console.log(`  canonical row counts: ${JSON.stringify(beforeCanonical)}`);
-			ok('G4.3: the forge\'s stores were readable to compare', Object.values(beforeCanonical).every((one) => !one.countError), JSON.stringify(beforeCanonical));
-			ok('G4.3: their row counts and modified times are unchanged', JSON.stringify(beforeCanonical) === JSON.stringify(afterCanonical), JSON.stringify(afterCanonical));
+		ask('rosettaSubmit', { fieldList: [{ name: MARKER, definition: `${MARKER} the date of discharge` }], hubList: ['CEDS'] }, USER_A, ({ answer: submitted }) => untilClosed(ask, submitted.jobRefId, USER_A, () => {
+			// ⟪dmeOffOldForge-121626⟫ the forge's stores are no longer this test's witness (no test reads educoreForge's files): Rosetta cannot write a store it never loads
+			ok('G4.3: no module of educoreForge was loaded to run the job', Object.keys(require.cache).every((modulePath) => !modulePath.includes(`${path.sep}educoreForge${path.sep}`)), Object.keys(require.cache).filter((modulePath) => modulePath.includes('educoreForge')).slice(0, 3).join(' '));
 			const storeText = fs.readFileSync(harness.rosettaStoreFilePath).toString('latin1');
 			ok('G4.3: the text is in Rosetta\'s own store', storeText.includes(MARKER));
 			ok('G4.3: and in no log line and no usage count', ![...harness.logLineList, ...harness.errorLineList, JSON.stringify(harness.usageCountList)].some((oneLine) => oneLine.includes(MARKER)));
 			ok('G4.3: the bill file line holds no text', !fs.readFileSync(path.join(harness.scratchDirPath, 'ledger', 'rosettaSpendLedgerLifetime.jsonl'), 'utf8').includes(MARKER));
 			ok('the lifetime ledger has its one line, and it does not name the job', fs.readFileSync(path.join(harness.scratchDirPath, 'ledger', 'rosettaSpendLedgerLifetime.jsonl'), 'utf8').trim().split('\n').length === 1 && !fs.readFileSync(path.join(harness.scratchDirPath, 'ledger', 'rosettaSpendLedgerLifetime.jsonl'), 'utf8').includes(submitted.jobRefId));
 			close();
-		})));
-	}, done));
+		}));
+	}, done);
 });
 
 gate('G4.4', (done) => {
