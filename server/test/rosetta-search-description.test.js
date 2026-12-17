@@ -154,6 +154,14 @@ failureCaseList.forEach(({ caseName, clientOptions, absentName }) => stepList.pu
 		});
 	});
 }));
+// a server that names no golden graph (an instance with none, or a test that builds the access point with neo4jDb null): the judge modules open, and each
+// graph-backed hub says by name that there is no graph to read, where it once threw on the absent handle (explorer-uris.test.js, CI on PR #84)
+stepList.push((next) => {
+	const noGraphJudgeModules = openRosettaJudgeModules({ goldenHandle: null, runCypher: standInRunCypher, xLog: process.global.xLog });
+	const cedsAnswer = noGraphJudgeModules.hubFactsFor('CEDS');
+	ok('2: with no golden graph, the judge modules open and CEDS says by name there is no graph to read', /hub CEDS's identifiers have not been read from the graph yet \(this server names no golden graph\)/.test(String(cedsAnswer.refusalText)), JSON.stringify(cedsAnswer).slice(0, 200));
+	next();
+});
 // the graph not yet connected: the hubs' identifiers are unread, so a bare field is describerNotConfigured and the model is never asked
 stepList.push((next) => {
 	const stubClient = stubClientOf();

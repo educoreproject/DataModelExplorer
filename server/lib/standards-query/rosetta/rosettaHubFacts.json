@@ -5,7 +5,8 @@
 	"identifierNotReadTemplate": "hub {hubName}'s identifiers have not been read from the graph yet ({readState})",
 	"identifierReadStateWording": {
 		"waitingForGraph": "the graph is not connected yet",
-		"reading": "the read is under way"
+		"reading": "the read is under way",
+		"noGoldenGraph": "this server names no golden graph"
 	},
 	"hubFactsByName": {
 		"CEDS": {

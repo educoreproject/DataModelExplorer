@@ -22,7 +22,7 @@ const spendLedgerLib = require('./rosettaSpendLedger');
 
 const moduleName = __filename.replace(__dirname + '/', '').replace(/.js$/, '');
 const HUB_NAME_LIST = Object.freeze(Object.keys(hubFactsData.hubFactsByName));
-const READ_STATE = Object.freeze({ waitingForGraph: 'waitingForGraph', reading: 'reading' });
+const READ_STATE = Object.freeze({ waitingForGraph: 'waitingForGraph', reading: 'reading', noGoldenGraph: 'noGoldenGraph' });
 
 const filledText = (templateText, valueByName) => templateText.replace(/\{([A-Za-z]+)\}/g, (wholeSlot, slotName) => (Object.prototype.hasOwnProperty.call(valueByName, slotName) ? valueByName[slotName] : wholeSlot));
 const isGraphBacked = (hubName) => hubFactsData.hubFactsByName[hubName].identifierScan.graphIdentifierSource !== null;
@@ -40,7 +40,9 @@ const notReadAnswerOf = ({ hubName, readStateName }) => ({ refusalText: filledTe
 
 const openRosettaJudgeModules = ({ goldenHandle, runCypher, xLog }) => {
 	// the one piece of state: each hub's current answer, replaced whole at each read. A hub that reads nothing from the graph is answered now, once.
-	const hubAnswerByName = new Map(HUB_NAME_LIST.map((hubName) => [hubName, isGraphBacked(hubName) ? notReadAnswerOf({ hubName, readStateName: READ_STATE.waitingForGraph }) : hubAnswerOf({ hubName, identifierList: null })]));
+	// a server naming no golden graph (neo4jDb absent) has nothing to read: its graph-backed hubs say so by name, for good, and nothing waits on a connection
+	const initialReadStateName = goldenHandle ? READ_STATE.waitingForGraph : READ_STATE.noGoldenGraph;
+	const hubAnswerByName = new Map(HUB_NAME_LIST.map((hubName) => [hubName, isGraphBacked(hubName) ? notReadAnswerOf({ hubName, readStateName: initialReadStateName }) : hubAnswerOf({ hubName, identifierList: null })]));
 	const readListenerList = [];
 	let hasReadOnce = GRAPH_BACKED_HUB_NAME_LIST.length === 0;
 	let isReading = false;
@@ -63,7 +65,11 @@ const openRosettaJudgeModules = ({ goldenHandle, runCypher, xLog }) => {
 			readListenerList.splice(0).forEach((listener) => setImmediate(listener));
 		});
 	};
-	goldenHandle.whenEveryConnected(readFromGraph);
+	if (goldenHandle) {
+		goldenHandle.whenEveryConnected(readFromGraph);
+	} else if (GRAPH_BACKED_HUB_NAME_LIST.length) {
+		xLog.error(`${moduleName}: this server names no golden graph, so hubs ${GRAPH_BACKED_HUB_NAME_LIST.join(', ')} are not judged`);
+	}
 
 	const hubFactsFor = (hubName) => hubAnswerByName.get(hubName) || { refusalText: `this service has no judge wording for hub ${hubName}` };
 	const whenIdentifiersRead = (listener) => (hasReadOnce ? setImmediate(listener) : readListenerList.push(listener));
