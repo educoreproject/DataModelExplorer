@@ -1,0 +1,17 @@
+{
+	"_comment": "DATA for rosettaMeaningRenderer.js. SIBLING: educoreForge lib/bridge-framework/evidenceRenderer.js (its rosettaMeaning row and the derived row it inherits), componentIdeaSplitter.js and bridgePluginContract.js (RENDERING_NEVER_NAME_LIST). Every text here that reaches the judge is in promptHash, so changing one changes every Rosetta judgment's cache address: change rendererVersion in rosettaMeaningPromptText.json with it. choiceQuestionInstructionText and choiceQuestionAbstainText are the split question's words, hashed after the prompts. renderingNeverNameList: names the rendered question may never carry, whatever an allow-list says; a hub's sourceAnchorBlindingNameList adds to it.",
+	"judgePredicateRule": "judgeSlot-v1",
+	"seatReason": "retrieval",
+	"abstainChoice": "NONE",
+	"choiceQuestionInstructionText": "Which candidate element has the same meaning, in the same context, as the source element?",
+	"choiceQuestionAbstainText": "None of the candidate elements has the same meaning as the source element.",
+	"candidateListHeadingLineTemplate": "{heading} ({count}), in hub order:",
+	"answerLineTemplate": "Answer with one of: {choiceList}, or {abstainChoice}{answerLineSuffix}",
+	"answerChoiceSeparator": ", ",
+	"subjectLineIndent": "  ",
+	"candidateLineIndent": "      ",
+	"qualifierNameSeparator": "; ",
+	"componentIdeaSeparator": ", ",
+	"noiseWordList": ["a", "an", "the", "of", "or", "and", "for", "to", "in", "on", "by", "is", "as", "at", "with", "has"],
+	"renderingNeverNameList": ["stableId", "canonicalKey", "addressSignature", "_id", "_source", "parentId", "uri", "propertyUri", "domainUri", "anchorUri", "valueUri", "rangeUri", "propertyKey", "valueKey", "domainId", "propertyNotation", "valueNotation", "rangeOptionSetId", "rangeClassId", "qualifierKeys", "hubName", "hubVersion", "role", "embedding", "embedText", "embedSourceProperty", "embeddingModelVersion", "crossRefs", "metaEdId", "edfiStableId", "sourceFileRelativePath", "sourceLineNumber", "sourceInputName", "annotationKind"]
+}

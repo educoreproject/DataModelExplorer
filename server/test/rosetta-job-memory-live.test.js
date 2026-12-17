@@ -1,6 +1,4 @@
 'use strict';
-console.log('  SKIP: rosetta-job-memory-live: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
-process.exit(0);
 // rosetta-job-memory-live.test.js — a judged job holds no pool or prompt past the field in hand (P4 G4.12's standing half; demo's numbers are the report's). 50 fields on two hubs with a fake vendor that takes its time: every pool, card list and rendered question is watched by a WeakRef and must be gone at the end, which a byte bound cannot see at this size; peak RSS growth is bounded, no statement brings a card vector into the process, and the loop keeps turning while a judge call is out. Skips by name with no graph.
 const { openHarness } = require('./lib/rosettaLiveHarness');
 const { fakeJudgeVendorFor, pickOf } = require('./lib/fakeJudgeVendor');
@@ -32,7 +30,7 @@ const watch = (watchName, oneObject) => { watchedByName[watchName].push(new Weak
 const stillHeldOf = (watchName) => watchedByName[watchName].filter((oneRef) => oneRef.deref() !== undefined).length;
 const fieldList = Array.from({ length: 50 }, (unusedItem, fieldIndex) => ({ name: `memoryField${fieldIndex}`, definition: `A date on which a person ended a period of service, number ${fieldIndex}.` }));
 
-openHarness({ vendorPostOnce: vendor.postOnce, embedder: anyTextEmbedder, runCypher: watchingRunCypher, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01 }, wrapJudgeModules: (judgeModules) => ({ ...judgeModules, renderQuestion: (renderInput) => { watch('cardList', renderInput.candidatePool); return watch('question', judgeModules.renderQuestion(renderInput)); } }) }, (harnessError, harness) => {
+openHarness({ vendorFetch: vendor.fetch, embedder: anyTextEmbedder, runCypher: watchingRunCypher, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01 }, wrapJudgeModules: (judgeModules) => ({ ...judgeModules, renderQuestion: (renderInput) => { watch('cardList', renderInput.candidatePool); return watch('question', judgeModules.renderQuestion(renderInput)); } }) }, (harnessError, harness) => {
 	if (harnessError === 'noGraph') { console.log('SKIP: rosetta-job-memory-live: no graph is reachable, so nothing here ran'); process.exit(0); }
 	if (harnessError) { console.log(`  FAIL: harness: ${harnessError}`); process.exit(1); }
 	const realRetrieve = harness.rosettaRetrieval.retrieveCandidates;

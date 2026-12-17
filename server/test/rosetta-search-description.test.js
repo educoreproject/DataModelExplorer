@@ -1,8 +1,6 @@
 'use strict';
-console.log('  SKIP: rosetta-search-description: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
-process.exit(0);
 // rosetta-search-description.test.js — the search describer (WORKORDER-rosettaSearchDescription-111226, gate 1). No model is called and nothing is spent: the model is a
-// stub at the forced-tool seam; the prices, spend record and ledger are the forge's own modules writing to a scratch ledger; the identifier scan is the forge's own, per hub.
+// stub at the forced-tool seam; the prices, spend record and ledger are Rosetta's own (rosettaSpendLedger) writing to a scratch ledger; the identifier scan is Rosetta's own, per hub, over a stand-in graph of one CEDS node.
 //   1. A BARE FIELD gets a searchDescription, by its model; a field with a definition gets none, and is never sent to the model.
 //   2. EACH FAILURE NAMES ITS REASON, with words, and never throws: off, not configured, busy, the daily ceiling, a cut answer, an unusable answer, a vendor failure, the
 //      per-request field cap, and a sentence holding a hub identifier.
@@ -13,7 +11,7 @@ process.exit(0);
 //   5. LIVE, when a graph is reachable (else SKIP by name): retrieval answers with the description beside the person's field and never in requestDefinition, and still
 //      answers under every failure; a judged job (fake vendor) describes its bare field once, keeps it out of the submission's field list, out of every judge prompt
 //      (stored and sent) and out of requestDefinition, and its report shows it.
-// Run: node server/test/rosetta-search-description.test.js   (EDUCORE_FORGE_CODE_PATH names the forge checkout; else qbook's [edc-resolver] educoreForgeCodePath)
+// Run: /usr/local/bin/node server/test/rosetta-search-description.test.js
 
 const fs = require('fs');
 const os = require('os');
@@ -22,19 +20,20 @@ const sqlite3 = require('sqlite3');
 
 process.global = { xLog: { status() {}, error() {}, verbose() {}, result() {} }, getConfig: () => ({}), rawConfig: {}, commandLineParameters: { switches: {}, values: {} } };
 
-const configFileProcessor = require('qtools-config-file-processor');
 const { createRosettaSearchDescriber, buildRosettaSearchDescriber, searchDescriberAbsentOf, userPromptOf, PROMPT_VERSION } = require('../lib/standards-query/rosetta/rosettaSearchDescriber');
 const { createSearchDescriptionCache, descriptionRefIdOf } = require('../lib/standards-query/rosetta/searchDescriptionCache');
 const { hubIdentifierScanFor } = require('../lib/standards-query/rosetta/rosettaJudgeEngine');
-const { openForgeAdapter } = require('../lib/edc-resolver/forgeAdapter');
+const { openRosettaJudgeModules } = require('../lib/standards-query/rosetta/rosettaJudgeModules');
 const { REASON_NAME_LIST } = require('../lib/standards-query/rosetta/rosettaReasonWords');
 const describerSettings = require('../lib/standards-query/rosetta/rosettaSearchDescriberSettings.json');
 
-const codeRootPath = path.join(__dirname, '..', '..');
-const qbookConfig = configFileProcessor.getConfig('startApiServer.ini', path.join(codeRootPath, '..', 'configs', 'instanceSpecific', 'qbook'), { resolve: true });
-const edcConfigValues = { directBlockMaxBytes: 536870912, directBlockTimeoutMilliseconds: 600000, directBlockSqliteCommandPath: '/usr/bin/sqlite3', sizeRefusalContactAddress: 'contact@gate.example', ...qbookConfig['edc-resolver'], ...(process.env.EDUCORE_FORGE_CODE_PATH ? { educoreForgeCodePath: process.env.EDUCORE_FORGE_CODE_PATH } : {}) };
-const forgeAdapter = openForgeAdapter({ configValues: edcConfigValues });
-const judgeModules = forgeAdapter.refusalText ? { error: forgeAdapter.refusalText } : forgeAdapter.loadJudgeModules();
+// the identifier lists are read from the graph at startup; here a stand-in graph answers at once with one CEDS node, so the modules are in hand on the next line
+const STAND_IN_CEDS_NODE = Object.freeze({ identifierValue: '000085', stableId: 'edc:ceds/P000085' });
+const standInRunCypher = (unusedSession, unusedCypher, unusedParams, queryDone) => queryDone('', { records: [{ get: (fieldName) => STAND_IN_CEDS_NODE[fieldName] }] });
+const connectedGraphHandle = { whenEveryConnected: (listener) => listener(), withReadSession: (sessionWork, sessionDone) => sessionWork({}, sessionDone) };
+const neverConnectedGraphHandle = { whenEveryConnected: () => {}, withReadSession: (unusedWork, sessionDone) => sessionDone('the stand-in graph never connects') };
+const judgeModules = openRosettaJudgeModules({ goldenHandle: connectedGraphHandle, runCypher: standInRunCypher, xLog: process.global.xLog });
+const unreadJudgeModules = openRosettaJudgeModules({ goldenHandle: neverConnectedGraphHandle, runCypher: standInRunCypher, xLog: process.global.xLog });
 
 let passedCount = 0;
 let failedCount = 0;
@@ -44,7 +43,7 @@ const ok = (testName, condition, detailText) => {
 	console.log(`  FAIL: ${testName}${detailText ? ` — ${detailText}` : ''}`);
 };
 if (judgeModules.error) {
-	ok(`the forge's judge modules load: ${judgeModules.error}`, false);
+	ok(`Rosetta's judge modules open: ${judgeModules.error}`, false);
 	console.log(`rosetta-search-description: ${passedCount} passed, ${failedCount} failed`);
 	process.exit(1);
 }
@@ -58,8 +57,8 @@ fs.mkdirSync(path.dirname(ledgerFilePath));
 const { spendPricer } = judgeModules.loadSpendPricing({ pricingFilePath });
 const DESCRIBER_VALUES = Object.freeze({ searchDescriberOutputTokenBudget: 2000, searchDescriberMaxFieldsPerRequest: 3, searchDescriberMaxDescriptionChars: 300, searchDescriberMaxAttempts: 1, searchDescriberMaxInFlight: 2, searchDescriberCallsAtOnce: 2, searchDescriberDailyCeilingUsd: 2, searchDescriberAnonymousDailyCeilingUsd: 1, judgeProviderName: 'anthropic', searchDescriberWireModel: WIRE_MODEL, anthropicConfigFilePath: '/nowhere', spendPricingFilePath: pricingFilePath, spendLedgerFilePath: ledgerFilePath, cacheRetentionDays: 30 });
 const USAGE_CALL = Object.freeze({ provider: 'anthropic', model: WIRE_MODEL, inputTokens: 900, outputTokens: 300 });
-const identifierScanList = Object.keys(require('../lib/standards-query/rosetta/rosettaJudgedSettings.json').hubRowByName).map((hubName) => hubIdentifierScanFor({ judgeModules, hubName })).map((scanRead) => scanRead.identifierScan);
-ok('the identifier scan is the forge\'s own, one per judged hub', identifierScanList.length >= 1 && identifierScanList.every((identifierScan) => identifierScan && typeof identifierScan.firstHitIn === 'function'));
+const identifierScanList = judgeModules.hubNameList.map((hubName) => hubIdentifierScanFor({ judgeModules, hubName })).map((scanRead) => scanRead.identifierScan);
+ok('the identifier scan is Rosetta\'s own, one per judged hub', identifierScanList.length >= 1 && identifierScanList.every((identifierScan) => identifierScan && typeof identifierScan.firstHitIn === 'function'));
 
 // the forced-tool seam: answers with a sentence per field number it was sent (or what answerFor says), keeps what it was sent
 const fieldNumberListOf = (userPrompt) => JSON.parse(userPrompt.split('<field_list>\n')[1].split('\n</field_list>')[0]).map((oneRow) => oneRow.fieldNumber);
@@ -82,7 +81,7 @@ const stubClientOf = ({ answerFor, stopReason = 'tool_use', failWith } = {}) => 
 const storeHandle = new sqlite3.Database(path.join(scratchDirPath, 'rosettaJobs.sqlite'));
 let nowOffsetMs = 0;
 const nowMs = () => Date.now() + nowOffsetMs;
-const describerWith = ({ forcedToolClient, searchDescriptionCache, valueOverrides = {} }) => createRosettaSearchDescriber({ describerValues: { ...DESCRIBER_VALUES, ...valueOverrides }, forgeModelParts: { forcedToolClient, spendPricer, spendRecordLib: judgeModules.spendRecordLib, spendLedgerLib: judgeModules.spendLedgerLib }, identifierScanList, searchDescriptionCache, nowMs, xLog: process.global.xLog });
+const describerWith = ({ forcedToolClient, searchDescriptionCache, valueOverrides = {}, identifierScanListFor = () => ({ identifierScanList }) }) => createRosettaSearchDescriber({ describerValues: { ...DESCRIBER_VALUES, ...valueOverrides }, modelParts: { forcedToolClient, spendPricer, spendRecordLib: judgeModules.spendLedgerLib, spendLedgerLib: judgeModules.spendLedgerLib }, identifierScanListFor, searchDescriptionCache, nowMs, xLog: process.global.xLog });
 const ledgerLineList = (filePath = ledgerFilePath) => (fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8').split('\n').filter(Boolean) : []);
 const absentNameListOf = (described) => described.describedList.map((oneDescribed) => (oneDescribed ? oneDescribed.searchDescriptionAbsent || 'described' : 'none'));
 
@@ -138,7 +137,7 @@ const failureCaseList = [
 	{ caseName: 'an answer with no list', clientOptions: { answerFor: () => null }, absentName: 'describerAnswerUnusable' },
 	{ caseName: 'an answer for the wrong field number, or empty, or too long', clientOptions: { answerFor: () => ({ descriptionList: [{ fieldNumber: 7, searchDescription: 'A field.' }, { fieldNumber: 1, searchDescription: '   ' }, { fieldNumber: 1, searchDescription: 'x'.repeat(301) }] }) }, absentName: 'describerAnswerUnusable' },
 	{ caseName: 'a vendor failure the vendor may have billed', clientOptions: { failWith: 'llmClient.callForcedTool failed after 1 attempts: request error: no answer within 120000 ms' }, absentName: 'describerVendorFailed' },
-	{ caseName: 'a sentence holding a hub identifier (the forge\'s own scan)', clientOptions: { answerFor: () => ({ descriptionList: [{ fieldNumber: 1, searchDescription: 'The course section a student takes, CEDS element P000085.' }] }) }, absentName: 'identifierInSearchDescription' },
+	{ caseName: 'a sentence holding a hub identifier (Rosetta\'s own scan)', clientOptions: { answerFor: () => ({ descriptionList: [{ fieldNumber: 1, searchDescription: 'The course section a student takes, CEDS element P000085.' }] }) }, absentName: 'identifierInSearchDescription' },
 ];
 failureCaseList.forEach(({ caseName, clientOptions, absentName }) => stepList.push((next) => {
 	const stubClient = stubClientOf(clientOptions);
@@ -155,6 +154,28 @@ failureCaseList.forEach(({ caseName, clientOptions, absentName }) => stepList.pu
 		});
 	});
 }));
+// a server that names no golden graph (an instance with none, or a test that builds the access point with neo4jDb null): the judge modules open, and each
+// graph-backed hub says by name that there is no graph to read, where it once threw on the absent handle (explorer-uris.test.js, CI on PR #84)
+stepList.push((next) => {
+	const noGraphJudgeModules = openRosettaJudgeModules({ goldenHandle: null, runCypher: standInRunCypher, xLog: process.global.xLog });
+	const cedsAnswer = noGraphJudgeModules.hubFactsFor('CEDS');
+	ok('2: with no golden graph, the judge modules open and CEDS says by name there is no graph to read', /hub CEDS's identifiers have not been read from the graph yet \(this server names no golden graph\)/.test(String(cedsAnswer.refusalText)), JSON.stringify(cedsAnswer).slice(0, 200));
+	next();
+});
+// the graph not yet connected: the hubs' identifiers are unread, so a bare field is describerNotConfigured and the model is never asked
+stepList.push((next) => {
+	const stubClient = stubClientOf();
+	const unreadScanListFor = () => {
+		const scanReadList = unreadJudgeModules.hubNameList.map((hubName) => hubIdentifierScanFor({ judgeModules: unreadJudgeModules, hubName }));
+		const scanRefusal = scanReadList.find((scanRead) => scanRead.refusalText);
+		return scanRefusal ? { refusalText: scanRefusal.refusalText } : { identifierScanList: scanReadList.map((scanRead) => scanRead.identifierScan) };
+	};
+	ok('2: a hub not yet read says so by name', /hub CEDS's identifiers have not been read from the graph yet \(the graph is not connected yet\)/.test(String(unreadScanListFor().refusalText)), unreadScanListFor().refusalText);
+	describerWith({ forcedToolClient: stubClient, searchDescriptionCache: sharedCache, identifierScanListFor: unreadScanListFor }).describeFieldList({ isAnonymous: false, fieldList: [{ name: freshName() }] }, (describeError, described) => {
+		ok('2: with a hub unread, a bare field is describerNotConfigured and the model is not asked', !describeError && described.describedList[0].searchDescriptionAbsent === 'describerNotConfigured' && stubClient.sentList.length === 0, JSON.stringify(described));
+		next();
+	});
+});
 stepList.push((next) => {
 	const stubClient = stubClientOf();
 	describerWith({ forcedToolClient: stubClient, searchDescriptionCache: sharedCache }).describeFieldList({ isAnonymous: false, fieldList: [freshName(), freshName(), freshName(), freshName(), freshName()].map((name) => ({ name })) }, (unusedError, described) => {
@@ -170,7 +191,7 @@ stepList.push((next) => {
 	}));
 });
 stepList.push((next) => {
-	const buildWith = (judgeConfigValues, fuseConfigValues, done) => buildRosettaSearchDescriber({ judgeConfigValues, fuseConfigValues, storeHandle, forgeAdapter, nowMs, xLog: process.global.xLog }, done);
+	const buildWith = (judgeConfigValues, fuseConfigValues, done) => buildRosettaSearchDescriber({ judgeConfigValues, fuseConfigValues, storeHandle, rosettaJudgeModules: judgeModules, nowMs, xLog: process.global.xLog }, done);
 	const configuredValues = { ...DESCRIBER_VALUES, searchDescriberIsOn: 'true' };
 	buildWith({ ...configuredValues, searchDescriberIsOn: 'false' }, { jobRetentionDays: '30' }, ({ searchDescriber: offDescriber }) => buildWith({ ...configuredValues, searchDescriberOutputTokenBudget: undefined }, { jobRetentionDays: '30' }, ({ searchDescriber: badDescriber }) => buildWith({ ...configuredValues, searchDescriberIsOn: 'yes' }, { jobRetentionDays: '30' }, ({ searchDescriber: unclearDescriber }) => buildWith(configuredValues, {}, ({ searchDescriber: noRetentionDescriber }) => {
 		ok('2: searchDescriberIsOn=false builds a describer that says describerOff', offDescriber.describerFacts.absentName === 'describerOff');
@@ -229,7 +250,7 @@ stepList.push((next) => {
 			otherModelClient.callForcedTool = (forcedToolOptions, done) => { otherModelSentList.push(forcedToolOptions); done('', { stopReason: 'tool_use', attempts: 1, spendCallList: [USAGE_CALL], toolInput: { descriptionList: [{ fieldNumber: 1, searchDescription: 'Another model\'s sentence.' }] } }); };
 			fs.appendFileSync(pricingFilePath, '[spendPrice_haiku99]\nprovider=anthropic\nmodel=claude-haiku-9-9\ninputUsdPerMillionTokens=1\noutputUsdPerMillionTokens=5\npriceSource=gate fixture\npriceAsOf=2026-11-12\n');
 			const otherPricer = judgeModules.loadSpendPricing({ pricingFilePath }).spendPricer;
-			createRosettaSearchDescriber({ describerValues: DESCRIBER_VALUES, forgeModelParts: { forcedToolClient: otherModelClient, spendPricer: otherPricer, spendRecordLib: judgeModules.spendRecordLib, spendLedgerLib: judgeModules.spendLedgerLib }, identifierScanList, searchDescriptionCache: sharedCache, nowMs, xLog: process.global.xLog }).describeFieldList({ isAnonymous: false, fieldList: [{ name: cachedName, path: 'p' }] }, (unusedOtherError, otherDescribed) => {
+			createRosettaSearchDescriber({ describerValues: DESCRIBER_VALUES, modelParts: { forcedToolClient: otherModelClient, spendPricer: otherPricer, spendRecordLib: judgeModules.spendLedgerLib, spendLedgerLib: judgeModules.spendLedgerLib }, identifierScanListFor: () => ({ identifierScanList }), searchDescriptionCache: sharedCache, nowMs, xLog: process.global.xLog }).describeFieldList({ isAnonymous: false, fieldList: [{ name: cachedName, path: 'p' }] }, (unusedOtherError, otherDescribed) => {
 				ok('4: another model is asked again: the cache never serves one model\'s sentence as another\'s', otherModelSentList.length === 1 && otherDescribed.describedList[0].searchDescription.descriptionText === 'Another model\'s sentence.', JSON.stringify(otherDescribed));
 				next();
 			});
@@ -307,7 +328,7 @@ stepList.push((next) => {
 		next();
 	});
 });
-stepList.push((next) => storeHandle.run('INSERT OR REPLACE INTO searchDescriptionCache (descriptionRefId, descriptionText, writtenAtMs) VALUES (?, ?, ?)', ['s2OldRow', 'An old sentence.', Date.now() - 31 * 86400000], () => buildRosettaSearchDescriber({ judgeConfigValues: { searchDescriberIsOn: 'false' }, fuseConfigValues: { jobRetentionDays: '30' }, storeHandle, forgeAdapter, nowMs, xLog: process.global.xLog }, ({ searchDescriber: offDescriber }) => setTimeout(() => storeHandle.get("SELECT count(*) AS rowCount FROM searchDescriptionCache WHERE descriptionRefId = 's2OldRow'", [], (unusedError, oneRow) => {
+stepList.push((next) => storeHandle.run('INSERT OR REPLACE INTO searchDescriptionCache (descriptionRefId, descriptionText, writtenAtMs) VALUES (?, ?, ?)', ['s2OldRow', 'An old sentence.', Date.now() - 31 * 86400000], () => buildRosettaSearchDescriber({ judgeConfigValues: { searchDescriberIsOn: 'false' }, fuseConfigValues: { jobRetentionDays: '30' }, storeHandle, rosettaJudgeModules: judgeModules, nowMs, xLog: process.global.xLog }, ({ searchDescriber: offDescriber }) => setTimeout(() => storeHandle.get("SELECT count(*) AS rowCount FROM searchDescriptionCache WHERE descriptionRefId = 's2OldRow'", [], (unusedError, oneRow) => {
 	ok('S2: with searchDescriberIsOn=false the cache is still swept: a row past jobRetentionDays is gone', offDescriber.describerFacts.absentName === 'describerOff' && oneRow.rowCount === 0, JSON.stringify(oneRow));
 	next();
 }), 200))));
@@ -323,7 +344,7 @@ const runLive = (afterLive) => {
 	// any text gets one CEDS vector, so the model's sentence has a pool: what is under test is where the sentence goes, never retrieval's quality
 	const holder = {};
 	const anyTextEmbedder = { batchSize: 20, embed: (textList, done) => holder.goldenHandle.withReadSession((session, sessionDone) => session.run("MATCH (t:DmeEmbedText { _source: 'CEDS' }) RETURN t.textEmbedding AS vector LIMIT 1").then((queryResult) => sessionDone('', queryResult.records[0].get('vector')), (queryError) => sessionDone(String(queryError))), (vectorError, vector) => (vectorError ? done(vectorError) : done('', textList.map(() => vector)))) };
-	openHarness({ embedder: anyTextEmbedder, searchDescriber: liveDescriber, vendorPostOnce: vendor.postOnce }, (harnessError, harness) => {
+	openHarness({ embedder: anyTextEmbedder, searchDescriber: liveDescriber, vendorFetch: vendor.fetch }, (harnessError, harness) => {
 		if (harnessError === 'noGraph') {
 			console.log('  SKIP: rosetta-search-description live: no graph is reachable, so part 5 did not run');
 			afterLive();

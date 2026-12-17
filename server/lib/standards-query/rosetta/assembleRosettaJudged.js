@@ -2,7 +2,8 @@
 
 // assembleRosettaJudged — the judged step's parts, put together once: the access point and the live gates build it through this one function, so a gate runs what production runs.
 //
-//   assembleRosettaJudged({ fuseConfigValues, judgeConfigValues, fuseValues, strangerVectorStore, rosettaRetrieval, forgeAdapter, goldenHandle, runCypher, nowDate, xLog, componentOverrides?, waitMilliseconds? }, callback)
+//   assembleRosettaJudged({ fuseConfigValues, judgeConfigValues, fuseValues, strangerVectorStore, rosettaRetrieval, rosettaJudgeModules, goldenHandle, runCypher, nowDate, xLog, componentOverrides?, waitMilliseconds? }, callback)
+//     rosettaJudgeModules: rosettaJudgeModules.openRosettaJudgeModules's answer, opened once by the caller and shared with the describer and the interpreter
 //     → callback('', { judgedValues, jobStore, judgeEngine, rosettaJobService, startRunner({ getServiceFacts, runOperation }) → runner })
 //   No judge configured is not an error: rosettaJobService refuses every submission judgeNotConfigured, and status and fetch still answer for jobs already held. An absent or bad fuse value is an error, and the step stays off.
 //   The runner starts after the core exists, because the core proves the graph and answers the report's alreadyMappedFrom.
@@ -33,7 +34,7 @@ const alreadyMappedFromVia = (runOperation) => ({ cardUri }, done) => runOperati
 	done(mappingRowList.filter((oneRow) => oneRow.direction === INCOMING_DIRECTION_NAME).filter((oneRow) => (seenStandardNameSet.has(oneRow.fromSource) ? false : seenStandardNameSet.add(oneRow.fromSource))).slice(0, judgedSettings.alreadyMappedFromLength).map((oneRow) => ({ standardName: oneRow.fromSource, name: oneRow.fromName, uri: oneRow.fromUri })));
 });
 
-const assembleRosettaJudged = ({ fuseConfigValues, judgeConfigValues, fuseValues, strangerVectorStore, rosettaRetrieval, forgeAdapter, goldenHandle, runCypher, nowDate, xLog, componentOverrides, waitMilliseconds = (waitLength, afterWait) => setTimeout(afterWait, waitLength) }, callback) => {
+const assembleRosettaJudged = ({ fuseConfigValues, judgeConfigValues, fuseValues, strangerVectorStore, rosettaRetrieval, rosettaJudgeModules, goldenHandle, runCypher, nowDate, xLog, componentOverrides, waitMilliseconds = (waitLength, afterWait) => setTimeout(afterWait, waitLength) }, callback) => {
 	const judgedRead = rosettaJudgedValuesOf({ fuseConfigValues, judgeConfigValues });
 	if (judgedRead.refusalText) {
 		callback(judgedRead.refusalText);
@@ -67,17 +68,12 @@ const assembleRosettaJudged = ({ fuseConfigValues, judgeConfigValues, fuseValues
 				built({ judgeAbsentReason: judgedValues.judgeAbsentReason });
 				return;
 			}
-			fs.mkdir(path.dirname(judgedValues.spendLedgerFilePath), { recursive: true }, (mkdirError) => { // the forge's ledger will not create a home for itself, and this one is ours
+			fs.mkdir(path.dirname(judgedValues.spendLedgerFilePath), { recursive: true }, (mkdirError) => { // the ledger will not create a home for itself
 				if (mkdirError) {
 					built({ judgeAbsentReason: `the judge's spend ledger has no home at ${judgedValues.spendLedgerFilePath}: ${mkdirError.code}` });
 					return;
 				}
-				const judgeModules = forgeAdapter.loadJudgeModules();
-				if (judgeModules.error) {
-					built({ judgeAbsentReason: judgeModules.error });
-					return;
-				}
-				const engineMade = createRosettaJudgeEngine({ judgedValues, judgeModules, jobStore, componentOverrides, nowMs, waitMilliseconds, xLog });
+				const engineMade = createRosettaJudgeEngine({ judgedValues, judgeModules: rosettaJudgeModules, jobStore, componentOverrides, nowMs, waitMilliseconds, xLog });
 				built(engineMade.refusalText ? { judgeAbsentReason: engineMade.refusalText } : { judgeEngine: engineMade });
 			});
 		};

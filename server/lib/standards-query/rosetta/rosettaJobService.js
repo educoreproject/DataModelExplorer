@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { SUBMISSION_FORM_LIST } = require('./rosettaRetrieval');
 const { OPEN_STATUS_LIST } = require('./rosettaJobStore');
 const { reportOf, usingOf, ownerJobFactsOf } = require('./rosettaReport');
-const { judgedSettings } = require('./rosettaJudgeEngine');
+const { HUB_NAME_LIST } = require('./rosettaJudgeModules'); // the hubs Rosetta has judge wording for, rosettaHubFacts.json
 const { reasonOf } = require('./rosettaReasonWords');
 
 const MILLISECONDS_PER_DAY = 86400000;
@@ -255,7 +255,7 @@ const createRosettaJobService = ({ jobStore, judgeEngine, judgeAbsentReason, jud
 			const hubNameList = input.hubList ? validHubNameList.filter((hubName) => input.hubList.includes(hubName)) : validHubNameList;
 			const unjudgedHubName = hubNameList.find((hubName) => judgeEngine.hubFactsFor(hubName).refusalText);
 			if (unjudgedHubName) {
-				done('', refusalJudgedAnswer(operationName, 'hubNotJudged', reasonOf('hubNotJudged', { hubName: unjudgedHubName }), { validValueList: Object.keys(judgedSettings.hubRowByName) }));
+				done('', refusalJudgedAnswer(operationName, 'hubNotJudged', reasonOf('hubNotJudged', { hubName: unjudgedHubName }), { validValueList: HUB_NAME_LIST }));
 				return;
 			}
 			const estimateUsd = roundedUsdOf(parsed.fieldList.length * hubNameList.length * judgedValues.judgeUsdPerFieldEstimate);

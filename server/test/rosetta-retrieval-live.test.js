@@ -1,6 +1,4 @@
 'use strict';
-console.log('  SKIP: rosetta-retrieval-live: Rosetta is off while it moves into the website (dmeOffOldForge-121626); feat/ownRosetta replaces this test'); // dmeOffOldForge-121626: skipped by name, nothing below runs
-process.exit(0);
 // rosetta-retrieval-live.test.js — retrieval through the core on the real golden (standardsQueryService-110326 P3), with an embedder answering from the graph's own text nodes: free, offline, deterministic. Skipped by name when no graph is reachable.
 // The standing hold-out (design 4.10): a fixed sample of LIF's published mappings submitted as name + definition; recall toward CEDS must hold 0.80 on the golden the instance serves. Agreement with the layer, not truth. runs/P3/runHoldOut.js measures the same with the real embedder.
 // Also: the element target (G3.2), one set of pools from all three forms (G3.3), no judge and no Anthropic key (G3.5), the fuse by name and apart from search's, the store holding no text, summary and full, and what the usage counters take.

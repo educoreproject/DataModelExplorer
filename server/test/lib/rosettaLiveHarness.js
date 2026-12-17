@@ -1,7 +1,7 @@
 'use strict';
-// rosettaLiveHarness — what the live Rosetta and size gates share: the real golden, the real store and forge modules, a core built as the access point builds it, and an embedder that answers from the graph's own text nodes, so a gate is free, offline and deterministic. It is the embedder, and nothing else, that stands in; runs/P3/g31 measures the real one.
-//   openHarness({ fuseOverrideValues, limitOverrideValues, judgePromptVariant? (the fake-vendor judge's variant; derivedJudgeSlot unless named), embedder?, storeFilePath?, runCypher?, vendorPostOnce?, judgeConfigValues?, waitMilliseconds?, judgedOffAllowed? (a judged step that will not assemble is off and logged, as the access point leaves it), quietRunner? (handed over only once the runner is idle after start-up) }, done(err | '', { core, rosettaRetrieval, rosettaJudged, runner, store, session, serviceFacts..., close }))
-//     vendorPostOnce: a fake vendor at the forge client's own network seam, so the real client, judge and store all run and nothing reaches Anthropic. judgeConfigValues: the real config instead, for a gate that spends. Neither: no judge, as demo has today. ; answers 'noGraph' through done when no graph is reachable, for the caller to skip by name.
+// rosettaLiveHarness — what the live Rosetta and size gates share: the real golden, the real store and Rosetta's own judge modules, a core built as the access point builds it, and an embedder that answers from the graph's own text nodes, so a gate is free, offline and deterministic. It is the embedder, and nothing else, that stands in; runs/P3/g31 measures the real one.
+//   openHarness({ fuseOverrideValues, limitOverrideValues, judgePromptVariant? (the fake-vendor judge's variant; rosettaMeaning unless named), embedder?, storeFilePath?, runCypher?, vendorFetch?, wrapJudgeModules?, judgeConfigValues?, waitMilliseconds?, judgedOffAllowed? (a judged step that will not assemble is off and logged, as the access point leaves it), quietRunner? (handed over only once the runner is idle after start-up) }, done(err | '', { core, rosettaRetrieval, rosettaJudged, runner, store, session, serviceFacts..., close }))
+//     vendorFetch: a fake vendor at the model client's network seam (fakeJudgeVendor's fetch, the SDK's fetch option), so the real client, judge and store all run and nothing reaches Anthropic. judgeConfigValues: the real config instead, for a gate that spends. Neither: no judge, as demo has today. ; answers 'noGraph' through done when no graph is reachable, for the caller to skip by name.
 
 const fs = require('fs');
 const os = require('os');
@@ -17,11 +17,12 @@ const { checkGraphEmbeddingContract } = require('../../../cli/lib.d/data-model-e
 const { resolveContainerConnection } = require('../../data-model/lib/user-graph/container-connection-resolver');
 const neo4jInstanceFactory = require('../../data-model/lib/neo4j-instance/neo4j-instance');
 const { createGoldenGraphHandle, GOLDEN_RETRY_DELAY_MS_LIST } = require('../../data-model/lib/neo4j-instance/golden-graph-handle');
-const { openAddressAdapter } = require('../../lib/edc-resolver/addressAdapter'); // dmeOffOldForge-121626: every test on this harness is skipped by name until feat/ownRosetta
+const { openAddressAdapter } = require('../../lib/edc-resolver/addressAdapter');
 const { createStandardsQueryCore } = require('../../lib/standards-query/standardsQueryCore');
 const { createRosettaRetrieval, rosettaFuseValuesOf } = require('../../lib/standards-query/rosetta/rosettaRetrieval');
 const { createStrangerVectorStore } = require('../../lib/standards-query/rosetta/strangerVectorStore');
 const { assembleRosettaJudged } = require('../../lib/standards-query/rosetta/assembleRosettaJudged');
+const { openRosettaJudgeModules } = require('../../lib/standards-query/rosetta/rosettaJudgeModules');
 const { searchDescriberAbsentOf } = require('../../lib/standards-query/rosetta/rosettaSearchDescriber');
 const registry = require('../../lib/standards-query/standardsQueryOperations.json');
 
@@ -57,7 +58,7 @@ const qbookConfigOf = () => {
 };
 
 // ⟪rosettaSearchDescription⟫ searchDescriber: the describer retrieval and the runner use. Unnamed, it is off (describerOff), as the graph-text embedder can embed only the graph's own texts.
-const openHarness = ({ fuseOverrideValues = {}, limitOverrideValues = {}, doorOverrideValues = {}, embedder, storeFilePath, searchDescriber = searchDescriberAbsentOf('describerOff'), runCypher = runCypherQuery, vendorPostOnce, judgeConfigValues, judgePromptVariant = 'derivedJudgeSlot', waitMilliseconds, wrapJudgeModules, nowDate: suppliedNowDate, judgedOffAllowed, quietRunner } = {}, done) => {
+const openHarness = ({ fuseOverrideValues = {}, limitOverrideValues = {}, doorOverrideValues = {}, embedder, storeFilePath, searchDescriber = searchDescriberAbsentOf('describerOff'), runCypher = runCypherQuery, vendorFetch, judgeConfigValues, judgePromptVariant = 'rosettaMeaning', waitMilliseconds, wrapJudgeModules, nowDate: suppliedNowDate, judgedOffAllowed, quietRunner } = {}, done) => {
 	const edcConfigValues = { ...DIRECT_BLOCK_CONFIG_VALUES, ...qbookConfigOf()['edc-resolver'] };
 	dmeSearchModule.loadModuleConfig((configError, dmeModuleConfig) => {
 		if (configError) {
@@ -72,14 +73,10 @@ const openHarness = ({ fuseOverrideValues = {}, limitOverrideValues = {}, doorOv
 		const scratchDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rosettaHarness-'));
 		const rosettaStoreFilePath = storeFilePath || path.join(scratchDirPath, 'rosettaJobs.sqlite');
 		const goldenHandle = createGoldenGraphHandle({ goldenContainerName: dmeModuleConfig.goldenContainerName, queryTimeoutMs: 30000, retryDelayMsList: GOLDEN_RETRY_DELAY_MS_LIST, resolveConnectionFresh: (containerName, callback) => callback('', resolveContainerConnection(containerName)), neo4jGen: neo4jInstanceFactory({ unused: true }) });
-		const forgeAdapter = openAddressAdapter({ configValues: edcConfigValues });
-		if (forgeAdapter.refusalText) {
-			done(`forge: ${forgeAdapter.refusalText}`);
+		const addressAdapter = openAddressAdapter({ configValues: edcConfigValues });
+		if (addressAdapter.refusalText) {
+			done(`addresses: ${addressAdapter.refusalText}`);
 			return;
-		}
-		if (wrapJudgeModules) { // a gate can watch what the judge's modules make
-			const realLoad = forgeAdapter.loadJudgeModules;
-			forgeAdapter.loadJudgeModules = () => wrapJudgeModules(realLoad());
 		}
 		const fuseRead = rosettaFuseValuesOf({ ...LIVE_FUSE_VALUES, rosettaStoreFilePath, ...fuseOverrideValues });
 		if (fuseRead.refusalText) {
@@ -97,16 +94,17 @@ const openHarness = ({ fuseOverrideValues = {}, limitOverrideValues = {}, doorOv
 				return;
 			}
 			const usedEmbedder = embedder || graphTextEmbedderFor({ goldenHandle, callLog: embedCallLog });
-			const rosettaRetrieval = createRosettaRetrieval({ fuseValues: fuseRead.fuseValues, strangerVectorStore, embedder: usedEmbedder, forgeRetrievalModules: forgeAdapter.retrievalModules, searchDescriber, runCypher, checkGraphEmbeddingContract, neo4jIntegerOf: neo4jDriver.int, nowDate, xLog });
+			const rosettaRetrieval = createRosettaRetrieval({ fuseValues: fuseRead.fuseValues, strangerVectorStore, embedder: usedEmbedder, searchDescriber, runCypher, checkGraphEmbeddingContract, neo4jIntegerOf: neo4jDriver.int, nowDate, xLog });
 			const usageCountList = [];
-			if (vendorPostOnce) {
+			if (vendorFetch) {
 				fs.writeFileSync(path.join(scratchDirPath, 'fakeAnthropic.ini'), FAKE_VENDOR_INI_TEXT);
 				fs.writeFileSync(path.join(scratchDirPath, 'fakePricing.ini'), FAKE_PRICING_INI_TEXT);
 			}
-			const usedJudgeConfigValues = judgeConfigValues || (vendorPostOnce ? { judgeProviderName: 'anthropic', judgeWireModel: 'claude-opus-5', judgeOutputTokenBudget: '2500', judgePromptVariant, anthropicConfigFilePath: path.join(scratchDirPath, 'fakeAnthropic.ini'), spendPricingFilePath: path.join(scratchDirPath, 'fakePricing.ini'), spendLedgerFilePath: path.join(scratchDirPath, 'ledger', 'rosettaSpendLedgerLifetime.jsonl') } : {});
+			const usedJudgeConfigValues = judgeConfigValues || (vendorFetch ? { judgeProviderName: 'anthropic', judgeWireModel: 'claude-opus-5', judgeOutputTokenBudget: '2500', judgePromptVariant, anthropicConfigFilePath: path.join(scratchDirPath, 'fakeAnthropic.ini'), spendPricingFilePath: path.join(scratchDirPath, 'fakePricing.ini'), spendLedgerFilePath: path.join(scratchDirPath, 'ledger', 'rosettaSpendLedgerLifetime.jsonl') } : {});
 			// ⟪rosettaMeanings review S2⟫ the visitor HMAC's secret, a fresh one per harness in its scratch directory (a gate can name another file in fuseOverrideValues)
 			fs.writeFileSync(path.join(scratchDirPath, 'visitorSecret.txt'), require('crypto').randomBytes(32).toString('hex'), { mode: 0o600 });
-			assembleRosettaJudged({ fuseConfigValues: { ...LIVE_FUSE_VALUES, anonymousVisitorSecretFilePath: path.join(scratchDirPath, 'visitorSecret.txt'), ...fuseOverrideValues }, judgeConfigValues: usedJudgeConfigValues, fuseValues: fuseRead.fuseValues, strangerVectorStore, rosettaRetrieval, forgeAdapter, goldenHandle, runCypher, nowDate, xLog, componentOverrides: vendorPostOnce ? { postOnce: vendorPostOnce } : undefined, ...(waitMilliseconds ? { waitMilliseconds } : {}) }, (assembleError, assembledJudged) => {
+			const openedJudgeModules = openRosettaJudgeModules({ goldenHandle, runCypher, xLog });
+			assembleRosettaJudged({ fuseConfigValues: { ...LIVE_FUSE_VALUES, anonymousVisitorSecretFilePath: path.join(scratchDirPath, 'visitorSecret.txt'), ...fuseOverrideValues }, judgeConfigValues: usedJudgeConfigValues, fuseValues: fuseRead.fuseValues, strangerVectorStore, rosettaRetrieval, rosettaJudgeModules: wrapJudgeModules ? wrapJudgeModules(openedJudgeModules) : openedJudgeModules, goldenHandle, runCypher, nowDate, xLog, componentOverrides: vendorFetch ? { fetch: vendorFetch } : undefined, ...(waitMilliseconds ? { waitMilliseconds } : {}) }, (assembleError, assembledJudged) => {
 			if (assembleError && !judgedOffAllowed) {
 				done(assembleError);
 				return;
@@ -120,7 +118,7 @@ const openHarness = ({ fuseOverrideValues = {}, limitOverrideValues = {}, doorOv
 				limitConfigValues: { ...LIVE_LIMIT_VALUES, ...limitOverrideValues },
 				doorLimitValues: { sessionCapPerSub: 10, sessionIdleTtlSeconds: 1800, edcPublicPathPrefix: '/edc/', rosettaFuseValues: fuseRead.fuseValues, rosettaJudgedValues: rosettaJudged.judgedValues || {}, sizeRefusalContactAddress: edcConfigValues.sizeRefusalContactAddress, ...doorOverrideValues },
 				goldenHandle,
-				forgeAdapter,
+				addressAdapter,
 				dmeSearchModule,
 				dmeModuleConfig,
 				usageCounter: { countAnswer: (oneCount) => usageCountList.push(oneCount), readCounts: (callback) => callback('', []) },
@@ -136,7 +134,7 @@ const openHarness = ({ fuseOverrideValues = {}, limitOverrideValues = {}, doorOv
 					const factsHolder = { getServiceFacts: core.serviceFactsForGate };
 					// quietRunner: handed over only once the runner's start-up reconcile has run AND its first tick has read the empty queue, for a gate that seeds open jobs and must not race that read (finding10 flaked 1 run in 3; handing over at start-up alone made it fail every time). Not the default: a gate that reopens a store with a job in it must be handed over while that job runs.
 					const whenIdle = (runner, idleDone) => (!runner || runner.isIdle() ? idleDone() : setTimeout(() => whenIdle(runner, idleDone), IDLE_POLL_MILLISECONDS));
-					const handOver = (startError, runner) => done(startError ? `the job runner would not start: ${startError}` : '', { setServiceFactsForRunner: (getServiceFacts) => { factsHolder.getServiceFacts = getServiceFacts; }, edcConfigValues, core, rosettaRetrieval, rosettaJudged, runner, forgeAdapter, scratchDirPath, logLineList, strangerVectorStore, goldenHandle, embedCallLog, usageCountList, errorLineList, rosettaStoreFilePath, usedEmbedder, dmeModuleConfig, close: (closed) => strangerVectorStore.close(() => { fs.rmSync(scratchDirPath, { recursive: true, force: true }); closed(); }) });
+					const handOver = (startError, runner) => done(startError ? `the job runner would not start: ${startError}` : '', { setServiceFactsForRunner: (getServiceFacts) => { factsHolder.getServiceFacts = getServiceFacts; }, edcConfigValues, core, rosettaRetrieval, rosettaJudged, runner, addressAdapter, scratchDirPath, logLineList, strangerVectorStore, goldenHandle, embedCallLog, usageCountList, errorLineList, rosettaStoreFilePath, usedEmbedder, dmeModuleConfig, close: (closed) => strangerVectorStore.close(() => { fs.rmSync(scratchDirPath, { recursive: true, force: true }); closed(); }) });
 					if (quietRunner) {
 						rosettaJudged.startRunner({ getServiceFacts: () => factsHolder.getServiceFacts(), runOperation: core.runOperation }, (startError, runner) => whenIdle(runner, () => handOver(startError, runner)));
 						return;
@@ -151,7 +149,8 @@ const openHarness = ({ fuseOverrideValues = {}, limitOverrideValues = {}, doorOv
 				}
 				setTimeout(waitForGate, GATE_WAIT_MILLISECONDS);
 			};
-			waitForGate();
+			// the hubs' identifiers are read from the graph once it connects: a gate handed over before that would race the read
+			openedJudgeModules.whenIdentifiersRead(waitForGate);
 			});
 		});
 	});

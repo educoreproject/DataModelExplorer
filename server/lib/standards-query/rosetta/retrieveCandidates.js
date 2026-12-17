@@ -1,15 +1,18 @@
 'use strict';
 
-// retrieveCandidates — retrieval stage one (design 4.1): a stranger's texts against a target. The vote RULE is the forge's embedTextVote-v1, through its own pure modules; the DRIVER is this file, because the forge's reads the source by standard name from the graph and holds the whole hub resident, and a stranger has no standard and this server has no room.
+// retrieveCandidates — retrieval stage one (design 4.1): a stranger's texts against a target. The vote RULE is embedTextVote-v1, rosettaVoteRule.js; the DRIVER is this file, which reads the graph's hits before the vote from the graph and holds the whole hub resident, and a stranger has no standard and this server has no room.
 //
-//   createRetrievalDriver({ candidateRetrievalLib, neo4jIntegerOf, hubEdgeType, baseRoleByBaseKind, runCypher, uriMinter, embeddingModelVersion, textIndexName, retrievalSettingValues })
+//   createRetrievalDriver({ neo4jIntegerOf, runCypher, uriMinter, embeddingModelVersion, textIndexName, retrievalSettingValues })
 //     → { poolsForFieldSlice({ session, fieldSlice, target }, done(err, poolByFieldRefId)) }
 //   A fieldSlice row is { fieldRefId, textList: [{ textHash, vector, textRoleList: ['name' | 'definition'] }] }, each distinct text once.
 //   target: { kind: 'hubCards' | 'hubMeanings' | 'hubHybrid', hubName, sourceName, tier } | { kind: 'standardElements', standardName } — THE TARGET INTERFACE is POOL_RUNNER_BY_KIND; the stage knows nothing about who called it.
 //   A pool: { status: 'candidates' | 'noCandidate', admittedCount, poolSize, candidateList: [{ stableId, uri, label, domain?, cosine, cardTextCosine?, ownVotes, rank, rankByCosine, admittedBy }], cosineRankOneOutsidePool? }
 //
 // TWO THINGS READING THE G2 PROBE WOULD NOT TELL YOU (measured, runs/P3): 1. db.index.vector.queryNodes answers (1 + cos) / 2, so the forge's minScore of 0.3 on that scale is cos -0.4 and refuses nothing: every score here is turned back into a cosine. 2. The index spans every standard, and the forge's 40 hits are 40 OF THE HUB'S texts: asking for 40 and filtering by _source left 0 to 5 hits. So each text reads a window (indexWindowPerText) and takes the target's first hitsPerText inside it.
-// A search memo is what voteCandidatePool reads hits from, and it is seeded here with the graph's hits, with an index holding no vectors: nothing hub-sized is resident. The forge's card-text term is computed in the graph, the forge's rankVotedCandidates orders by it, and no card vector reaches this process.
+// voteCandidatePool is handed the graph's hits for each text, read here first: nothing hub-sized is resident. The card-text term is computed in the graph, rankVotedCandidates orders by it, and no card vector reaches this process.
+
+const { buildCardSlotIndex, voteCandidatePool, rankVotedCandidates, BASE_ROLE_BY_BASE_KIND } = require('./rosettaVoteRule');
+const { hubEdgeTypeFor } = require('../../../../cli/lib.d/data-model-explorer/lib/toolPayloadContract');
 
 const STRANGER_SOURCE_ROLE = 'strangerField';
 const COSINE_DECIMALS = 4;
@@ -86,7 +89,7 @@ const hybridPoolOf = ({ cardsPool, meaningsPool, judgedPoolCap, hybridMeaningCou
 	return { status: 'candidates', admittedCount: cardsPool.admittedCount + addedList.length, poolSize: candidateList.length, candidateList, judgedViewLength: judgedViewList.length + addedList.length };
 };
 
-const createRetrievalDriver = ({ candidateRetrievalLib, neo4jIntegerOf, hubEdgeType, baseRoleByBaseKind, runCypher, uriMinter, embeddingModelVersion, textIndexName, retrievalSettingValues }) => {
+const createRetrievalDriver = ({ neo4jIntegerOf, runCypher, uriMinter, embeddingModelVersion, textIndexName, retrievalSettingValues }) => {
 	const { hitsPerText, minScore, poolCap, indexWindowPerText, meaningScoringName, hybridMeaningCount, judgedPoolCap } = retrievalSettingValues;
 
 	// every distinct text of the slice, once: { [textHash]: [{ hitTextStableId, cosine, baseStableIdList }] }. A text with no hit is absent from the rows and has an empty list.
@@ -122,8 +125,8 @@ const createRetrievalDriver = ({ candidateRetrievalLib, neo4jIntegerOf, hubEdgeT
 
 	const hubCardsPools = ({ session, fieldSlice, target }, done) => {
 		const { hubName, sourceName } = target;
-		const propertySlotName = hubEdgeType(hubName, PROPERTY_SLOT_NAME);
-		readHitListByTextHash({ session, fieldSlice, sourceName, baseRoleList: Object.values(baseRoleByBaseKind) }, (hitError, hitListByTextHash) => {
+		const propertySlotName = hubEdgeTypeFor(hubName, PROPERTY_SLOT_NAME);
+		readHitListByTextHash({ session, fieldSlice, sourceName, baseRoleList: Object.values(BASE_ROLE_BY_BASE_KIND) }, (hitError, hitListByTextHash) => {
 			if (hitError) {
 				done(hitError);
 				return;
@@ -146,7 +149,7 @@ const createRetrievalDriver = ({ candidateRetrievalLib, neo4jIntegerOf, hubEdgeT
 					return;
 				}
 				// a class or option-set path adds a vote to a card a property path admitted and never admits one, so these edges are read only for admitted cards: a CTDL class alone stands in a range slot of thousands
-				runCypher(session, VOTE_ONLY_SLOT_EDGES_CYPHER, { cardStableIdList, baseStableIdList, slotNameList: VOTE_ONLY_SLOT_NAME_LIST.map((slotName) => hubEdgeType(hubName, slotName)) }, (voteError, voteResult) => {
+				runCypher(session, VOTE_ONLY_SLOT_EDGES_CYPHER, { cardStableIdList, baseStableIdList, slotNameList: VOTE_ONLY_SLOT_NAME_LIST.map((slotName) => hubEdgeTypeFor(hubName, slotName)) }, (voteError, voteResult) => {
 					if (voteError) {
 						done(`reading ${hubName} class slots: ${voteError}`);
 						return;
@@ -159,28 +162,20 @@ const createRetrievalDriver = ({ candidateRetrievalLib, neo4jIntegerOf, hubEdgeT
 
 	const voteAndRank = ({ session, fieldSlice, target, hitListByTextHash, cardSlotEdgeList }, done) => {
 		const { hubName } = target;
-		const slotted = candidateRetrievalLib.buildCardSlotIndex({
+		const slotted = buildCardSlotIndex({
 			cardSlotEdgeList,
-			slotNameBySlotKind: { property: hubEdgeType(hubName, PROPERTY_SLOT_NAME), domain: hubEdgeType(hubName, 'DOMAIN'), range: hubEdgeType(hubName, 'RANGE') },
-			baseRoleByBaseKind,
+			slotNameBySlotKind: { property: hubEdgeTypeFor(hubName, PROPERTY_SLOT_NAME), domain: hubEdgeTypeFor(hubName, 'DOMAIN'), range: hubEdgeTypeFor(hubName, 'RANGE') },
 		});
 		if (slotted.error) {
 			done(slotted.error.message);
 			return;
 		}
 		const baseStableIdListByTextStableId = new Map(Object.values(hitListByTextHash).flat().map((oneHit) => [oneHit.hitTextStableId, oneHit.baseStableIdList]));
-		const memoMade = candidateRetrievalLib.makeSearchMemo({ embedTextIndex: { matrix: new Float64Array(0), baseStableIdListByTextStableId }, hitsPerText, minScore });
-		if (memoMade.error) {
-			done(memoMade.error.message);
-			return;
-		}
-		fieldSlice.flatMap((oneField) => oneField.textList).forEach(({ textHash, vector }) => {
-			memoMade.searchMemo.entryByTextStableId.set(textHash, Object.freeze({ vector, hitList: Object.freeze(hitListByTextHash[textHash].map(({ hitTextStableId, cosine }) => Object.freeze({ hitTextStableId, cosine }))) }));
-		});
+		const hitListByTextStableId = new Map(fieldSlice.flatMap((oneField) => oneField.textList).map(({ textHash }) => [textHash, Object.freeze(hitListByTextHash[textHash].map(({ hitTextStableId, cosine }) => Object.freeze({ hitTextStableId, cosine })))]));
 		const votedByFieldRefId = {};
 		for (let fieldIndex = 0; fieldIndex < fieldSlice.length; fieldIndex += 1) {
 			const oneField = fieldSlice[fieldIndex];
-			const voted = candidateRetrievalLib.voteCandidatePool({ searchMemo: memoMade.searchMemo, cardSlotIndex: slotted.cardSlotIndex, subjectStableId: oneField.fieldRefId, subjectTextRecordList: oneField.textList.map((oneText) => textRecordOf({ oneField, oneText })) });
+			const voted = voteCandidatePool({ hitListByTextStableId, baseStableIdListByTextStableId, cardSlotIndex: slotted.cardSlotIndex, subjectStableId: oneField.fieldRefId, subjectTextRecordList: oneField.textList.map((oneText) => textRecordOf({ oneField, oneText })) });
 			if (voted.error) {
 				done(voted.error.message);
 				return;
@@ -228,7 +223,7 @@ const createRetrievalDriver = ({ candidateRetrievalLib, neo4jIntegerOf, hubEdgeT
 					}, null);
 					return { ...oneCandidate, ...winner };
 				});
-				const ranked = candidateRetrievalLib.rankVotedCandidates({ admittedList: scoredList, k: scoredList.length });
+				const ranked = rankVotedCandidates({ admittedList: scoredList });
 				if (ranked.error) {
 					done(ranked.error.message);
 					return;
