@@ -77,7 +77,6 @@ check(`W3 another Node process the server starts has the ${CONFIGURED_WINDOW_MIL
 [
 	['lib/ws-graphinator.js', /spawn\(askMiloCommand, \[\], \{ shell: true, env: process\.env \}\)/, /env: \{ \.\.\.process\.env, \.\.\.askmiloUserEnv \}/],
 	['data-model/lib/slack-instance/ask-milo-relay.js', /spawn\(process\.execPath, \[askMiloJsPath\], \{\s*env: process\.env,/],
-	['lib/educoreforge-cli-bridge.js', /\{ env: \{ \.\.\.process\.env \}, timeout, maxBuffer \}/],
 	// askMilo's tool runner (the DME CLIs) passes no env, so Node hands the child askMilo's own environment
 	['data-model/lib/ask-milo-multitool/lib/toolHandler.js', /execFile\(executable, args, \{ timeout, maxBuffer: 1024 \* 1024, cwd: cwd \|\| undefined \}/],
 ].forEach(([relativePath, ...patternList]) => {

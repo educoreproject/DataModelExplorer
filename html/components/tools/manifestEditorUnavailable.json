@@ -1,0 +1,5 @@
+{
+	"about": "What the admin page says in place of the manifest editor while it is cut loose from educoreForge (dmeOffOldForge-121626). The editor's component and store are kept; it returns when it is rebuilt on educoreForge's graphBuilder.",
+	"unavailableTitle": "Manifest editor unavailable",
+	"unavailableText": "The manifest editor is unavailable until it is rebuilt on educoreForge's graphBuilder."
+}

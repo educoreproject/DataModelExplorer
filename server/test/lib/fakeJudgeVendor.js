@@ -1,6 +1,8 @@
 'use strict';
-// fakeJudgeVendor — Anthropic's side of the forge client's network seam (its componentOverrides.postOnce), for gates: no socket, no key, no spend. The real client, judgeOne, renderer and store all run.
-//   fakeJudgeVendorFor({ answerFor?, faultScript? }) → { postOnce, callLog, setFaultScript(list), holdNextCall() }
+// fakeJudgeVendor — Anthropic's side of the model client's network seam, for gates: no socket, no credential, no spend. The real client, judgeOne, renderer and store all run.
+//   fakeJudgeVendorFor({ answerFor?, faultScript? }) → { fetch, postOnce, callLog, setFaultScript(list), holdCalls(), heldCallCount(), releaseCalls() }
+//   fetch: rosettaModelClient's componentOverrides.fetch (the SDK's fetch option), answering Response objects; a transportError rejects, as a dropped connection does.
+//   postOnce: the retired forge client's componentOverrides.postOnce, ({ payload }, callback(errText, body, status)); kept so the baselines can still be captured from a tree that loads the forge.
 //   answerFor({ payload, callIndex }) → { choice, category, rationale, predicate } ; by default the first candidate, strong. faultScript: answers given before any judging, each { status, body } or { transportError } in turn.
 
 const TOOL_NAME = 'select_candidate';
@@ -40,7 +42,17 @@ const fakeJudgeVendorFor = ({ answerFor = () => pickOf('1', 'strong', 'The first
 		}
 		answerNow({ payload, callIndex }, callback);
 	};
+	// one answer as the SDK's fetch sees it: a body that is not an object is sent as text, as a proxy's error page would be
+	const fetch = (unusedUrl, requestInit) => new Promise((resolve, reject) => postOnce({ payload: JSON.parse(requestInit.body) }, (transportError, body, status) => {
+		if (transportError) {
+			reject(new TypeError(String(transportError)));
+			return;
+		}
+		const isObjectBody = body !== null && typeof body === 'object';
+		resolve(new Response(isObjectBody ? JSON.stringify(body) : String(body), { status, headers: { 'content-type': isObjectBody ? 'application/json' : 'text/plain' } }));
+	}));
 	return {
+		fetch,
 		postOnce,
 		callLog,
 		setFaultScript: (oneList) => { faultScriptList = [...oneList]; },

@@ -5,7 +5,7 @@
 // forged-use-cases; edc-resolver), nothing stubbed but the usage table. With no reachable golden it prints a SKIP line and exits 0, so a test proves nothing
 // by name, never silently. SUBJECT_SERVER_PATH points the branch library at another tree (the base, to watch a gate fail there); BASELINE_SERVER_PATH builds
 // a second library from a tree to compare against.
-//   → { goldenHandle, forgeAdapter, branchLibrary, baselineLibrary, resolveUri(uriText, callback({ httpStatus, body })), GATE_WAIT_MILLISECONDS, GATE_WAIT_LIMIT,
+//   → { goldenHandle, addressAdapter, branchLibrary, baselineLibrary, resolveUri(uriText, callback({ httpStatus, body })), GATE_WAIT_MILLISECONDS, GATE_WAIT_LIMIT,
 //       URI_MINTER_ACCESS_POINT_NAME }
 
 const path = require('path');
@@ -27,7 +27,7 @@ const { readGoldenContainerName } = require('./goldenContainerName');
 const { resolveContainerConnection } = require('../../data-model/lib/user-graph/container-connection-resolver');
 const neo4jInstanceFactory = require('../../data-model/lib/neo4j-instance/neo4j-instance');
 const { createGoldenGraphHandle, GOLDEN_RETRY_DELAY_MS_LIST } = require('../../data-model/lib/neo4j-instance/golden-graph-handle');
-const { openForgeAdapter } = require('../../lib/edc-resolver/forgeAdapter');
+const { openAddressAdapter } = require('../../lib/edc-resolver/addressAdapter');
 const { URI_MINTER_ACCESS_POINT_NAME } = require('../../data-model/lib/explorer-uri-fields');
 
 
@@ -38,9 +38,9 @@ if (resolveContainerConnection(goldenContainerName).error) {
 	process.exit(0);
 }
 const goldenHandle = createGoldenGraphHandle({ goldenContainerName, queryTimeoutMs: 60000, retryDelayMsList: GOLDEN_RETRY_DELAY_MS_LIST, resolveConnectionFresh: (containerName, callback) => callback('', resolveContainerConnection(containerName)), neo4jGen: neo4jInstanceFactory({ unused: true }) });
-const forgeAdapter = openForgeAdapter({ configValues: EDC_CONFIG_VALUES });
-if (forgeAdapter.refusalText) {
-	console.log(`  FAIL: the forge adapter would not open: ${forgeAdapter.refusalText}`);
+const addressAdapter = openAddressAdapter({ configValues: EDC_CONFIG_VALUES });
+if (addressAdapter.refusalText) {
+	console.log(`  FAIL: the address adapter would not open: ${addressAdapter.refusalText}`);
 	process.exit(1);
 }
 
@@ -63,11 +63,11 @@ const baselineLibrary = process.env.BASELINE_SERVER_PATH ? accessPointLibraryFor
 
 // ⟪explorerTidy⟫ the local resolver asked a URI's own path, as the /edc/ route hands it, in a format ('json' or 'html'): { httpStatus, bodyText }, or { httpStatus: 0, errorText }
 const resolveUriText = ({ uriText, answerFormat }, callback) => {
-	if (!uriText.startsWith(forgeAdapter.baseIri)) {
-		callback({ httpStatus: 0, errorText: `not under the EDUcore base ${forgeAdapter.baseIri}` });
+	if (!uriText.startsWith(addressAdapter.baseIri)) {
+		callback({ httpStatus: 0, errorText: `not under the EDUcore base ${addressAdapter.baseIri}` });
 		return;
 	}
-	branchLibrary['edc-resolver']({ edcRequestPath: `/${uriText.slice(forgeAdapter.baseIri.length)}`, answerFormat, whenClientGone: () => {} }, (resolveError, resolverAnswer) => {
+	branchLibrary['edc-resolver']({ edcRequestPath: `/${uriText.slice(addressAdapter.baseIri.length)}`, answerFormat, whenClientGone: () => {} }, (resolveError, resolverAnswer) => {
 		if (resolveError) { callback({ httpStatus: 0, errorText: resolveError }); return; }
 		if (!resolverAnswer.deliverTo) {
 			callback({ httpStatus: resolverAnswer.httpStatus, bodyText: resolverAnswer.bodyText || '' });
@@ -92,4 +92,4 @@ const resolveUri = (uriText, callback) =>
 const GATE_WAIT_MILLISECONDS = 250;
 const GATE_WAIT_LIMIT = 480;
 
-module.exports = { goldenHandle, forgeAdapter, branchLibrary, baselineLibrary, resolveUri, resolveUriText, GATE_WAIT_MILLISECONDS, GATE_WAIT_LIMIT, URI_MINTER_ACCESS_POINT_NAME };
+module.exports = { goldenHandle, addressAdapter, branchLibrary, baselineLibrary, resolveUri, resolveUriText, GATE_WAIT_MILLISECONDS, GATE_WAIT_LIMIT, URI_MINTER_ACCESS_POINT_NAME };

@@ -3,8 +3,8 @@
 // rosettaGuardedModelCall — one forced-tool call to the cheap model, bounded before it goes. Shared by rosettaInterpreter (free text to fields) and rosettaSearchDescriber
 // (a search description for a bare field): each keeps its own contract, prompt, settings and ledger recipes, and this holds what they would otherwise copy.
 //
-//   buildForgeModelParts({ forgeAdapter, wireModel, anthropicConfigFilePath, spendPricingFilePath, spendLedgerFilePath, ownerLabel }, callback({ forgeModelParts } | { refusalText }))
-//     forgeModelParts: { forcedToolClient, spendPricer, spendRecordLib, spendLedgerLib }: the forge's own client, prices, spend record and ledger, as the judge uses them.
+//   buildModelParts({ rosettaJudgeModules, wireModel, anthropicConfigFilePath, spendPricingFilePath, spendLedgerFilePath, ownerLabel }, callback({ modelParts } | { refusalText }))
+//     modelParts: { forcedToolClient, spendPricer, spendRecordLib, spendLedgerLib }: Rosetta's own model client, prices, spend record and ledger (rosettaJudgeModules), as the judge uses them.
 //     An unpriced model, a client with no callForcedTool, or a ledger with no home is refused here, at startup, naming ownerLabel ("the interpreter").
 //   createGuardedModelCall({ guardValues, ledgerNaming, ownerName, forcedToolClient, spendPricer, spendRecordLib, spendLedgerLib, nowMs })
 //     guardValues: { maxInFlight, dailyCeilingUsd, maxAttempts, spendLedgerFilePath }; ledgerNaming: { recipeName, unansweredRecipeName, bridgeName, pairName, storeDirName }
@@ -15,7 +15,7 @@
 // SPEND IS BOUNDED BEFORE ANY CALL: at most maxInFlight calls at once for this owner (busy), held apart from the core's query slots; and the day's spend for this owner's
 // recipes, read from the ledger, plus the worst case of every call in flight and of this one, may not pass dailyCeilingUsd (spendCeiling). The ledger is read, so every
 // process that writes it is counted and a restart forgets nothing. A failure the vendor may still have billed is ledgered at its worst case; a 4xx is not.
-// The ledger line is built by the forge's spend record and ledger and never holds the prompt: its stamp is a hash of a fresh id.
+// The ledger line is built by rosettaSpendLedger and never holds the prompt: its stamp is a hash of a fresh id.
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -156,40 +156,23 @@ const createGuardedModelCall = ({ guardValues, ledgerNaming, ownerName, forcedTo
 };
 
 // ================================================================================
-// ASSEMBLY: the forge's own client, prices, spend record and ledger
+// ASSEMBLY: Rosetta's own client, prices, spend record and ledger, as the judge uses them
 
-const buildForgeModelParts = ({ forgeAdapter, wireModel, anthropicConfigFilePath, spendPricingFilePath, spendLedgerFilePath, ownerLabel }, callback) => {
-	if (forgeAdapter.refusalText) {
-		callback({ refusalText: `the forge is not open: ${forgeAdapter.refusalText}` });
-		return;
-	}
-	const judgeModules = forgeAdapter.loadJudgeModules();
-	if (judgeModules.error) {
-		callback({ refusalText: judgeModules.error });
-		return;
-	}
-	if (!judgeModules.spendRecordLib || typeof judgeModules.spendRecordLib.judgeSpendRecordFor !== 'function') {
-		callback({ refusalText: `the forge adapter gives no spendRecordLib, which ${ownerLabel} ledgers its spend with` });
-		return;
-	}
-	const pricing = judgeModules.loadSpendPricing({ pricingFilePath: spendPricingFilePath });
+const buildModelParts = ({ rosettaJudgeModules, wireModel, anthropicConfigFilePath, spendPricingFilePath, spendLedgerFilePath, ownerLabel }, callback) => {
+	const pricing = rosettaJudgeModules.loadSpendPricing({ pricingFilePath: spendPricingFilePath });
 	if (pricing.error) {
-		callback({ refusalText: `${ownerLabel}'s prices would not read: ${pricing.error.message || pricing.error}` });
+		callback({ refusalText: `${ownerLabel}'s prices would not read: ${pricing.error}` });
 		return;
 	}
-	const made = judgeModules.createLlmClient({ configFilePath: anthropicConfigFilePath, wireModel });
+	const made = rosettaJudgeModules.createModelClient({ configFilePath: anthropicConfigFilePath, wireModel });
 	if (made.error) {
 		callback({ refusalText: made.error });
 		return;
 	}
 	const forcedToolClient = made.judgeClient;
-	if (typeof forcedToolClient.callForcedTool !== 'function') {
-		callback({ refusalText: `the forge's llmClient has no callForcedTool (it arrives with educoreForge feat/llmForcedTool); ${ownerLabel} is off` });
-		return;
-	}
 	const priceRead = pricing.spendPricer.priceRowFor({ provider: PROVIDER_NAME_ANTHROPIC, model: forcedToolClient.wireModel });
 	if (priceRead.error) {
-		callback({ refusalText: `${ownerLabel}'s model ${forcedToolClient.wireModel} is refused as unpriced: ${priceRead.error.message || priceRead.error}` });
+		callback({ refusalText: `${ownerLabel}'s model ${forcedToolClient.wireModel} is refused as unpriced: ${priceRead.error}` });
 		return;
 	}
 	// the ledger will not create a home for itself; the judge makes the same directory
@@ -198,8 +181,8 @@ const buildForgeModelParts = ({ forgeAdapter, wireModel, anthropicConfigFilePath
 			callback({ refusalText: `${ownerLabel}'s spend ledger has no home at ${spendLedgerFilePath}: ${mkdirError.code}` });
 			return;
 		}
-		callback({ forgeModelParts: { forcedToolClient, spendPricer: pricing.spendPricer, spendRecordLib: judgeModules.spendRecordLib, spendLedgerLib: judgeModules.spendLedgerLib, judgeModules } });
+		callback({ modelParts: { forcedToolClient, spendPricer: pricing.spendPricer, spendRecordLib: rosettaJudgeModules.spendLedgerLib, spendLedgerLib: rosettaJudgeModules.spendLedgerLib, rosettaJudgeModules } });
 	});
 };
 
-module.exports = { createGuardedModelCall, buildForgeModelParts, PROVIDER_NAME_ANTHROPIC, GUARD_REFUSAL_BUSY, GUARD_REFUSAL_SPEND_CEILING, GUARD_STEP_NAME };
+module.exports = { createGuardedModelCall, buildModelParts, PROVIDER_NAME_ANTHROPIC, GUARD_REFUSAL_BUSY, GUARD_REFUSAL_SPEND_CEILING, GUARD_STEP_NAME };

@@ -3,7 +3,7 @@
 // to look in names for something no name holds. Every kind reaching the path, by the verb's own admitScan: a scan attempted is a failure. Also the two facts this rests on, checked on the golden it runs against, so a golden
 // where they stop being true fails here: no name or identifier holds such a URI except as a stableId. Skips by name when no graph is reachable.
 
-const { openHarness } = require('./lib/rosettaLiveHarness');
+const { openHarness } = require('./lib/standardsQueryLiveHarness');
 const dmeSearchModule = require('../../cli/lib.d/data-model-explorer/dataModelExplorerSearch');
 const { runCypherQuery } = require('../../cli/lib.d/data-model-explorer/lib/runCypherQuery');
 const { EDC_URI_INPUT_PREFIX_LIST } = require('../../cli/lib.d/data-model-explorer/lib/toolPayloadContract');

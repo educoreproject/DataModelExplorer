@@ -6,7 +6,7 @@
 // byte is sent; for a decision block, whose one line is the whole block, from the derived rows naming its subjects.
 //
 //   node --max-old-space-size=<megabytes> streamOneBlock.js < <one JSON object>
-//   stdin:  { educoreForgeCodePath, uriContractFilePath, sqliteCommandPath, kind, blockIdentity, answerFormat, publicPathPrefix }  every part required
+//   stdin:  { uriContractFilePath, sqliteCommandPath, kind, blockIdentity, answerFormat, publicPathPrefix }  every part required
 //   stdout: one line {"httpStatus":N}, then the block's bytes (200), or the answer's text (451)
 // THE BYTES CANNOT BE CHECKED BEFORE THEY ARE SENT, so the hash runs as they pass and a mismatch ends this process by name with exit 3; the client holds the expected hash and checks it.
 // Exit 0 with an answer; 2 on bad input; 3 when the read failed or the hash did not match; the refusal or the fault on stderr. The caller kills this process's whole group at its timeout,
@@ -18,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const commandLineParser = require('qtools-parse-command-line');
-const { loadForgeResolver } = require(path.join(__dirname, 'forgeAdapter'));
+const { loadAddressResolver } = require(path.join(__dirname, 'addressAdapter'));
 const { answerTextFor } = require(path.join(__dirname, 'htmlAnswer'));
 
 const { switches } = commandLineParser.getParameters();
@@ -37,7 +37,7 @@ const NEWLINE_BYTE = 10;
 const HEADER_LINE_BYTE_LIMIT = 1048576;
 const EXIT_BAD_INPUT = 2;
 const EXIT_READ_FAILED = 3;
-const REQUIRED_INPUT_NAME_LIST = ['educoreForgeCodePath', 'uriContractFilePath', 'sqliteCommandPath', 'kind', 'blockIdentity', 'answerFormat', 'publicPathPrefix'];
+const REQUIRED_INPUT_NAME_LIST = ['uriContractFilePath', 'sqliteCommandPath', 'kind', 'blockIdentity', 'answerFormat', 'publicPathPrefix'];
 
 // what each kind reads (DATA). The sqlite3 text holds only a value already matched against BLOCK_IDENTITY_PATTERN, and sqlite3 is spawned with no shell.
 const BLOCK_READ_BY_KIND = Object.freeze({
@@ -60,7 +60,7 @@ const absentNameList = REQUIRED_INPUT_NAME_LIST.filter((inputName) => !inputObje
 if (absentNameList.length) {
 	refuseAndExit(`stdin lacks ${absentNameList.join(', ')}`, EXIT_BAD_INPUT);
 }
-const { educoreForgeCodePath, uriContractFilePath, sqliteCommandPath, kind, blockIdentity, answerFormat, publicPathPrefix } = inputObject;
+const { uriContractFilePath, sqliteCommandPath, kind, blockIdentity, answerFormat, publicPathPrefix } = inputObject;
 const blockRead = BLOCK_READ_BY_KIND[kind];
 if (blockRead === undefined) {
 	refuseAndExit(`kind '${kind}' is not read this way (${Object.keys(BLOCK_READ_BY_KIND).join(', ')})`, EXIT_BAD_INPUT);
@@ -68,18 +68,18 @@ if (blockRead === undefined) {
 if (!BLOCK_IDENTITY_PATTERN.test(blockIdentity)) {
 	refuseAndExit('blockIdentity is not 64 lowercase hex', EXIT_BAD_INPUT);
 }
-const forgeResolver = loadForgeResolver({ educoreForgeCodePath, uriContractFilePath });
-if (forgeResolver.error) {
-	refuseAndExit(forgeResolver.error, EXIT_BAD_INPUT);
+const addressResolver = loadAddressResolver({ uriContractFilePath });
+if (addressResolver.error) {
+	refuseAndExit(addressResolver.error, EXIT_BAD_INPUT);
 }
-const { withheldAnswerFor, schemaBlockStandardKeyListFor, subjectPrefixOf } = forgeResolver.stubResolver;
-const storeHandle = new forgeResolver.Database(uriContractFilePath, { readonly: true, fileMustExist: true });
+const { withheldAnswerFor, schemaBlockStandardKeyListFor, subjectPrefixOf } = addressResolver.stubResolver;
+const storeHandle = new addressResolver.Database(uriContractFilePath, { readonly: true, fileMustExist: true });
 
 const sendHeader = (httpStatus) => process.stdout.write(`${JSON.stringify({ httpStatus })}\n`);
 const withheldAnswerOf = (standardKeyList) => withheldAnswerFor({ standardKeyList, metadata: { kind, ...storeHandle.prepare(blockRead.metadataSql).get(blockIdentity) } });
 const sendWithheldAnswer = ({ httpStatus, body }) => {
 	sendHeader(httpStatus);
-	process.stdout.write(answerTextFor({ answerFormat, httpStatus, answerBody: body, edcIri: `${forgeResolver.edcUri.URI_SCHEME.baseIri}${kind}/sha256/${blockIdentity}`, publicPathPrefix, baseIri: forgeResolver.edcUri.URI_SCHEME.baseIri, requestPath: `/${kind}/sha256/${blockIdentity}` }));
+	process.stdout.write(answerTextFor({ answerFormat, httpStatus, answerBody: body, edcIri: `${addressResolver.edcUri.URI_SCHEME.baseIri}${kind}/sha256/${blockIdentity}`, publicPathPrefix, baseIri: addressResolver.edcUri.URI_SCHEME.baseIri, requestPath: `/${kind}/sha256/${blockIdentity}` }));
 };
 
 // a decision block's subjects, read from its derived rows: every prefix a whole read of the block would find (runs/a1_holdSubjectsCompare.txt checks this over every block in the store)

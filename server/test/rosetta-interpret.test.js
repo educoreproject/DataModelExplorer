@@ -1,6 +1,6 @@
 'use strict';
 // rosetta-interpret.test.js — rung 3 of the Rosetta input ladder, rosetta/interpret (WORKORDER-rosettaFreeInput-111026, gates 1d, 1e, 1f, 1g and the registry half of 5). No graph, no model,
-// no spend: the model is a stub at the forced-tool seam; the prices and the ledger are the forge's own modules, writing to a scratch ledger.
+// no spend: the model is a stub at the forced-tool seam; the prices and the ledger are Rosetta's own (rosettaSpendLedger), writing to a scratch ledger.
 //   1. THE CHECK: a name not in the text, a definition not in the text, a definition reworded or stitched from two places: each dropped and counted. What comes back is
 //      the person's own span of text, never the model's string: an added sign, symbol, markup or invisible character never reaches the answer, a fragment of a word is not
 //      a name, and end punctuation is kept only where the text has it. A wordless definition keeps the name; a non-field entry and an exact repeat are dropped and counted.
@@ -8,13 +8,13 @@
 //   2. SIZE: an empty text, one over 20,000 characters, one over 300 lines, one line over 2,000 characters: each refused by name, and the model is never called.
 //   2b. SPEND BOUNDS (review B1, S5): past 2 in flight, interpretBusy with Retry-After; at the daily ceiling read from the ledger, interpretSpendCeiling with no vendor call;
 //      a possibly-billed vendor failure ledgered at its worst case, a 4xx not; a <pasted_text> marker in the text cannot close the prompt's block.
-//   3. A CUT ANSWER is refused, and its spend is still ledgered. A billed call is one ledger line, built by the forge's spend record, that holds no pasted text.
-//   4. ASSEMBLY: an unpriced model is refused at startup; a forge client without callForcedTool is refused; a setting absent is refused by name.
+//   3. A CUT ANSWER is refused, and its spend is still ledgered. A billed call is one ledger line, built by rosettaSpendLedger's spend record, that holds no pasted text.
+//   4. ASSEMBLY: an unpriced model is refused at startup; a setting absent is refused by name.
 //   5. THE CORE: the route answers 200 with the bare answer, refuses serviceNotConfigured when off, and runs its about example; 21 held interpretations leave the core's
 //      own slots untouched, so about and openapi.json still answer.
 //   6. THE DOOR: the per-address limit refuses rateLimited (429) by name past 3 a minute; with its numbers absent the route refuses serviceNotConfigured.
 //   7. THE REGISTRY: rosetta/interpret is on the api door alone, the MCP tool list is main's, and the registry differs from main by this row and its two refusal statuses.
-// Run: /usr/local/bin/node server/test/rosetta-interpret.test.js   (EDUCORE_FORGE_CODE_PATH names the forge checkout; else qbook's [edc-resolver] educoreForgeCodePath)
+// Run: /usr/local/bin/node server/test/rosetta-interpret.test.js
 
 const fs = require('fs');
 const os = require('os');
@@ -24,16 +24,14 @@ const { execFileSync } = require('child_process');
 
 process.global = { xLog: { status() {}, error() {}, verbose() {}, result() {} }, getConfig: () => ({}), rawConfig: {}, commandLineParameters: { switches: {}, values: {} } };
 
-const configFileProcessor = require('qtools-config-file-processor');
 const { createRosettaInterpreter, buildRosettaInterpreter, checkedFieldsOf, outputTokenBudgetFor } = require('../lib/standards-query/rosetta/rosettaInterpreter');
 const { createStandardsQueryCore } = require('../lib/standards-query/standardsQueryCore');
 const registry = require('../lib/standards-query/standardsQueryOperations.json');
 
 const codeRootPath = path.join(__dirname, '..', '..');
-const forgeCodePath = process.env.EDUCORE_FORGE_CODE_PATH || configFileProcessor.getConfig('startApiServer.ini', path.join(codeRootPath, '..', 'configs', 'instanceSpecific', 'qbook'), { resolve: true })['edc-resolver'].educoreForgeCodePath;
-const { loadSpendPricing } = require(path.join(forgeCodePath, 'lib', 'spend-ledger', 'spendPricing'));
-const spendLedgerLib = require(path.join(forgeCodePath, 'lib', 'spend-ledger', 'spendLedger'));
-const spendRecordLib = require(path.join(forgeCodePath, 'lib', 'spend-ledger', 'spendRecord'));
+const spendLedgerLib = require('../lib/standards-query/rosetta/rosettaSpendLedger');
+const { loadSpendPricing } = spendLedgerLib;
+const spendRecordLib = spendLedgerLib;
 
 let passedCount = 0;
 let failedCount = 0;
@@ -42,7 +40,6 @@ const ok = (testName, condition, detailText) => {
 	failedCount += 1;
 	console.log(`  FAIL: ${testName}${detailText ? ` — ${detailText}` : ''}`);
 };
-console.log(`  (forge spend modules from ${forgeCodePath})`);
 
 const scratchDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'rosettaInterpret-'));
 const WIRE_MODEL = 'claude-haiku-4-5';
@@ -240,33 +237,28 @@ stepList.push((next) => {
 });
 
 // ---- 4. assembly
-const fakeForgeAdapterOf = ({ judgeClient }) => ({
-	loadJudgeModules: () => ({ loadSpendPricing, spendLedgerLib, spendRecordLib, createLlmClient: () => ({ judgeClient }) }),
-});
-const buildWith = ({ judgeConfigValues, forgeAdapter }, done) => buildRosettaInterpreter({ judgeConfigValues, forgeAdapter, nowMs: Date.now, xLog: process.global.xLog }, done);
-stepList.push((next) => buildWith({ judgeConfigValues: { ...INTERPRETER_VALUES, spendPricingFilePath: unpricedFilePath }, forgeAdapter: fakeForgeAdapterOf({ judgeClient: stubClientOf({}) }) }, (built) => {
+// Rosetta's judge modules as the interpreter reads them, with the model client stood in
+const judgeModulesOf = ({ judgeClient }) => ({ loadSpendPricing, spendLedgerLib, createModelClient: () => ({ judgeClient }) });
+const buildWith = ({ judgeConfigValues, rosettaJudgeModules }, done) => buildRosettaInterpreter({ judgeConfigValues, rosettaJudgeModules, nowMs: Date.now, xLog: process.global.xLog }, done);
+stepList.push((next) => buildWith({ judgeConfigValues: { ...INTERPRETER_VALUES, spendPricingFilePath: unpricedFilePath }, rosettaJudgeModules: judgeModulesOf({ judgeClient: stubClientOf({}) }) }, (built) => {
 	ok('an unpriced model is refused at startup, by name', /claude-haiku-4-5 is refused as unpriced/.test(String(built.refusalText)) && !built.rosettaInterpreter, built.refusalText);
-	next();
-}));
-stepList.push((next) => buildWith({ judgeConfigValues: INTERPRETER_VALUES, forgeAdapter: fakeForgeAdapterOf({ judgeClient: { wireModel: WIRE_MODEL, rerank() {} } }) }, (built) => {
-	ok('a forge client with no callForcedTool is refused, naming the branch it needs', /no callForcedTool \(it arrives with educoreForge feat\/llmForcedTool\)/.test(String(built.refusalText)), built.refusalText);
 	next();
 }));
 stepList.push((next) => {
 	const { interpreterOutputTokenBudget: unusedBudget, ...valuesWithoutBudget } = INTERPRETER_VALUES;
-	buildWith({ judgeConfigValues: valuesWithoutBudget, forgeAdapter: fakeForgeAdapterOf({ judgeClient: stubClientOf({}) }) }, (built) => {
+	buildWith({ judgeConfigValues: valuesWithoutBudget, rosettaJudgeModules: judgeModulesOf({ judgeClient: stubClientOf({}) }) }, (built) => {
 		ok('an absent setting is refused by name, never defaulted', /absent or bad: interpreterOutputTokenBudget$/.test(String(built.refusalText)), built.refusalText);
 		next();
 	});
 });
-stepList.push((next) => buildWith({ judgeConfigValues: INTERPRETER_VALUES, forgeAdapter: fakeForgeAdapterOf({ judgeClient: stubClientOf({}) }) }, (built) => {
+stepList.push((next) => buildWith({ judgeConfigValues: INTERPRETER_VALUES, rosettaJudgeModules: judgeModulesOf({ judgeClient: stubClientOf({}) }) }, (built) => {
 	ok('priced and complete, it builds', typeof (built.rosettaInterpreter && built.rosettaInterpreter.interpretText) === 'function', built.refusalText);
 	next();
 }));
 
 // ---- 5. the core
 const LIMIT_VALUES = Object.freeze({ publicInstanceName: 'interpretTest', usageUriRowCap: 1000, usageUriRetentionDays: 90, requestsPerMinute: 60, burstPerSecond: 20, inFlightMax: 4, maxQueryChars: 500, maxPatternChars: 200, dailyEmbeddingTokenCeiling: 1000 });
-const coreWith = (rosettaInterpreter, limitOverrides = {}) => createStandardsQueryCore({ registry, limitConfigValues: { ...LIMIT_VALUES, ...limitOverrides }, doorLimitValues: { sizeRefusalContactAddress: 'contact@test.example' }, goldenHandle: null, forgeAdapter: { refusalText: 'no forge in this test' }, dmeSearchModule: {}, dmeModuleConfig: undefined, usageCounter: { countAnswer() {} }, xLog: process.global.xLog, nowDate: () => new Date(), rosettaInterpreter });
+const coreWith = (rosettaInterpreter, limitOverrides = {}) => createStandardsQueryCore({ registry, limitConfigValues: { ...LIMIT_VALUES, ...limitOverrides }, doorLimitValues: { sizeRefusalContactAddress: 'contact@test.example' }, goldenHandle: null, addressAdapter: { refusalText: 'no address store in this test' }, dmeSearchModule: {}, dmeModuleConfig: undefined, usageCounter: { countAnswer() {} }, xLog: process.global.xLog, nowDate: () => new Date(), rosettaInterpreter });
 const runInterpret = (core, input, done) => core.runOperation({ operationName: 'rosettaInterpret', input, principal: { kind: 'anonymous', userRefId: '', role: '' } }, (unusedError, coreAnswer) => done(coreAnswer, JSON.parse(coreAnswer.bodyText)));
 const interpretRow = registry.operationList.find((oneRow) => oneRow.operationName === 'rosettaInterpret') || { aboutEntry: {} };
 stepList.push((next) => runInterpret(coreWith(interpreterWith(stubClientOf({ toolInput: { fieldList: [{ name: 'dischargeDate', definition: 'If this is not a currently held service, the date of discharge.' }] } }))), interpretRow.aboutEntry.exampleInput || {}, (coreAnswer, body) => {

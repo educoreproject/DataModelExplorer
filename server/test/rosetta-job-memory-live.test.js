@@ -30,7 +30,7 @@ const watch = (watchName, oneObject) => { watchedByName[watchName].push(new Weak
 const stillHeldOf = (watchName) => watchedByName[watchName].filter((oneRef) => oneRef.deref() !== undefined).length;
 const fieldList = Array.from({ length: 50 }, (unusedItem, fieldIndex) => ({ name: `memoryField${fieldIndex}`, definition: `A date on which a person ended a period of service, number ${fieldIndex}.` }));
 
-openHarness({ vendorPostOnce: vendor.postOnce, embedder: anyTextEmbedder, runCypher: watchingRunCypher, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01 }, wrapJudgeModules: (judgeModules) => ({ ...judgeModules, renderQuestion: (renderInput) => { watch('cardList', renderInput.candidatePool); return watch('question', judgeModules.renderQuestion(renderInput)); } }) }, (harnessError, harness) => {
+openHarness({ vendorFetch: vendor.fetch, embedder: anyTextEmbedder, runCypher: watchingRunCypher, fuseOverrideValues: { judgeUsdPerFieldEstimate: 0.01 }, wrapJudgeModules: (judgeModules) => ({ ...judgeModules, renderQuestion: (renderInput) => { watch('cardList', renderInput.candidatePool); return watch('question', judgeModules.renderQuestion(renderInput)); } }) }, (harnessError, harness) => {
 	if (harnessError === 'noGraph') { console.log('SKIP: rosetta-job-memory-live: no graph is reachable, so nothing here ran'); process.exit(0); }
 	if (harnessError) { console.log(`  FAIL: harness: ${harnessError}`); process.exit(1); }
 	const realRetrieve = harness.rosettaRetrieval.retrieveCandidates;

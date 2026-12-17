@@ -1,0 +1,16 @@
+{
+	"_comment": "DATA for rosettaModelClient.js (SIBLING: educoreForge apps/graph-builder/apps/bridge-maker/lib/llmClient.js). The SDK never retries (maxRetries 0): the client's own loop does, and the judge engine calls it one attempt at a time. backoffMillisecondsList: the wait before attempt n+1 is entry n+1, the last entry for any later one. temperatureAcceptingModelPattern: models that take temperature 0; every other model gets none, because the opus-5 line refuses it. requestTimeoutMilliseconds: a hung request ends here, and is a request error. faultTextFormBySdkErrorName: how a failed attempt is spelled for rosettaJudgedSettings.json vendorFaultRowList and rosettaModelCallSettings.json, from the SDK's own error class: {status} and {message} are filled in. An APIError subclass not named here is read as APIError. answerNotJsonText: a 200 whose body is not a JSON message (the SDK hands back text for a non-JSON content type).",
+	"providerName": "anthropic",
+	"modelNamespaceSeparator": ":",
+	"requestTimeoutMilliseconds": 120000,
+	"backoffMillisecondsList": [0, 500, 1200, 2500, 5000, 9000],
+	"temperatureAcceptingModelPattern": "^claude-(?:sonnet-4|haiku-4|opus-4-[567])",
+	"faultTextFormBySdkErrorName": {
+		"APIError": "API error ({status}): {message}",
+		"APIConnectionTimeoutError": "request error: request timed out ({message})",
+		"APIConnectionError": "request error: {message}"
+	},
+	"answerNotJsonText": "response not JSON",
+	"unpriceableUsageText": "the response carries usage {usage}; input_tokens and output_tokens must be non-negative integers, or the call cannot be priced",
+	"noChoiceText": "could not extract a choice from the response"
+}

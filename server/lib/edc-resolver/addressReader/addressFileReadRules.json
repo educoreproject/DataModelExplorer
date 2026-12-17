@@ -1,0 +1,300 @@
+{
+	"about": "What this website reads from the address file (uriContract.sqlite), as DATA. The reader is TOLERANT (agreed with educoreForge, PLAN-publishing-121626 section 3): it requires only the tables, columns and indexes listed here and ignores every other table, column, index or trigger the file holds. A derived table may be absent from an older file: the reads that need it refuse by name, everything else answers. knownFormatNumberList is SQLite user_version: 0 and 1 both mean today's format; any other number is refused at open, naming the number found and the numbers known. registrationAuthorityIri and registrarIri are what the layer registry is rebuilt with (copied from educoreForge lib/uri-contract/uriContractRules.json at 4842991f).",
+	"knownFormatNumberList": [
+		0,
+		1
+	],
+	"registrationAuthorityIri": "https://w3id.org/EDUcore/agent/org/educore",
+	"registrarIri": "https://w3id.org/EDUcore/agent/org/educore",
+	"decisionBlockProducerKindList": [
+		"authored",
+		"inferred",
+		"curated",
+		"imported"
+	],
+	"schemaBlockKindList": [
+		"standardBase",
+		"hub",
+		"relationship",
+		"layer"
+	],
+	"requiredIndexList": [
+		{
+			"indexName": "derivedAssertionsByAssertion",
+			"tableName": "derivedAssertions"
+		},
+		{
+			"indexName": "derivedAssertionsBySubject",
+			"tableName": "derivedAssertions"
+		},
+		{
+			"indexName": "derivedCuratedAssertionIdsByAssertion",
+			"tableName": "derivedCuratedAssertionIds"
+		}
+	],
+	"readTableList": [
+		{
+			"tableName": "agents",
+			"rowRole": "identity",
+			"columnNameList": [
+				"agentIri",
+				"agentKind",
+				"displayName",
+				"description",
+				"homepageIri",
+				"aliasIriListJson",
+				"judgeConfigurationJson",
+				"note"
+			]
+		},
+		{
+			"tableName": "schemaBlocks",
+			"rowRole": "identity",
+			"columnNameList": [
+				"refId",
+				"kind",
+				"subject",
+				"version",
+				"requiresJson",
+				"text",
+				"producedBy"
+			]
+		},
+		{
+			"tableName": "publishedManifests",
+			"rowRole": "identity",
+			"columnNameList": [
+				"manifestRefId",
+				"publicLabel",
+				"uri",
+				"uriByContent",
+				"defaultLayerByHubJson",
+				"basedOnManifestRefId",
+				"recordedNodeCount",
+				"recordedEdgeCount",
+				"manifestRecordJson",
+				"ancestorRecordListJson",
+				"publishedAt",
+				"publishedByAgentIri"
+			]
+		},
+		{
+			"tableName": "publishedManifestMembers",
+			"rowRole": "identity",
+			"columnNameList": [
+				"manifestRefId",
+				"position",
+				"schemaBlockRefId",
+				"memberDescription",
+				"producedByRecipeName"
+			]
+		},
+		{
+			"tableName": "manifestStatusChanges",
+			"rowRole": "history",
+			"columnNameList": [
+				"rowId",
+				"manifestRefId",
+				"registrationStatus",
+				"registrationAuthority",
+				"changedAt",
+				"changedByAgentIri",
+				"note"
+			]
+		},
+		{
+			"tableName": "decisionSchemaBlocks",
+			"rowRole": "identity",
+			"columnNameList": [
+				"decisionSchemaBlockHash",
+				"pairKey",
+				"producerKind",
+				"frozenText"
+			]
+		},
+		{
+			"tableName": "layerVersions",
+			"rowRole": "identity",
+			"columnNameList": [
+				"layerKey",
+				"versionTag",
+				"contentId",
+				"layerKind",
+				"displayName",
+				"layerAuthorAgentIri",
+				"standardListJson",
+				"hubListJson",
+				"authorAgentIri",
+				"registrationAuthorityIri",
+				"registrarIri",
+				"submitterAgentIri",
+				"publishedAt",
+				"contentIdBasis",
+				"memberListJson",
+				"wholeSetBlockJson",
+				"sssomPath",
+				"importRecordJson",
+				"copiedFromLayerVersion",
+				"note"
+			]
+		},
+		{
+			"tableName": "layerStatusChanges",
+			"rowRole": "history",
+			"columnNameList": [
+				"rowId",
+				"layerKey",
+				"versionTag",
+				"statusChangeKind",
+				"registrationStatus",
+				"supersededByVersionTag",
+				"scoreListJson",
+				"changedAt",
+				"changedByAgentIri",
+				"note"
+			]
+		},
+		{
+			"tableName": "derivedElementIndex",
+			"rowRole": "derived",
+			"columnNameList": [
+				"schemaBlockRefId",
+				"standardName",
+				"standardVersion",
+				"standardKey",
+				"elementStableId",
+				"parentStableId",
+				"definitionText",
+				"nodeJson"
+			]
+		},
+		{
+			"tableName": "derivedHubCards",
+			"rowRole": "derived",
+			"columnNameList": [
+				"schemaBlockRefId",
+				"meaningIri",
+				"hubSegment",
+				"hubReleaseSegment",
+				"hubName",
+				"hubVersion",
+				"label",
+				"definition",
+				"propertyName",
+				"propertyKey",
+				"referenceTier",
+				"domainId",
+				"domainName",
+				"domainUri",
+				"domainDefinition"
+			]
+		},
+		{
+			"tableName": "derivedAnswerEdges",
+			"rowRole": "derived",
+			"columnNameList": [
+				"schemaBlockRefId",
+				"subjectStableId",
+				"subjectStandardName",
+				"subjectStandardVersion",
+				"meaningIri",
+				"hubSegment",
+				"hubName",
+				"hubVersion",
+				"relationType",
+				"decisionBlockHash"
+			]
+		},
+		{
+			"tableName": "derivedLayerVersionCounts",
+			"rowRole": "derived",
+			"columnNameList": [
+				"layerKey",
+				"versionTag",
+				"countScope",
+				"scopeName",
+				"rowCount",
+				"mappedCount",
+				"abstainedCount"
+			]
+		},
+		{
+			"tableName": "derivedAssertionBlocks",
+			"rowRole": "derived",
+			"columnNameList": [
+				"decisionBlockHash",
+				"blockForm",
+				"subjectStandardName",
+				"subjectStandardVersion",
+				"edgeShapeFault",
+				"objectSourceVersionJson"
+			]
+		},
+		{
+			"tableName": "derivedAssertions",
+			"rowRole": "derived",
+			"columnNameList": [
+				"decisionBlockHash",
+				"rowOrdinal",
+				"subjectStableId",
+				"assertionId",
+				"assertionRecordJson",
+				"interpretationEntryJson"
+			]
+		},
+		{
+			"tableName": "derivedCuratedAssertionIds",
+			"rowRole": "derived",
+			"columnNameList": [
+				"layerKey",
+				"versionTag",
+				"decisionBlockHash",
+				"rowOrdinal",
+				"assertionId"
+			]
+		},
+		{
+			"tableName": "derivedAbstentionSources",
+			"rowRole": "derived",
+			"columnNameList": [
+				"sourceKind",
+				"sourceIdentity",
+				"derivedRowCount"
+			]
+		},
+		{
+			"tableName": "derivedAbstentionRecords",
+			"rowRole": "derived",
+			"columnNameList": [
+				"decisionBlockHash",
+				"rowOrdinal",
+				"abstentionRecordJson"
+			]
+		},
+		{
+			"tableName": "derivedDeclaredCorrespondenceSources",
+			"rowRole": "derived",
+			"columnNameList": [
+				"sourceKind",
+				"sourceIdentity",
+				"derivedRowCount"
+			]
+		},
+		{
+			"tableName": "derivedDeclaredCorrespondences",
+			"rowRole": "derived",
+			"columnNameList": [
+				"schemaBlockRefId",
+				"subjectStableId",
+				"subjectStandardName",
+				"subjectStandardVersion",
+				"targetStableId",
+				"targetStandardName",
+				"targetStandardVersion",
+				"sourcePredicate",
+				"matchBasis",
+				"decisionBlockHash"
+			]
+		}
+	]
+}

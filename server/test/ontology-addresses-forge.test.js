@@ -1,14 +1,15 @@
 'use strict';
-// ontology-addresses-forge.test.js — the ontology addresses over real HTTP, through the real forge and the real address store, read-only (ontologyAddresses-121526):
+// ontology-addresses-forge.test.js — the ontology addresses over real HTTP, through the website's own address reader and the real address store, read-only
+// (ontologyAddresses-121526; since dmeOffOldForge-121626 the reader is server/lib/edc-resolver/addressReader, not educoreForge's tree; the file keeps its name):
 //   1. every row of the brief's table, in three forms, byte-exact where a file is served
-//   2. EVERY term both Turtle files state answers, counted against the Turtle by a second reading that is not the forge's reader; the older vocabulary terms keep their own kind
+//   2. EVERY term both Turtle files state answers, counted against the Turtle by a second reading that is not the address reader's; the older vocabulary terms keep their own kind
 //   3. what names nothing is refused by name: an ontology, a version, a term, in every form; and no caller takes an invented term for a real one
 //   4. the library refuses whole, by name, for each planted fault (a changed byte, a wrong version, a term in two files, a name another address has, two labels)
-//   5. the copies of the Turtle agree, where they are beside this checkout: with the one it was written in by bytes, with the forge's frozen snapshot by statements
-//   6. with EDC_BASELINE_FORGE_CODE_PATH (and EDC_BASELINE_SERVER_PATH), the addresses that must not move answer byte for byte as that forge and that server answer them, and this
-//      server over that older forge changes nothing at all
-// The forge is EDUCORE_FORGE_CODE_PATH, else the qbook config's; the store is the config's. It needs both, so it cannot run on GitHub. With a forge older than the ontology kinds, it SKIPS by name.
-// Run: EDUCORE_FORGE_CODE_PATH=<forge> node server/test/ontology-addresses-forge.test.js
+//   5. the copies of the Turtle agree, where they are beside this checkout: with the one it was written in, by bytes
+//   6. with EDC_BASELINE_SERVER_PATH (an older server tree; EDC_BASELINE_EXTRA_CONFIG_JSON gives the [edc-resolver] values its resolver needs beyond the store), the addresses
+//      that must not move answer byte for byte as that server answers them
+// The store is the qbook config's, so it cannot run on GitHub; with no store it SKIPS by name.
+// Run: node server/test/ontology-addresses-forge.test.js
 
 const fs = require('fs');
 const os = require('os');
@@ -16,7 +17,8 @@ const path = require('path');
 const configFileProcessor = require('qtools-config-file-processor');
 const { startEdcServer } = require('./lib/edcHttpHarness');
 const { openOntologyLibrary, PUBLISHED_ONTOLOGY_REGISTRY_FILE_PATH } = require('../lib/edc-resolver/ontologyLibrary');
-const { openForgeAdapter } = require('../lib/edc-resolver/forgeAdapter');
+const { openAddressAdapter } = require('../lib/edc-resolver/addressAdapter');
+const { readTurtleText } = require('../lib/edc-resolver/addressReader/turtleReader');
 const { uriMinterFor } = require('../lib/standards-query/uriMinter');
 
 const SERVER_PATH = path.join(__dirname, '..');
@@ -24,7 +26,6 @@ const firstExistingOf = (pathList) => pathList.find((onePath) => fs.existsSync(o
 const systemDirPath = firstExistingOf([path.join(SERVER_PATH, '..', '..', 'configs'), path.join(SERVER_PATH, '..', '..', '..', 'configs')]);
 const qbookConfig = configFileProcessor.getConfig('startApiServer.ini', path.join(systemDirPath, 'instanceSpecific', 'qbook'), { resolve: true });
 const uriContractFilePath = qbookConfig['edc-resolver'].uriContractFilePath;
-const educoreForgeCodePath = process.env.EDUCORE_FORGE_CODE_PATH || qbookConfig['edc-resolver'].educoreForgeCodePath;
 const BASE_IRI = 'https://w3id.org/EDUcore/';
 const VOCABULARY_TERM_NAME_LIST = ['bestMatch', 'alsoAcceptable', 'cites', 'revisedAs'];
 const TURTLE = 'text/turtle';
@@ -113,7 +114,7 @@ const UNMOVED_PATH_LIST = [
 	'',
 ];
 
-const startServer = (forgePath, serverPath, done) => startEdcServer({ serverPath, educoreForgeCodePath: forgePath, uriContractFilePath }, done);
+const startServer = (serverPath, extraConfigValues, done) => startEdcServer({ serverPath, uriContractFilePath, extraConfigValues }, done);
 
 const runFaultGates = ({ edcUri, readTurtleText }) => {
 	const openWith = ({ registryEdit, fileEditByField = {} }) => {
@@ -150,7 +151,7 @@ const runFaultGates = ({ edcUri, readTurtleText }) => {
 	});
 	// a refusing library closes the ontology addresses only: the adapter opens, says why, and every other address is routed as it was
 	const plantedRegistryFilePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ontologyLibraryAbsent-')), 'ontologyRegistry.json');
-	const adapterWithout = openForgeAdapter({ configValues: process.global.getConfig('edc-resolver'), ontologyRegistryFilePath: plantedRegistryFilePath });
+	const adapterWithout = openAddressAdapter({ configValues: process.global.getConfig('edc-resolver'), ontologyRegistryFilePath: plantedRegistryFilePath });
 	ok('library refused: the adapter still opens, and holds the refusal for the 503', adapterWithout.refusalText === undefined && adapterWithout.ontologyLibrary.isAbsent === undefined && /ontologyRegistry\.json is absent/.test(adapterWithout.ontologyLibrary.refusalText));
 	ok('library refused: an older vocabulary term is routed as it was', adapterWithout.routeFor('/bestMatch').routeName === 'inProcess' && adapterWithout.routeFor('/Meaning').routeName === 'ontologyAddress');
 	const added = openWith({ fileEditByField: { ontologyFile: appended('edc:ZzAddedTerm a owl:Class .') } });
@@ -160,32 +161,28 @@ const runFaultGates = ({ edcUri, readTurtleText }) => {
 };
 
 // no caller takes an invented term for a real one; each asked the question it asks
-const runInventedTermGates = (forgeAdapter) => {
-	const opened = forgeAdapter.openStoreReadHandle();
-	const uriMinter = uriMinterFor({ edcUri: forgeAdapter.edcUri, storeHandle: opened.storeHandle, manifestLabel: '', standardVersionByName: { EDUcoreDmeOntology: dmeRow.currentVersion } });
+const runInventedTermGates = (addressAdapter) => {
+	const opened = addressAdapter.openStoreReadHandle();
+	const uriMinter = uriMinterFor({ edcUri: addressAdapter.edcUri, storeHandle: opened.storeHandle, manifestLabel: '', standardVersionByName: { EDUcoreDmeOntology: dmeRow.currentVersion } });
 	const mintedFor = (stableId) => uriMinter.uriForNode({ stableId, standardName: 'EDUcoreDmeOntology' });
 	ok('invented term: uriMinter gives it no URI, as a CURIE or as an address', ['edc:NoSuchThing', `${BASE_IRI}NoSuchThing`].every((stableId) => mintedFor(stableId).uri === undefined && mintedFor(stableId).absentReason === 'notInManifestStore'), JSON.stringify(mintedFor('edc:NoSuchThing')));
 	ok('real term: uriMinter gives it its long form', mintedFor('edc:Meaning').uri === `${BASE_IRI}EDUcoreDmeOntology/${dmeRow.currentVersion}/edc:Meaning`, JSON.stringify(mintedFor('edc:Meaning')));
-	ok('invented term: a standards query reads it as no element, so it is looked up as sent', ['edc:NoSuchThing', `${BASE_IRI}NoSuchThing`].every((inputText) => forgeAdapter.edcUri.elementStableIdOfSpelling(inputText) === inputText && forgeAdapter.edcUri.parse(inputText).kind !== 'element'));
+	ok('invented term: a standards query reads it as no element, so it is looked up as sent', ['edc:NoSuchThing', `${BASE_IRI}NoSuchThing`].every((inputText) => addressAdapter.edcUri.elementStableIdOfSpelling(inputText) === inputText && addressAdapter.edcUri.parse(inputText).kind !== 'element'));
 };
 
-if (educoreForgeCodePath === undefined || !fs.existsSync(educoreForgeCodePath) || !fs.existsSync(uriContractFilePath)) {
-	console.log(`  SKIP: ontology-addresses-forge: no forge at ${educoreForgeCodePath} or no store at ${uriContractFilePath}; this test proved nothing`);
+if (!fs.existsSync(uriContractFilePath)) {
+	console.log(`  SKIP: ontology-addresses-forge: no store at ${uriContractFilePath}; this test proved nothing`);
 	process.exit(0);
 }
-startServer(educoreForgeCodePath, SERVER_PATH, (startError, edcServer) => {
+startServer(SERVER_PATH, {}, (startError, edcServer) => {
 	if (startError) {
 		console.log(`  FAIL: the server would not start: ${startError}`);
 		process.exit(1);
 	}
-	const forgeAdapter = openForgeAdapter({ configValues: process.global.getConfig('edc-resolver') }); // as the standards query core opens it: no ontologies
-	if (forgeAdapter.refusalText) {
-		console.log(`  FAIL: the forge adapter would not open: ${forgeAdapter.refusalText}`);
+	const addressAdapter = openAddressAdapter({ configValues: process.global.getConfig('edc-resolver') }); // as the standards query core opens it: no ontologies
+	if (addressAdapter.refusalText) {
+		console.log(`  FAIL: the address adapter would not open: ${addressAdapter.refusalText}`);
 		process.exit(1);
-	}
-	if (!forgeAdapter.edcUri.KIND_LIST.includes('ontologyTerm')) {
-		console.log(`  SKIP: ontology-addresses-forge: the forge at ${educoreForgeCodePath} has no ontology kinds; give EDUCORE_FORGE_CODE_PATH`);
-		process.exit(0);
 	}
 	const finish = () => edcServer.stop(() => {
 		console.log(`ontology-addresses-forge: ${passedCount} passed, ${failedCount} failed`);
@@ -213,7 +210,7 @@ startServer(educoreForgeCodePath, SERVER_PATH, (startError, edcServer) => {
 			edcServer.ask({ edcPath: termName, acceptText: TURTLE }, (turtleAnswered) => edcServer.ask({ edcPath: termName, acceptText: BROWSER }, (pageAnswered) => {
 				const isRight = jsonAnswered.httpStatus === 200 && body.kind === 'ontologyTerm' && body.term === `${BASE_IRI}${termName}` && body.definedIn.address === `${BASE_IRI}${definingPath}`
 					&& isSeeOther(`/edc/${definingPath}`)(turtleAnswered) && isSeeOther(`/edc/ontologies/dme#rdf/${termName}`)(pageAnswered)
-					&& forgeAdapter.edcUri.parse(body.element).partByName.elementStableId === `edc:${termName}`;
+					&& addressAdapter.edcUri.parse(body.element).partByName.elementStableId === `edc:${termName}`;
 				if (!isRight) { faultList.push(termName); }
 				oneDone();
 			}));
@@ -234,14 +231,11 @@ startServer(educoreForgeCodePath, SERVER_PATH, (startError, edcServer) => {
 	}));
 
 	const runCopies = (next) => {
-		// The authoring copy must be this one byte for byte. The forge's snapshot is FROZEN: the live graphs were built from it, so its bytes and hashes never move, not even for
-		// a comment line corrected here before publication. What must agree with it is what the files STATE, so those two are compared triple by triple.
-		const { readTurtleText } = require(path.join(educoreForgeCodePath, 'lib', 'turtle-reader', 'turtle-reader'));
+		// The authoring copy must be this one byte for byte. (educoreForge's frozen snapshot is educoreForge's to compare; the website no longer reads its tree.)
 		const statementListOf = (turtleBytes) => readTurtleText({ turtleText: turtleBytes.toString('utf8'), sourceFileName: 'compared copy' }).tripleList.map(({ subjectTerm, predicateIri, objectTerm }) => JSON.stringify([subjectTerm, predicateIri, objectTerm])).sort();
 		const statesTheSame = (leftBytes, rightBytes) => { const leftList = statementListOf(leftBytes); return leftList.length > 0 && leftList.join('\n') === statementListOf(rightBytes).join('\n'); };
 		const copyRowList = [
 			{ copyDirPath: path.join(systemDirPath, '..', 'management', 'zNotesPlansDocs', `educoreOntology-v${dmeRow.currentVersion}`), ruleText: 'the authoring copy, byte for byte', agrees: (leftBytes, rightBytes) => leftBytes.equals(rightBytes) },
-			{ copyDirPath: path.join(educoreForgeCodePath, 'forges', 'educoredmeontology', 'assets', 'standardSourceData', '02'), ruleText: 'the forge\'s frozen snapshot, statement for statement', agrees: statesTheSame },
 		];
 		copyRowList.forEach(({ copyDirPath, ruleText, agrees }) => {
 			if (!fs.existsSync(copyDirPath)) {
@@ -255,29 +249,27 @@ startServer(educoreForgeCodePath, SERVER_PATH, (startError, edcServer) => {
 	};
 
 	const runUnmoved = (next) => {
-		const baselineForgePath = process.env.EDC_BASELINE_FORGE_CODE_PATH;
-		if (baselineForgePath === undefined) {
-			console.log('  not asked: the comparison with an older forge and server (EDC_BASELINE_FORGE_CODE_PATH, EDC_BASELINE_SERVER_PATH)');
+		const baselineServerPath = process.env.EDC_BASELINE_SERVER_PATH;
+		if (baselineServerPath === undefined) {
+			console.log('  not asked: the comparison with an older server (EDC_BASELINE_SERVER_PATH, EDC_BASELINE_EXTRA_CONFIG_JSON)');
 			next();
 			return;
 		}
-		startServer(baselineForgePath, process.env.EDC_BASELINE_SERVER_PATH || SERVER_PATH, (baselineError, baselineServer) => startServer(baselineForgePath, SERVER_PATH, (olderForgeError, olderForgeServer) => {
-			ok('the baseline servers start', !baselineError && !olderForgeError, baselineError || olderForgeError);
+		const baselineExtraConfigValues = JSON.parse(process.env.EDC_BASELINE_EXTRA_CONFIG_JSON || '{}');
+		startServer(baselineServerPath, baselineExtraConfigValues, (baselineError, baselineServer) => {
+			ok('the baseline server starts', !baselineError, baselineError);
 			const formList = [{}, { acceptText: BROWSER }, { acceptText: TURTLE }, { method: 'HEAD' }, { method: 'POST' }];
 			const sameAnswer = (leftAnswer, rightAnswer) => leftAnswer.httpStatus === rightAnswer.httpStatus && leftAnswer.headerByName['content-type'] === rightAnswer.headerByName['content-type'] && leftAnswer.headerByName['content-length'] === rightAnswer.headerByName['content-length'] && leftAnswer.bodyBytes.equals(rightAnswer.bodyBytes);
-			inOrder(UNMOVED_PATH_LIST.flatMap((edcPath) => formList.map((oneForm) => ({ edcPath, ...oneForm }))), (request, oneDone) => baselineServer.ask(request, (baselineAnswer) => edcServer.ask(request, (answered) => {
+			inOrder(UNMOVED_PATH_LIST.concat(['scheme', 'Meaning', 'NoSuchThing', 'ontologies/dme', CURRENT_PATH, 'ontologies/dme/shapes']).flatMap((edcPath) => formList.map((oneForm) => ({ edcPath, ...oneForm }))), (request, oneDone) => baselineServer.ask(request, (baselineAnswer) => edcServer.ask(request, (answered) => {
 				ok(`unmoved: ${request.method || 'GET'} /${request.edcPath} (${baselineAnswer.httpStatus}) as ${request.acceptText === BROWSER ? 'a browser' : request.acceptText || 'no preference'}`, sameAnswer(baselineAnswer, answered), `${answered.httpStatus} ${answered.bodyBytes.toString('utf8').slice(0, 200)}`);
 				oneDone();
-			})), () => inOrder(UNMOVED_PATH_LIST.concat(['scheme', 'Meaning', 'NoSuchThing', 'ontologies/dme', CURRENT_PATH, 'ontologies/dme/shapes']).flatMap((edcPath) => formList.map((oneForm) => ({ edcPath, ...oneForm }))), (request, oneDone) => baselineServer.ask(request, (baselineAnswer) => olderForgeServer.ask(request, (answered) => {
-				ok(`older forge, this server: ${request.method || 'GET'} /${request.edcPath} (${baselineAnswer.httpStatus}) unchanged`, sameAnswer(baselineAnswer, answered), `${answered.httpStatus} ${answered.bodyBytes.toString('utf8').slice(0, 200)}`);
-				oneDone();
-			})), () => baselineServer.stop(() => olderForgeServer.stop(next))));
-		}));
+			})), () => baselineServer.stop(next));
+		});
 	};
 
 	runTable(() => runEveryTerm(() => runRefusals(() => runCopies(() => {
-		runFaultGates({ edcUri: forgeAdapter.edcUri, readTurtleText: require(path.join(educoreForgeCodePath, 'lib', 'turtle-reader', 'turtle-reader')).readTurtleText });
-		runInventedTermGates(forgeAdapter);
+		runFaultGates({ edcUri: addressAdapter.edcUri, readTurtleText });
+		runInventedTermGates(addressAdapter);
 		runUnmoved(finish);
 	}))));
 });

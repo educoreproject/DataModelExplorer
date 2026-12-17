@@ -4,8 +4,8 @@
 // against the sha256 in server/data-model/ontologies/ontologyRegistry.json, and reads the TERM LIST FROM THE TURTLE: no list of terms is written down anywhere.
 //
 //   openOntologyLibrary({ ontologyRegistryFilePath, readTurtleText, edcUri }) → { refusalText } | { ontologyReader, publishedFileFor, firstShapesTermNameFor, summaryText }
-//       readTurtleText, edcUri: the forge's own (forgeAdapter hands them in; this module never requires the forge)
-//       ontologyReader: the @interface the forge's stubResolver.js states (ontologyEditionFor, ontologyTermFor)
+//       readTurtleText, edcUri: the website's own, from addressReader/ (addressAdapter hands them in)
+//       ontologyReader: the @interface addressReader/stubResolver.js states (ontologyEditionFor, ontologyTermFor)
 //       publishedFileFor({ ontologyName, ontologyVersion, fileRole: 'ontology' | 'shapes' | 'page' }) → Buffer; ontologyVersion undefined means the current one
 //       firstShapesTermNameFor({ ontologyName, ontologyVersion }) → the first term the shapes file states, where the page opens for the rules
 //

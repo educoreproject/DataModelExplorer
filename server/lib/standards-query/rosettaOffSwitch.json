@@ -1,0 +1,12 @@
+{
+	"about": "TEST STAND-INS ONLY: the refusal a Rosetta-free test harness (test/lib/standardsQueryLiveHarness.js) gives every Rosetta operation (retrieval, submit, status, fetch, cancel, prompts, interpret), through rosettaOffStandIns.js, so the address and standards-query gates run without building Rosetta. The server never reads this file: accessPoints.d/standards-query.js builds Rosetta from the website's own code (dmeOffOldForge-121626). Rosetta's own checks run on test/lib/rosettaLiveHarness.js.",
+	"refusalName": "serviceNotConfigured",
+	"refusalReason": "Rosetta is not built in this test harness.",
+	"jobActionNameList": [
+		"submit",
+		"status",
+		"fetch",
+		"cancel",
+		"prompts"
+	]
+}

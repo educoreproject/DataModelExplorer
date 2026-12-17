@@ -1,7 +1,7 @@
 'use strict';
 // edc-direct-block-live.test.js — a block over the cap is sent as the store holds it (TQ Q39, cardUriAnswers-110426 Addendum A1), through the real access point and runner, against the real store. Skips by
 // name when the store is absent. Every block over the cap downloads with a sha256 equal to its name or answers its licence hold; a slow client is ended at the timeout, with its sqlite3; a second request is
-// refused busy; a hash that does not match is logged by name; a bad name is refused before anything runs. Read-only. Set EDC_DIRECT_FORGE_PATH to the forge checkout to test.
+// refused busy; a hash that does not match is logged by name; a bad name is refused before anything runs. Read-only.
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -11,8 +11,7 @@ const os = require('os');
 const { execSync } = require('child_process');
 
 const SYSTEM_PATH = path.join(__dirname, '..', '..', '..');
-const FORGE_CODE_PATH = process.env.EDC_DIRECT_FORGE_PATH || path.join(SYSTEM_PATH, '..', '..', 'educoreForge', 'system', 'code', 'educoreForge');
-const URI_CONTRACT_FILE_PATH = path.join(SYSTEM_PATH, '..', '..', 'educoreForge', 'system', 'dataStores', 'uriContract', 'uriContract.sqlite');
+const URI_CONTRACT_FILE_PATH = process.env.EDC_DIRECT_STORE_PATH || path.join(SYSTEM_PATH, '..', '..', 'educoreForge', 'system', 'dataStores', 'uriContract', 'uriContract.sqlite'); // EDC_DIRECT_STORE_PATH: from a worktree, whose depth differs
 if (!fs.existsSync(URI_CONTRACT_FILE_PATH)) {
 	console.log('  SKIP: edc-direct-block-live: no uriContract.sqlite');
 	process.exit(0);
@@ -34,7 +33,7 @@ const HELD_OVER_CAP_DECISION_BLOCK = '1a1e9d161672c044778dbd92862263ea9b1a852109
 
 const errorLineList = [];
 process.global = { xLog: { status() {}, verbose() {}, result() {}, error: (errorText) => errorLineList.push(String(errorText)) }, getConfig: () => configValues, rawConfig: {}, commandLineParameters: { switches: {}, values: {} } };
-let configValues = { educoreForgeCodePath: FORGE_CODE_PATH, uriContractFilePath: URI_CONTRACT_FILE_PATH, publicPathPrefix: '/edc/', wholeBlockMaxBytes: CAP_BYTES, wholeBlockMaxOldSpaceMegabytes: 768, wholeBlockTimeoutMilliseconds: 60000, directBlockMaxBytes: 536870912, directBlockTimeoutMilliseconds: 600000, directBlockSqliteCommandPath: '/usr/bin/sqlite3', sizeRefusalContactAddress: 'contact@directBlock.example' };
+let configValues = { uriContractFilePath: URI_CONTRACT_FILE_PATH, publicPathPrefix: '/edc/', wholeBlockMaxBytes: CAP_BYTES, wholeBlockMaxOldSpaceMegabytes: 768, wholeBlockTimeoutMilliseconds: 60000, directBlockMaxBytes: 536870912, directBlockTimeoutMilliseconds: 600000, directBlockSqliteCommandPath: '/usr/bin/sqlite3', sizeRefusalContactAddress: 'contact@directBlock.example' };
 
 let failedCount = 0;
 let passedCount = 0;
@@ -50,7 +49,7 @@ const accessPointFor = (overrideValues) => {
 	const library = {};
 	const accessPointPath = path.join(__dirname, '..', 'data-model', 'access-points-dot-d', 'accessPoints.d', 'edc-resolver.js');
 	delete require.cache[require.resolve(accessPointPath)];
-	require(accessPointPath)({ dotD: { library: { add: (moduleName, serviceFunction) => { library.serviceFunction = serviceFunction; } } }, passThroughParameters: {} });
+	require(accessPointPath)({ dotD: { library: { add: (accessPointName, serviceFunction) => { if (accessPointName === 'edc-resolver') { library.serviceFunction = serviceFunction; } } } }, passThroughParameters: {} });
 	return library.serviceFunction;
 };
 const serverFor = (serviceFunction, done) => {

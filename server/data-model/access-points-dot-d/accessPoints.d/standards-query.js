@@ -9,7 +9,7 @@
 
 const moduleName = __filename.replace(__dirname + '/', '').replace(/.js$/, '');
 const path = require('path');
-const { openForgeAdapter } = require('../../../lib/edc-resolver/forgeAdapter');
+const { openAddressAdapter } = require('../../../lib/edc-resolver/addressAdapter');
 const { createStandardsQueryCore } = require('../../../lib/standards-query/standardsQueryCore');
 const { createUsageCounter } = require('../../../lib/standards-query/usageCounts');
 const registry = require('../../../lib/standards-query/standardsQueryOperations.json');
@@ -18,6 +18,7 @@ const { createStrangerVectorStore } = require('../../../lib/standards-query/rose
 const { assembleRosettaJudged } = require('../../../lib/standards-query/rosetta/assembleRosettaJudged');
 const { buildRosettaInterpreter } = require('../../../lib/standards-query/rosetta/rosettaInterpreter');
 const { buildRosettaSearchDescriber } = require('../../../lib/standards-query/rosetta/rosettaSearchDescriber');
+const { openRosettaJudgeModules } = require('../../../lib/standards-query/rosetta/rosettaJudgeModules');
 const { runCypherQuery } = require('../../../../cli/lib.d/data-model-explorer/lib/runCypherQuery');
 const { checkGraphEmbeddingContract } = require('../../../../cli/lib.d/data-model-explorer/lib/graphEmbeddingContract');
 const neo4jDriver = require('neo4j-driver');
@@ -42,18 +43,22 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 	const dmeSearchModule = require(DME_SEARCH_MODULE_PATH);
 	const nowDate = () => new Date();
 
-	// a second store handle beside the resolver's: the adapter is the ONE place the forge is required, and it is a read-only open
-	const forgeAdapter = openForgeAdapter({ configValues: getConfig(EDC_CONFIG_SECTION_NAME) });
+	// a second store handle beside the resolver's: a read-only open of the same address file, through the website's own reader
+	const addressAdapter = openAddressAdapter({ configValues: getConfig(EDC_CONFIG_SECTION_NAME) });
 	const limitConfigValues = getConfig(LIMIT_CONFIG_SECTION_NAME);
 	const usageCounter = createUsageCounter({ sqlDb, xLog, flushMilliseconds: USAGE_FLUSH_MILLISECONDS, nowDate, uriRowCap: Number(limitConfigValues.usageUriRowCap), uriRetentionDays: Number(limitConfigValues.usageUriRetentionDays) });
 
 	let standardsQueryCore = null;
 
-	// Rosetta retrieval needs its fuse, its own store, an embedder and the forge's pure modules; any one absent refuses that one operation by name and every other operation runs as before
+	// ⟪dmeOffOldForge-121626⟫ Rosetta's judged step is the website's own: its judge, renderer, answer reader, vote rule and spend ledger live in lib/standards-query/rosetta,
+	// and a hub's identifiers are read from the golden graph at every connection. Nothing here loads educoreForge.
+	const rosettaJudgeModules = openRosettaJudgeModules({ goldenHandle: neo4jDb, runCypher: runCypherQuery, xLog });
+
+	// Rosetta retrieval needs its fuse, its own store and an embedder; any one absent refuses that one operation by name and every other operation runs as before
 	const withRosettaRetrieval = ({ dmeModuleConfig }, done) => {
 		const fuseRead = rosettaFuseValuesOf(getConfig(ROSETTA_CONFIG_SECTION_NAME) || {});
-		if (fuseRead.refusalText || forgeAdapter.refusalText || !dmeModuleConfig || !dmeModuleConfig.embedder) {
-			xLog.error(`${moduleName}: rosetta retrieval is off: ${fuseRead.refusalText || forgeAdapter.refusalText || 'this instance has no embedder'}`);
+		if (fuseRead.refusalText || !dmeModuleConfig || !dmeModuleConfig.embedder) {
+			xLog.error(`${moduleName}: rosetta retrieval is off: ${fuseRead.refusalText || 'this instance has no embedder'}`);
 			done({ fuseValues: fuseRead.fuseValues });
 			return;
 		}
@@ -69,10 +74,10 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 			sweepAndLog();
 			setInterval(sweepAndLog, SWEEP_MILLISECONDS).unref();
 			// ⟪rosettaSearchDescription⟫ the search describer, from [rosetta-judge]'s searchDescriber keys: always one, and off or unbuildable it names why for each bare field
-			buildRosettaSearchDescriber({ judgeConfigValues: getConfig(ROSETTA_JUDGE_CONFIG_SECTION_NAME) || {}, fuseConfigValues: getConfig(ROSETTA_CONFIG_SECTION_NAME) || {}, storeHandle: strangerVectorStore.storeHandle, forgeAdapter, nowMs: Date.now, xLog }, ({ searchDescriber }) => {
-				const rosettaRetrieval = createRosettaRetrieval({ fuseValues, strangerVectorStore, embedder: dmeModuleConfig.embedder, forgeRetrievalModules: forgeAdapter.retrievalModules, searchDescriber, runCypher: runCypherQuery, checkGraphEmbeddingContract, neo4jIntegerOf: neo4jDriver.int, nowDate, xLog });
+			buildRosettaSearchDescriber({ judgeConfigValues: getConfig(ROSETTA_JUDGE_CONFIG_SECTION_NAME) || {}, fuseConfigValues: getConfig(ROSETTA_CONFIG_SECTION_NAME) || {}, storeHandle: strangerVectorStore.storeHandle, rosettaJudgeModules, nowMs: Date.now, xLog }, ({ searchDescriber }) => {
+				const rosettaRetrieval = createRosettaRetrieval({ fuseValues, strangerVectorStore, embedder: dmeModuleConfig.embedder, searchDescriber, runCypher: runCypherQuery, checkGraphEmbeddingContract, neo4jIntegerOf: neo4jDriver.int, nowDate, xLog });
 				// the judged step is built beside retrieval: with no judge configured it still answers, refusing submissions by name. An absent or bad judged setting turns off that step alone, by name in the log.
-				assembleRosettaJudged({ fuseConfigValues: getConfig(ROSETTA_CONFIG_SECTION_NAME), judgeConfigValues: getConfig(ROSETTA_JUDGE_CONFIG_SECTION_NAME) || {}, fuseValues, strangerVectorStore, rosettaRetrieval, forgeAdapter, goldenHandle: neo4jDb, runCypher: runCypherQuery, nowDate, xLog }, (assembleError, rosettaJudged) => {
+				assembleRosettaJudged({ fuseConfigValues: getConfig(ROSETTA_CONFIG_SECTION_NAME), judgeConfigValues: getConfig(ROSETTA_JUDGE_CONFIG_SECTION_NAME) || {}, fuseValues, strangerVectorStore, rosettaRetrieval, rosettaJudgeModules, goldenHandle: neo4jDb, runCypher: runCypherQuery, nowDate, xLog }, (assembleError, rosettaJudged) => {
 					if (assembleError) {
 						xLog.error(`${moduleName}: the rosetta judged step is off: ${assembleError}`);
 					}
@@ -86,7 +91,7 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 		if (configError) {
 			xLog.error(`${moduleName}: the DME config could not be read: ${configError}`);
 		}
-		withRosettaRetrieval({ dmeModuleConfig: configError ? undefined : dmeModuleConfig }, ({ fuseValues, rosettaRetrieval, rosettaJudged }) => buildRosettaInterpreter({ judgeConfigValues: getConfig(ROSETTA_JUDGE_CONFIG_SECTION_NAME) || {}, forgeAdapter, nowMs: Date.now, xLog }, (interpreterBuilt) => {
+		withRosettaRetrieval({ dmeModuleConfig: configError ? undefined : dmeModuleConfig }, ({ fuseValues, rosettaRetrieval, rosettaJudged }) => buildRosettaInterpreter({ judgeConfigValues: getConfig(ROSETTA_JUDGE_CONFIG_SECTION_NAME) || {}, rosettaJudgeModules, nowMs: Date.now, xLog }, (interpreterBuilt) => {
 			// the free-text interpreter (rosetta/interpret) is built beside the judge and from its section; off, it says why in the log and refuses that one route by name
 			if (interpreterBuilt.refusalText) {
 				xLog.error(`${moduleName}: rosetta/interpret is off: ${interpreterBuilt.refusalText}`);
@@ -103,7 +108,7 @@ const moduleFunction = function ({ dotD, passThroughParameters }) {
 					rosettaJudgedValues: rosettaJudged ? rosettaJudged.judgedValues : undefined,
 				},
 				goldenHandle: neo4jDb,
-				forgeAdapter,
+				addressAdapter,
 				dmeSearchModule,
 				dmeModuleConfig: configError ? undefined : dmeModuleConfig,
 				usageCounter,

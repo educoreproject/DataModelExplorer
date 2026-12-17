@@ -1,9 +1,10 @@
 'use strict';
 
-// edcHttpHarness — the /edc/ route over real HTTP, for its tests: a server tree's own endpoint and access point, a forge and a store, and no graph.
-//   startEdcServer({ serverPath, educoreForgeCodePath, uriContractFilePath }, callback(errString, { ask, stop, accessPointByName }))
+// edcHttpHarness — the /edc/ route over real HTTP, for its tests: a server tree's own endpoint and access point, the address store, and no graph.
+//   startEdcServer({ serverPath, uriContractFilePath, extraConfigValues? }, callback(errString, { ask, stop, accessPointByName }))
+//       extraConfigValues: more [edc-resolver] values, for an OLDER server tree whose resolver needs them (a baseline to compare against)
 //       ask({ edcPath, method, acceptText }, callback({ httpStatus, headerByName, bodyBytes }))   never follows a redirect; sends no Accept header unless given one
-//       accessPointLibrary, given in place of the two paths: stand-ins by name, for what the endpoint does by itself (no forge, no store)
+//       accessPointLibrary, given in place of the two paths: stand-ins by name, for what the endpoint does by itself (no store)
 // It sets process.global, as the API's start does. A route served at /api/edc/ is public at /edc/ (nginx), so Locations begin /edc/.
 
 const http = require('http');
@@ -12,11 +13,11 @@ const path = require('path');
 const ROUTING_PREFIX = '/api/';
 const EDC_CONFIG_VALUES = Object.freeze({ publicPathPrefix: '/edc/', directBlockSqliteCommandPath: '/usr/bin/sqlite3', sizeRefusalContactAddress: 'contact@edcHttpHarness.example', wholeBlockMaxBytes: '67108864', wholeBlockMaxOldSpaceMegabytes: '768', wholeBlockTimeoutMilliseconds: '60000', directBlockMaxBytes: '536870912', directBlockTimeoutMilliseconds: '600000' });
 
-const startEdcServer = ({ serverPath, educoreForgeCodePath, uriContractFilePath, accessPointLibrary }, callback) => {
+const startEdcServer = ({ serverPath, uriContractFilePath, extraConfigValues = {}, accessPointLibrary }, callback) => {
 	const errorTextList = [];
 	const statusTextList = [];
 	process.global = {
-		getConfig: () => ({ ...EDC_CONFIG_VALUES, educoreForgeCodePath, uriContractFilePath }),
+		getConfig: () => ({ ...EDC_CONFIG_VALUES, ...extraConfigValues, uriContractFilePath }),
 		xLog: { status: (text) => statusTextList.push(text), error: (text) => errorTextList.push(text), verbose: () => {}, result: () => {} },
 		rawConfig: {},
 		commandLineParameters: { switches: {}, values: {} },
