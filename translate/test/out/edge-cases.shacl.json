@@ -1,0 +1,23 @@
+[
+  {
+    "severity": "Violation",
+    "path": "ceterms:ctid",
+    "message": "MinCount on ceasn:Competency",
+    "count": 1,
+    "example": "Ncf470b555d404cf8ab114f033cf08e51"
+  },
+  {
+    "severity": "Warning",
+    "path": "ceasn:codedNotation",
+    "message": "MinCount on ceasn:Competency",
+    "count": 4,
+    "example": "https://credentialengineregistry.org/resources/ce-dddddddd-4444-4444-8444-dddddddddddd"
+  },
+  {
+    "severity": "Warning",
+    "path": "ceasn:isChildOf",
+    "message": "MinCount on ceasn:Competency",
+    "count": 1,
+    "example": "Ncf470b555d404cf8ab114f033cf08e51"
+  }
+]

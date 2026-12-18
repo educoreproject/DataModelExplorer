@@ -1,0 +1,23 @@
+{
+  "translation": "case-1.1__ctdlasn-20260626",
+  "frameworks": 1,
+  "competencies": 5,
+  "topLevelCompetencies": 1,
+  "parentLinks": 5,
+  "associationsNotTranslated": {
+    "isRelatedTo": 1
+  },
+  "publicationStatus": {
+    "source": "Adopted",
+    "translatedTo": "publicationStatus:Published"
+  },
+  "educationLevelsDropped": [
+    "13X"
+  ],
+  "sourceFieldsNotTranslated": [
+    "CFDocument.version",
+    "CFDocument.frameworkType",
+    "CFDocument.notes",
+    "CFItem.alternativeLabel (1)"
+  ]
+}

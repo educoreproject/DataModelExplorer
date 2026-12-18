@@ -1,0 +1,42 @@
+ceds_card	case_field	ctdlasn_elements_on_card	direct_mapping_target	check
+Competency Association Destination Node URI	case:CFAssociationDType/destinationNodeURI	—	—	
+Competency Association Identifier URI	case:CFAssociationDType/uri	—	—	
+Competency Association Origin Node URI	case:CFAssociationDType/originNodeURI	—	—	
+Competency Definition (term)	case:CFItemDType	ceasn:Competency	ceasn:Competency	agrees
+Competency Definition Code	case:CFItemDType/humanCodingScheme	ceasn:codedNotation	ceasn:codedNotation	agrees
+Competency Definition Concept Keyword	case:CFItemDType/conceptKeywords	ceasn:conceptKeyword	ceasn:conceptKeyword	agrees
+Competency Definition Concept Term	—	ceasn:conceptTerm	—	
+Competency Definition Identifier	case:CFItemDType/identifier	—	ceterms:ctid	
+Competency Definition License	case:CFItemDType/licenseURI	ceasn:license	ceasn:license	agrees
+Competency Definition Notes	case:CFItemDType/notes	ceasn:comment	ceasn:comment	agrees
+Competency Definition Parent URL	—	ceasn:isChildOf	—	
+Competency Definition Prerequisite Identifier	—	ceasn:prerequisiteAlignment	—	
+Competency Definition Sequence	case:CFItemDType/listEnumeration	ceasn:listID	ceasn:listID	agrees
+Competency Definition Short Name	case:CFItemDType/abbreviatedStatement	ceasn:competencyLabel	ceasn:competencyLabel	agrees
+Competency Definition Short Name	case:CFItemDType/alternativeLabel	ceasn:competencyLabel	—	no direct row
+Competency Definition Statement	case:CFItemDType/fullStatement	ceasn:competencyText	ceasn:competencyText	agrees
+Competency Definition Type	case:CFItemDType/CFItemType	ceasn:competencyCategory	ceasn:competencyCategory	agrees
+Competency Definition Type URL	case:CFItemDType/CFItemTypeURI	—	—	
+Competency Definition URL	case:CFItemDType/uri	ceasn:identifier	ceasn:identifier	agrees
+Competency Definition Valid End Date	case:CFItemDType/statusEndDate	—	—	
+Competency Definition Valid Start Date	case:CFItemDType/statusStartDate	—	—	
+Competency Framework (term)	case:CFDocumentDType	ceasn:CompetencyFramework	ceasn:CompetencyFramework	agrees
+Competency Framework Creator	case:CFDocumentDType/creator	ceasn:creator	ceasn:publisherName	differs
+Competency Framework Description	case:CFDocumentDType/description	ceasn:description	ceasn:description	agrees
+Competency Framework Identifier URI	case:CFDocumentDType/uri	ceasn:identifier	ceasn:identifier	agrees
+Competency Framework License	case:CFDocumentDType/licenseURI	ceasn:license	ceasn:license	agrees
+Competency Framework Publisher	case:CFDocumentDType/publisher	ceasn:publisher, ceasn:publisherName	ceasn:publisherName	agrees
+Competency Framework Rights	—	ceasn:rights	—	
+Competency Framework Rights Holder	—	ceasn:rightsHolder	—	
+Competency Framework Source URL	case:CFDocumentDType/officialSourceURL	ceasn:source	ceasn:source	agrees
+Competency Framework Subject	case:CFDocumentDType/subject	ceasn:localSubject	ceasn:localSubject	agrees
+Competency Framework Title	case:CFDocumentDType/title	ceasn:name	ceasn:name	agrees
+Competency Framework Valid End Date	case:CFDocumentDType/statusEndDate	ceasn:dateValidUntil	ceasn:dateValidUntil	agrees
+Competency Framework Valid Start Date	case:CFDocumentDType/statusStartDate	ceasn:dateValidFrom	ceasn:dateValidFrom	agrees
+Competency Framework Version	case:CFDocumentDType/version	—	—	
+Has Competency Association Type	case:CFAssociationDType/associationType	—	—	
+Has Competency Definition Education Level	case:CFItemDType/educationLevel	ceasn:educationLevelType	ceasn:educationLevelType	agrees
+Has Competency Definition Language	case:CFItemDType/language	ceasn:inLanguage	ceasn:inLanguage	agrees
+Has Competency Framework (on Competency Definition)	case:CFItemDType/CFDocumentURI	ceasn:isPartOf	ceasn:isPartOf	agrees
+Has Competency Framework Language	case:CFDocumentDType/language	ceasn:inLanguage	ceasn:inLanguage	agrees
+Has Competency Framework Publication Status	case:CFDocumentDType/adoptionStatus	ceasn:publicationStatusType	ceasn:publicationStatusType	agrees

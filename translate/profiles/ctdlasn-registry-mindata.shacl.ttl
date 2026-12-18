@@ -1,0 +1,126 @@
+@prefix ceasn: <https://purl.org/ctdlasn/terms/> .
+@prefix ceterms: <https://purl.org/ctdl/terms/> .
+@prefix publicationStatus: <http://purl.org/ctdlasn/vocabs/publicationStatus/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix shape: <https://w3id.org/EDUcore/shapes/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+shape:CompetencyShape a sh:NodeShape ;
+    sh:name "Competency (Registry minimum data)" ;
+    sh:property [ sh:datatype rdf:langString ;
+            sh:description "Recommended" ;
+            sh:name "Competency Category" ;
+            sh:nodeKind sh:Literal ;
+            sh:path ceasn:competencyCategory ;
+            sh:severity sh:Warning ],
+        [ sh:description "Recommended; when present it must be a concept IRI, not a text code" ;
+            sh:name "Education Level Type" ;
+            sh:nodeKind sh:IRI ;
+            sh:path ceasn:educationLevelType ;
+            sh:severity sh:Violation ],
+        [ sh:description "Required" ;
+            sh:minCount 1 ;
+            sh:name "Is Part Of" ;
+            sh:nodeKind sh:IRI ;
+            sh:path ceasn:isPartOf ;
+            sh:severity sh:Violation ],
+        [ sh:datatype xsd:string ;
+            sh:description "Required" ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "CTID" ;
+            sh:nodeKind sh:Literal ;
+            sh:path ceterms:ctid ;
+            sh:pattern "^ce-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" ;
+            sh:severity sh:Violation ],
+        [ sh:datatype xsd:string ;
+            sh:description "Recommended" ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "Coded Notation" ;
+            sh:nodeKind sh:Literal ;
+            sh:path ceasn:codedNotation ;
+            sh:severity sh:Warning ],
+        [ sh:datatype rdf:langString ;
+            sh:description "Required" ;
+            sh:minCount 1 ;
+            sh:name "Competency Text" ;
+            sh:nodeKind sh:Literal ;
+            sh:path ceasn:competencyText ;
+            sh:severity sh:Violation ],
+        [ sh:description "Recommended" ;
+            sh:minCount 1 ;
+            sh:name "Is Child Of" ;
+            sh:nodeKind sh:IRI ;
+            sh:path ceasn:isChildOf ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass ceasn:Competency .
+
+shape:FrameworkShape a sh:NodeShape ;
+    sh:name "Competency framework (Registry minimum data)" ;
+    sh:property [ sh:description "Required: the agent making the resource available (read from the policy page's layout)" ;
+            sh:minCount 1 ;
+            sh:name "Publisher" ;
+            sh:nodeKind sh:IRI ;
+            sh:path ceasn:publisher ;
+            sh:severity sh:Violation ],
+        [ sh:description "Optional; when present it must be one of the scheme's concepts" ;
+            sh:in ( publicationStatus:Published publicationStatus:Draft publicationStatus:Deprecated ) ;
+            sh:maxCount 1 ;
+            sh:name "Publication Status Type" ;
+            sh:nodeKind sh:IRI ;
+            sh:path ceasn:publicationStatusType ;
+            sh:severity sh:Violation ],
+        [ sh:datatype xsd:string ;
+            sh:description "Required by the Registry Minimum Data Policy" ;
+            sh:maxCount 1 ;
+            sh:minCount 1 ;
+            sh:name "CTID" ;
+            sh:nodeKind sh:Literal ;
+            sh:path ceterms:ctid ;
+            sh:pattern "^ce-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" ;
+            sh:severity sh:Violation ],
+        [ sh:datatype xsd:language ;
+            sh:description "Required" ;
+            sh:minCount 1 ;
+            sh:name "In Language" ;
+            sh:nodeKind sh:Literal ;
+            sh:path ceasn:inLanguage ;
+            sh:severity sh:Violation ],
+        [ sh:datatype rdf:langString ;
+            sh:description "Required" ;
+            sh:minCount 1 ;
+            sh:name "Description" ;
+            sh:nodeKind sh:Literal ;
+            sh:path ceasn:description ;
+            sh:severity sh:Violation ],
+        [ sh:datatype xsd:dateTime ;
+            sh:description "Recommended" ;
+            sh:maxCount 1 ;
+            sh:name "Date Modified" ;
+            sh:nodeKind sh:Literal ;
+            sh:path ceasn:dateModified ;
+            sh:severity sh:Warning ],
+        [ sh:datatype rdf:langString ;
+            sh:description "Required" ;
+            sh:minCount 1 ;
+            sh:name "Name" ;
+            sh:nodeKind sh:Literal ;
+            sh:path ceasn:name ;
+            sh:severity sh:Violation ],
+        [ sh:datatype rdf:langString ;
+            sh:description "Recommended" ;
+            sh:minCount 1 ;
+            sh:name "Publisher Name" ;
+            sh:nodeKind sh:Literal ;
+            sh:path ceasn:publisherName ;
+            sh:severity sh:Warning ],
+        [ sh:description "Recommended for navigable frameworks" ;
+            sh:minCount 1 ;
+            sh:name "Has Top Child" ;
+            sh:nodeKind sh:IRI ;
+            sh:path ceasn:hasTopChild ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass ceasn:CompetencyFramework .
+

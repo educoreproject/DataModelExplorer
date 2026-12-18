@@ -1,0 +1,17 @@
+shapeID,shapeLabel,target,propertyID,propertyLabel,mandatory,repeatable,valueNodeType,valueDataType,valueConstraint,valueConstraintType,severity,note
+FrameworkShape,Competency framework (Registry minimum data),ceasn:CompetencyFramework,ceterms:ctid,CTID,TRUE,FALSE,literal,xsd:string,^ce-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$,pattern,Violation,Required by the Registry Minimum Data Policy
+FrameworkShape,,,ceasn:name,Name,TRUE,TRUE,literal,rdf:langString,,,Violation,Required
+FrameworkShape,,,ceasn:description,Description,TRUE,TRUE,literal,rdf:langString,,,Violation,Required
+FrameworkShape,,,ceasn:inLanguage,In Language,TRUE,TRUE,literal,xsd:language,,,Violation,Required
+FrameworkShape,,,ceasn:publisher,Publisher,TRUE,TRUE,IRI,,,,Violation,Required: the agent making the resource available (read from the policy page's layout)
+FrameworkShape,,,ceasn:publisherName,Publisher Name,TRUE,TRUE,literal,rdf:langString,,,Warning,Recommended
+FrameworkShape,,,ceasn:hasTopChild,Has Top Child,TRUE,TRUE,IRI,,,,Warning,Recommended for navigable frameworks
+FrameworkShape,,,ceasn:publicationStatusType,Publication Status Type,FALSE,FALSE,IRI,,publicationStatus:Published publicationStatus:Draft publicationStatus:Deprecated,picklist,Violation,Optional; when present it must be one of the scheme's concepts
+FrameworkShape,,,ceasn:dateModified,Date Modified,FALSE,FALSE,literal,xsd:dateTime,,,Warning,Recommended
+CompetencyShape,Competency (Registry minimum data),ceasn:Competency,ceterms:ctid,CTID,TRUE,FALSE,literal,xsd:string,^ce-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$,pattern,Violation,Required
+CompetencyShape,,,ceasn:competencyText,Competency Text,TRUE,TRUE,literal,rdf:langString,,,Violation,Required
+CompetencyShape,,,ceasn:isPartOf,Is Part Of,TRUE,TRUE,IRI,,,,Violation,Required
+CompetencyShape,,,ceasn:codedNotation,Coded Notation,TRUE,FALSE,literal,xsd:string,,,Warning,Recommended
+CompetencyShape,,,ceasn:competencyCategory,Competency Category,FALSE,TRUE,literal,rdf:langString,,,Warning,Recommended
+CompetencyShape,,,ceasn:isChildOf,Is Child Of,TRUE,TRUE,IRI,,,,Warning,Recommended
+CompetencyShape,,,ceasn:educationLevelType,Education Level Type,FALSE,TRUE,IRI,,,,Violation,"Recommended; when present it must be a concept IRI, not a text code"
