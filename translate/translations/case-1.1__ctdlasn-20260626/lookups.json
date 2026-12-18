@@ -1,0 +1,34 @@
+{
+  "_comment": "Value lookups used by transform.jsonata. Keys are matched after lowercasing and trimming. Each target is a CURIE expanded by context.jsonld. Unknown source values are dropped and listed in the run report, never guessed.",
+  "publicationStatus": {
+    "adopted": "publicationStatus:Published",
+    "published": "publicationStatus:Published",
+    "implemented": "publicationStatus:Published",
+    "final": "publicationStatus:Published",
+    "draft": "publicationStatus:Draft",
+    "private draft": "publicationStatus:Draft",
+    "public review draft": "publicationStatus:Draft",
+    "proposed": "publicationStatus:Draft",
+    "deprecated": "publicationStatus:Deprecated",
+    "retired": "publicationStatus:Deprecated"
+  },
+  "educationLevel": {
+    "pk": ["asnEdLevel:Pre-K", "audLevel:EarlyChildhood"],
+    "kg": ["asnEdLevel:K", "audLevel:Primary"],
+    "k": ["asnEdLevel:K", "audLevel:Primary"],
+    "01": ["asnEdLevel:1", "audLevel:Primary"],
+    "02": ["asnEdLevel:2", "audLevel:Primary"],
+    "03": ["asnEdLevel:3", "audLevel:Primary"],
+    "04": ["asnEdLevel:4", "audLevel:Primary"],
+    "05": ["asnEdLevel:5", "audLevel:Primary"],
+    "06": ["asnEdLevel:6", "audLevel:LowerSecondary"],
+    "07": ["asnEdLevel:7", "audLevel:LowerSecondary"],
+    "08": ["asnEdLevel:8", "audLevel:LowerSecondary"],
+    "09": ["asnEdLevel:9", "audLevel:UpperSecondary"],
+    "10": ["asnEdLevel:10", "audLevel:UpperSecondary"],
+    "11": ["asnEdLevel:11", "audLevel:UpperSecondary"],
+    "12": ["asnEdLevel:12", "audLevel:UpperSecondary"],
+    "13": ["audLevel:PostSecondaryLevel"],
+    "ps": ["audLevel:PostSecondaryLevel"]
+  }
+}

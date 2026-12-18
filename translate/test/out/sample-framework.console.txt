@@ -1,0 +1,177 @@
+EDUcore translate  case-1.1__ctdlasn-20260626
+input   test/fixtures/sample-framework.cfpackage.json  sha256:abb3557481699abe…
+
+[1/8] Pull from EDUcore
+      GET https://ed-core.org/standards/v1/standards
+      answered by graph GOLD_261213, manifest educore-2026-12-13 (sha256:f7532ad56927…)
+      ✓ source CASE 1.1  (547 nodes; translation built for 1.1)
+      ✓ target CTDLASN 20260626  (119 nodes; translation built for 20260626)
+
+[2/8] Resolve mapping terms in EDUcore
+      translations/case-1.1__ctdlasn-20260626/mapping.sssom.tsv: 47 rows
+      ✓ case:CFDocumentDType                                 https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType
+      ✓ ceasn:CompetencyFramework                            https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:CompetencyFramework
+      ✓ case:CFDocumentDType/identifier                      https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/identifier
+      ✓ ceterms:ctid                                         https://w3id.org/EDUcore/CTDL/Release%2020260927/ceterms:ctid  (defined in CTDL, not CTDLASN)
+      ✓ case:CFDocumentDType/uri                             https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/uri
+      ✓ ceasn:identifier                                     https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:identifier
+      ✓ case:CFDocumentDType/title                           https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/title
+      ✓ ceasn:name                                           https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:name
+      ✓ case:CFDocumentDType/description                     https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/description
+      ✓ ceasn:description                                    https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:description
+      ✓ case:CFDocumentDType/publisher                       https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/publisher
+      ✓ ceasn:publisherName                                  https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:publisherName
+      ✓ case:CFDocumentDType/creator                         https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/creator
+      ✓ case:CFDocumentDType/language                        https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/language
+      ✓ ceasn:inLanguage                                     https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:inLanguage
+      ✓ case:CFDocumentDType/adoptionStatus                  https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/adoptionStatus
+      ✓ ceasn:publicationStatusType                          https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:publicationStatusType
+      ✓ case:CFDocumentDType/lastChangeDateTime              https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/lastChangeDateTime
+      ✓ ceasn:dateModified                                   https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:dateModified
+      ✓ case:CFDocumentDType/subject                         https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/subject
+      ✓ ceasn:localSubject                                   https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:localSubject
+      ✓ case:CFDocumentDType/officialSourceURL               https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/officialSourceURL
+      ✓ ceasn:source                                         https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:source
+      ✓ case:CFDocumentDType/licenseURI                      https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/licenseURI
+      ✓ ceasn:license                                        https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:license
+      ✓ case:CFDocumentDType/notes                           https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/notes
+      ✓ case:CFDocumentDType/statusStartDate                 https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/statusStartDate
+      ✓ ceasn:dateValidFrom                                  https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:dateValidFrom
+      ✓ case:CFDocumentDType/statusEndDate                   https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/statusEndDate
+      ✓ ceasn:dateValidUntil                                 https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:dateValidUntil
+      ✓ case:CFDocumentDType/version                         https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/version
+      ✓ case:CFDocumentDType/frameworkType                   https://w3id.org/EDUcore/CASE/1.1/case:CFDocumentDType/frameworkType
+      ✓ case:CFItemDType                                     https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType
+      ✓ ceasn:Competency                                     https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:Competency
+      ✓ case:CFItemDType/identifier                          https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/identifier
+      ✓ case:CFItemDType/uri                                 https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/uri
+      ✓ case:CFItemDType/fullStatement                       https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/fullStatement
+      ✓ ceasn:competencyText                                 https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:competencyText
+      ✓ case:CFItemDType/abbreviatedStatement                https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/abbreviatedStatement
+      ✓ ceasn:competencyLabel                                https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:competencyLabel
+      ✓ case:CFItemDType/humanCodingScheme                   https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/humanCodingScheme
+      ✓ ceasn:codedNotation                                  https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:codedNotation
+      ✓ case:CFItemDType/CFItemType                          https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/CFItemType
+      ✓ ceasn:competencyCategory                             https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:competencyCategory
+      ✓ case:CFItemDType/educationLevel                      https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/educationLevel
+      ✓ ceasn:educationLevelType                             https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:educationLevelType
+      ✓ case:CFItemDType/language                            https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/language
+      ✓ case:CFItemDType/notes                               https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/notes
+      ✓ ceasn:comment                                        https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:comment
+      ✓ case:CFItemDType/lastChangeDateTime                  https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/lastChangeDateTime
+      ✓ case:CFItemDType/listEnumeration                     https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/listEnumeration
+      ✓ ceasn:listID                                         https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:listID
+      ✓ case:CFItemDType/conceptKeywords                     https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/conceptKeywords
+      ✓ ceasn:conceptKeyword                                 https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:conceptKeyword
+      ✓ case:CFItemDType/subject                             https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/subject
+      ✓ case:CFItemDType/licenseURI                          https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/licenseURI
+      ✓ case:CFItemDType/CFDocumentURI                       https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/CFDocumentURI
+      ✓ ceasn:isPartOf                                       https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:isPartOf
+      ✓ case:CFItemDType/alternativeLabel                    https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/alternativeLabel
+      ✓ case:CFItemDType/statusStartDate                     https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/statusStartDate
+      ✓ case:CFItemDType/statusEndDate                       https://w3id.org/EDUcore/CASE/1.1/case:CFItemDType/statusEndDate
+      ✓ case:CFAssociationDType/associationType/enum/isChildOf https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/isChildOf
+      ✓ ceasn:isChildOf                                      https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:isChildOf
+      ✓ case:CFAssociationDType/associationType/enum/exactMatchOf https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/exactMatchOf
+      ✓ ceasn:exactAlignment                                 https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:exactAlignment
+      ✓ case:CFAssociationDType/associationType/enum/precedes https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/precedes
+      ✓ ceasn:prerequisiteAlignment                          https://w3id.org/EDUcore/CTDLASN/20260626/ceasn:prerequisiteAlignment
+      ✓ case:CFAssociationDType/associationType/enum/isRelatedTo https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/isRelatedTo
+      ✓ case:CFAssociationDType/associationType/enum/isPeerOf https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/isPeerOf
+      ✓ case:CFAssociationDType/associationType/enum/isPartOf https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/isPartOf
+      ✓ case:CFAssociationDType/associationType/enum/exemplar https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/exemplar
+      ✓ case:CFAssociationDType/associationType/enum/hasSkillLevel https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/hasSkillLevel
+      ✓ case:CFAssociationDType/associationType/enum/replacedBy https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/replacedBy
+      ✓ case:CFAssociationDType/associationType/enum/isTranslationOf https://w3id.org/EDUcore/CASE/1.1/case:CFAssociationDType/associationType/enum/isTranslationOf
+      74/74 terms resolved (74 from cache, 0 live)
+
+[3/8] Check target properties against EDUcore classes
+      case:CFDocumentDType -> ceasn:CompetencyFramework: EDUcore lists 49 properties
+      case:CFItemDType -> ceasn:Competency: EDUcore lists 82 properties
+      ✓ all 32 mapped properties belong to their target class
+
+[4/8] Hub path: CASE -> hub card (CEDS, CTDL) -> CTDLASN
+      GET pair?element=<field>&standard=CTDLASN for each CASE field; a computedViaHub row is two judgments through one card
+      · case:CFDocumentDType                         no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: ceasn:CompetencyFramework
+      · case:CFDocumentDType/identifier              reaches CEDS + CTDL, but no CTDLASN element shares its card  authored: ceterms:ctid
+      · case:CFDocumentDType/uri                     reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:identifier
+      · case:CFDocumentDType/title                   no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: ceasn:name
+      · case:CFDocumentDType/description             no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: ceasn:description
+      · case:CFDocumentDType/publisher               reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:publisherName
+      · case:CFDocumentDType/creator                 reaches CEDS + CTDL, but no CTDLASN element shares its card  authored: ceasn:publisherName
+      · case:CFDocumentDType/language                reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:inLanguage
+      · case:CFDocumentDType/adoptionStatus          reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:publicationStatusType
+      · case:CFDocumentDType/lastChangeDateTime      no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: ceasn:dateModified
+      · case:CFDocumentDType/subject                 no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: ceasn:localSubject
+      · case:CFDocumentDType/officialSourceURL       reaches CEDS + CTDL, but no CTDLASN element shares its card  authored: ceasn:source
+      · case:CFDocumentDType/licenseURI              reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:license
+      · case:CFDocumentDType/notes                   no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: (not translated)
+      · case:CFDocumentDType/statusStartDate         no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: ceasn:dateValidFrom
+      · case:CFDocumentDType/statusEndDate           no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: ceasn:dateValidUntil
+      · case:CFDocumentDType/version                 no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: (not translated)
+      · case:CFDocumentDType/frameworkType           reaches CEDS, but no CTDLASN element shares its card  authored: (not translated)
+      · case:CFItemDType                             no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: ceasn:Competency
+      · case:CFItemDType/identifier                  reaches CTDL, but no CTDLASN element shares its card  authored: ceterms:ctid
+      · case:CFItemDType/uri                         reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:identifier
+      · case:CFItemDType/fullStatement               reaches CEDS + CTDL, but no CTDLASN element shares its card  authored: ceasn:competencyText
+      · case:CFItemDType/abbreviatedStatement        no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: ceasn:competencyLabel
+      · case:CFItemDType/humanCodingScheme           reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:codedNotation
+      · case:CFItemDType/CFItemType                  reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:competencyCategory
+      · case:CFItemDType/educationLevel              reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:educationLevelType
+      · case:CFItemDType/language                    reaches CEDS + CTDL, but no CTDLASN element shares its card  authored: ceasn:inLanguage
+      · case:CFItemDType/notes                       reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:comment
+      · case:CFItemDType/lastChangeDateTime          no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: ceasn:dateModified
+      · case:CFItemDType/listEnumeration             reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:listID
+      · case:CFItemDType/conceptKeywords             reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:conceptKeyword
+      · case:CFItemDType/subject                     reaches CEDS + CTDL, but no CTDLASN element shares its card  authored: ceasn:localSubject
+      · case:CFItemDType/licenseURI                  reaches CEDS, but no CTDLASN element shares its card  authored: ceasn:license
+      · case:CFItemDType/CFDocumentURI               no hub mapping (CEDS judgedAbstained, CTDL judgedAbstained)  authored: ceasn:isPartOf
+      ! case:CFItemDType/alternativeLabel            -> CTDL "Alternate Name" -> ceasn:altCodedNotation  [CLOSE_MATCH 0.9 / BROAD_MATCH 0.9]  authored: (not translated)
+      · case:CFItemDType/statusStartDate             reaches CEDS, but no CTDLASN element shares its card  authored: (not translated)
+      · case:CFItemDType/statusEndDate               reaches CEDS, but no CTDLASN element shares its card  authored: (not translated)
+      · case:CFAssociationDType/associationType/enum/isChildOf no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: ceasn:isChildOf
+      · case:CFAssociationDType/associationType/enum/exactMatchOf no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: ceasn:exactAlignment
+      · case:CFAssociationDType/associationType/enum/precedes no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: ceasn:prerequisiteAlignment
+      · case:CFAssociationDType/associationType/enum/isRelatedTo no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: (not translated)
+      · case:CFAssociationDType/associationType/enum/isPeerOf no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: (not translated)
+      · case:CFAssociationDType/associationType/enum/isPartOf no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: (not translated)
+      · case:CFAssociationDType/associationType/enum/exemplar no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: (not translated)
+      · case:CFAssociationDType/associationType/enum/hasSkillLevel no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: (not translated)
+      · case:CFAssociationDType/associationType/enum/replacedBy no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: (not translated)
+      · case:CFAssociationDType/associationType/enum/isTranslationOf no hub mapping (CEDS neverOffered, CTDL neverOffered)  authored: (not translated)
+      47 fields: 0 agree with the authored mapping, 1 differ, 23 reach a hub that no CTDLASN element shares, 23 have no hub mapping
+      CTDLASN toward the hubs: CEDS neverOffered, CTDL mapped
+
+[5/8] Lint: every SSSOM row implemented, every rule backed
+      ✓ case-1.1__ctdlasn-20260626: 47 SSSOM rows (34 mapped, 13 not translated), 31 rules
+      ✓ OK: every mapping row is implemented and every rule is backed by the mapping
+
+[6/8] Build SHACL from the DCTAP profile
+      ✓ profiles/ctdlasn-registry-mindata.dctap.csv -> profiles/ctdlasn-registry-mindata.shacl.ttl (2 shapes, 16 property constraints)
+
+[7/8] Translate with JSONata
+      ✓ 1 framework, 5 competencies (1 top level, 5 parent links)
+      ✓ status "Adopted" -> publicationStatus:Published
+      ! 1 CASE isRelatedTo associations not translated (no CTDL-ASN equivalent in the mapping)
+      ! education level "13X" has no lookup entry: dropped
+      ! source field not translated: CFDocument.version
+      ! source field not translated: CFDocument.frameworkType
+      ! source field not translated: CFDocument.notes
+      ! source field not translated: CFItem.alternativeLabel (1)
+      -> test/out/sample-framework.ctdlasn.jsonld
+      -> test/out/sample-framework.report.json
+
+[8/8] Validate with SHACL
+        nodes: {'ceasn:CompetencyFramework': 1, 'ceasn:Competency': 5}  triples: 99
+      ✓ CONFORMS: no violations or warnings
+
+Provenance
+      EDUcore educore-2026-12-13  https://w3id.org/EDUcore/manifest/educore-2026-12-13
+      mapping   translations/case-1.1__ctdlasn-20260626/mapping.sssom.tsv  sha256:b4860dd860f0…
+      transform translations/case-1.1__ctdlasn-20260626/transform.jsonata  sha256:664fb26a9e22…
+      context   translations/case-1.1__ctdlasn-20260626/context.jsonld  sha256:78e4736cbf5e…
+      lookups   translations/case-1.1__ctdlasn-20260626/lookups.json  sha256:20ec477d2d9f…
+      profile   profiles/ctdlasn-registry-mindata.dctap.csv  sha256:48e194b56f00…
+      126 EDUcore calls (124 cached)
+
+✓ trace written to test/out/sample-framework.trace.json

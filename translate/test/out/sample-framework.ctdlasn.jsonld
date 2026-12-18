@@ -1,0 +1,289 @@
+{
+  "@context": {
+    "ceasn": "https://purl.org/ctdlasn/terms/",
+    "ceterms": "https://purl.org/ctdl/terms/",
+    "asn": "http://purl.org/ASN/schema/core/",
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "publicationStatus": "http://purl.org/ctdlasn/vocabs/publicationStatus/",
+    "audLevel": "https://purl.org/ctdl/vocabs/audLevel/",
+    "asnEdLevel": "http://purl.org/ASN/scheme/ASNEducationLevel/",
+    "ceterms:ctid": {
+      "@type": "xsd:string"
+    },
+    "ceasn:name": {
+      "@container": "@language"
+    },
+    "ceasn:description": {
+      "@container": "@language"
+    },
+    "ceasn:competencyText": {
+      "@container": "@language"
+    },
+    "ceasn:competencyLabel": {
+      "@container": "@language"
+    },
+    "ceasn:competencyCategory": {
+      "@container": "@language"
+    },
+    "ceasn:comment": {
+      "@container": "@language"
+    },
+    "ceasn:localSubject": {
+      "@container": "@language"
+    },
+    "ceasn:conceptKeyword": {
+      "@container": "@language"
+    },
+    "ceasn:publisherName": {
+      "@container": "@language"
+    },
+    "ceasn:inLanguage": {
+      "@type": "xsd:language"
+    },
+    "ceasn:dateModified": {
+      "@type": "xsd:dateTime"
+    },
+    "ceasn:dateValidFrom": {
+      "@type": "xsd:date"
+    },
+    "ceasn:dateValidUntil": {
+      "@type": "xsd:date"
+    },
+    "ceasn:codedNotation": {
+      "@type": "xsd:string"
+    },
+    "ceasn:listID": {
+      "@type": "xsd:string"
+    },
+    "ceasn:identifier": {
+      "@type": "xsd:anyURI"
+    },
+    "ceasn:source": {
+      "@type": "@id"
+    },
+    "ceasn:license": {
+      "@type": "@id"
+    },
+    "ceasn:publisher": {
+      "@type": "@id"
+    },
+    "ceasn:creator": {
+      "@type": "@id"
+    },
+    "ceasn:publicationStatusType": {
+      "@type": "@id"
+    },
+    "ceasn:educationLevelType": {
+      "@type": "@id"
+    },
+    "ceasn:isPartOf": {
+      "@type": "@id"
+    },
+    "ceasn:isChildOf": {
+      "@type": "@id"
+    },
+    "ceasn:hasChild": {
+      "@type": "@id"
+    },
+    "ceasn:isTopChildOf": {
+      "@type": "@id"
+    },
+    "ceasn:hasTopChild": {
+      "@type": "@id"
+    },
+    "ceasn:exactAlignment": {
+      "@type": "@id"
+    },
+    "ceasn:prerequisiteAlignment": {
+      "@type": "@id"
+    }
+  },
+  "@graph": [
+    {
+      "@id": "https://credentialengineregistry.org/resources/ce-6215bf19-7314-55d8-b146-4774f9adba56",
+      "@type": "ceasn:CompetencyFramework",
+      "ceterms:ctid": "ce-6215bf19-7314-55d8-b146-4774f9adba56",
+      "ceasn:name": {
+        "en": "Sample Information Literacy Framework"
+      },
+      "ceasn:description": {
+        "en": "An invented CASE framework for testing the CASE to CTDL-ASN translation. It exercises every mapped field and association type."
+      },
+      "ceasn:inLanguage": "en",
+      "ceasn:publisher": "https://credentialengineregistry.org/resources/ce-00000000-0000-4000-8000-000000000000",
+      "ceasn:publisherName": {
+        "en": "Example State Education Agency"
+      },
+      "ceasn:publicationStatusType": "publicationStatus:Published",
+      "ceasn:dateModified": "2026-12-01T00:00:00+00:00",
+      "ceasn:localSubject": {
+        "en": [
+          "Information Literacy"
+        ]
+      },
+      "ceasn:source": "https://standards.example.org/info-literacy",
+      "ceasn:license": "https://creativecommons.org/licenses/by/4.0/",
+      "ceasn:dateValidFrom": "2026-07-01",
+      "ceasn:identifier": "https://case.example.org/uri/6215bf19-7314-55d8-b146-4774f9adba56",
+      "ceasn:hasTopChild": [
+        "https://credentialengineregistry.org/resources/ce-babd4118-4e5b-5815-bbca-620dac2e61be"
+      ]
+    },
+    {
+      "@id": "https://credentialengineregistry.org/resources/ce-babd4118-4e5b-5815-bbca-620dac2e61be",
+      "@type": "ceasn:Competency",
+      "ceterms:ctid": "ce-babd4118-4e5b-5815-bbca-620dac2e61be",
+      "ceasn:competencyText": {
+        "en": "Grades 3-5"
+      },
+      "ceasn:codedNotation": "SIL.3-5",
+      "ceasn:competencyCategory": {
+        "en": "Grade Band"
+      },
+      "ceasn:educationLevelType": [
+        "asnEdLevel:3",
+        "audLevel:Primary",
+        "asnEdLevel:4",
+        "asnEdLevel:5"
+      ],
+      "ceasn:inLanguage": "en",
+      "ceasn:comment": {
+        "en": "Introduce, develop and apply across the band."
+      },
+      "ceasn:dateModified": "2026-12-01T00:00:00+00:00",
+      "ceasn:identifier": "https://case.example.org/uri/babd4118-4e5b-5815-bbca-620dac2e61be",
+      "ceasn:isPartOf": "https://credentialengineregistry.org/resources/ce-6215bf19-7314-55d8-b146-4774f9adba56",
+      "ceasn:isTopChildOf": "https://credentialengineregistry.org/resources/ce-6215bf19-7314-55d8-b146-4774f9adba56",
+      "ceasn:isChildOf": [
+        "https://credentialengineregistry.org/resources/ce-6215bf19-7314-55d8-b146-4774f9adba56"
+      ],
+      "ceasn:hasChild": [
+        "https://credentialengineregistry.org/resources/ce-17e6d7b4-95e2-5cc1-95e4-658e78a2168f"
+      ]
+    },
+    {
+      "@id": "https://credentialengineregistry.org/resources/ce-17e6d7b4-95e2-5cc1-95e4-658e78a2168f",
+      "@type": "ceasn:Competency",
+      "ceterms:ctid": "ce-17e6d7b4-95e2-5cc1-95e4-658e78a2168f",
+      "ceasn:competencyText": {
+        "en": "Research"
+      },
+      "ceasn:competencyLabel": {
+        "en": "Research"
+      },
+      "ceasn:codedNotation": "SIL.3-5.R",
+      "ceasn:competencyCategory": {
+        "en": "Strand"
+      },
+      "ceasn:educationLevelType": [
+        "asnEdLevel:3",
+        "audLevel:Primary",
+        "asnEdLevel:4",
+        "asnEdLevel:5"
+      ],
+      "ceasn:inLanguage": "en",
+      "ceasn:dateModified": "2026-12-01T00:00:00+00:00",
+      "ceasn:identifier": "https://case.example.org/uri/17e6d7b4-95e2-5cc1-95e4-658e78a2168f",
+      "ceasn:isPartOf": "https://credentialengineregistry.org/resources/ce-6215bf19-7314-55d8-b146-4774f9adba56",
+      "ceasn:isChildOf": [
+        "https://credentialengineregistry.org/resources/ce-babd4118-4e5b-5815-bbca-620dac2e61be"
+      ],
+      "ceasn:hasChild": [
+        "https://credentialengineregistry.org/resources/ce-5d2bf1c0-b145-538d-b935-4ab567fd4ab4",
+        "https://credentialengineregistry.org/resources/ce-5b404ca9-e058-5d11-9794-3f639d9637a6",
+        "https://credentialengineregistry.org/resources/ce-3cfff125-1061-512b-9bf1-7689154a6a70"
+      ]
+    },
+    {
+      "@id": "https://credentialengineregistry.org/resources/ce-5d2bf1c0-b145-538d-b935-4ab567fd4ab4",
+      "@type": "ceasn:Competency",
+      "ceterms:ctid": "ce-5d2bf1c0-b145-538d-b935-4ab567fd4ab4",
+      "ceasn:competencyText": {
+        "en": "Develop research questions about a topic."
+      },
+      "ceasn:codedNotation": "SIL.3-5.R.1",
+      "ceasn:competencyCategory": {
+        "en": "Learner Outcome"
+      },
+      "ceasn:educationLevelType": [
+        "asnEdLevel:3",
+        "audLevel:Primary",
+        "asnEdLevel:4",
+        "asnEdLevel:5"
+      ],
+      "ceasn:inLanguage": "en",
+      "ceasn:dateModified": "2026-12-01T00:00:00+00:00",
+      "ceasn:listID": "1",
+      "ceasn:conceptKeyword": {
+        "en": [
+          "research questions"
+        ]
+      },
+      "ceasn:identifier": "https://case.example.org/uri/5d2bf1c0-b145-538d-b935-4ab567fd4ab4",
+      "ceasn:isPartOf": "https://credentialengineregistry.org/resources/ce-6215bf19-7314-55d8-b146-4774f9adba56",
+      "ceasn:isChildOf": [
+        "https://credentialengineregistry.org/resources/ce-17e6d7b4-95e2-5cc1-95e4-658e78a2168f"
+      ]
+    },
+    {
+      "@id": "https://credentialengineregistry.org/resources/ce-5b404ca9-e058-5d11-9794-3f639d9637a6",
+      "@type": "ceasn:Competency",
+      "ceterms:ctid": "ce-5b404ca9-e058-5d11-9794-3f639d9637a6",
+      "ceasn:competencyText": {
+        "en": "Locate information in print and digital sources."
+      },
+      "ceasn:codedNotation": "SIL.3-5.R.2",
+      "ceasn:competencyCategory": {
+        "en": "Learner Outcome"
+      },
+      "ceasn:educationLevelType": [
+        "asnEdLevel:3",
+        "audLevel:Primary",
+        "asnEdLevel:4",
+        "asnEdLevel:5"
+      ],
+      "ceasn:inLanguage": "en",
+      "ceasn:dateModified": "2026-12-01T00:00:00+00:00",
+      "ceasn:listID": "2",
+      "ceasn:license": "https://creativecommons.org/licenses/by/4.0/",
+      "ceasn:identifier": "https://case.example.org/uri/5b404ca9-e058-5d11-9794-3f639d9637a6",
+      "ceasn:isPartOf": "https://credentialengineregistry.org/resources/ce-6215bf19-7314-55d8-b146-4774f9adba56",
+      "ceasn:isChildOf": [
+        "https://credentialengineregistry.org/resources/ce-17e6d7b4-95e2-5cc1-95e4-658e78a2168f"
+      ],
+      "ceasn:prerequisiteAlignment": [
+        "https://credentialengineregistry.org/resources/ce-5d2bf1c0-b145-538d-b935-4ab567fd4ab4"
+      ]
+    },
+    {
+      "@id": "https://credentialengineregistry.org/resources/ce-3cfff125-1061-512b-9bf1-7689154a6a70",
+      "@type": "ceasn:Competency",
+      "ceterms:ctid": "ce-3cfff125-1061-512b-9bf1-7689154a6a70",
+      "ceasn:competencyText": {
+        "en": "Credit sources to avoid plagiarism."
+      },
+      "ceasn:codedNotation": "SIL.3-5.R.3",
+      "ceasn:competencyCategory": {
+        "en": "Learner Outcome"
+      },
+      "ceasn:educationLevelType": [
+        "asnEdLevel:3",
+        "audLevel:Primary",
+        "asnEdLevel:4",
+        "asnEdLevel:5"
+      ],
+      "ceasn:inLanguage": "en",
+      "ceasn:dateModified": "2026-12-01T00:00:00+00:00",
+      "ceasn:listID": "3",
+      "ceasn:identifier": "https://case.example.org/uri/3cfff125-1061-512b-9bf1-7689154a6a70",
+      "ceasn:isPartOf": "https://credentialengineregistry.org/resources/ce-6215bf19-7314-55d8-b146-4774f9adba56",
+      "ceasn:isChildOf": [
+        "https://credentialengineregistry.org/resources/ce-17e6d7b4-95e2-5cc1-95e4-658e78a2168f"
+      ],
+      "ceasn:exactAlignment": [
+        "https://casenetwork.example.org/uri/ext-cite-1"
+      ]
+    }
+  ]
+}

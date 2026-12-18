@@ -1,0 +1,17 @@
+{
+  "_comment": "One entry per translation. A future EDUcore translate operation reads this file: each entry names the source and target standard (as EDUcore's standards_standards lists them), the SSSOM mapping that is its authority, the JSONata that runs it, and the DCTAP profile its output is validated against.",
+  "case-1.1__ctdlasn-20260626": {
+    "from": { "standard": "CASE", "version": "1.1", "inputShape": "CFPackage (JSON)" },
+    "to": { "standard": "CTDLASN", "version": "20260626", "outputShape": "JSON-LD" },
+    "mapping": "translations/case-1.1__ctdlasn-20260626/mapping.sssom.tsv",
+    "transform": "translations/case-1.1__ctdlasn-20260626/transform.jsonata",
+    "context": "translations/case-1.1__ctdlasn-20260626/context.jsonld",
+    "lookups": "translations/case-1.1__ctdlasn-20260626/lookups.json",
+    "bindings": {
+      "registryBase": { "required": false, "default": "https://credentialengineregistry.org/resources/" },
+      "publisherUri": { "required": false, "note": "Registry URI of the publishing organization; the Registry requires ceasn:publisher." },
+      "creatorUri": { "required": false }
+    },
+    "profile": "profiles/ctdlasn-registry-mindata.dctap.csv"
+  }
+}

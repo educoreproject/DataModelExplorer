@@ -1,0 +1,257 @@
+{
+  "CFDocument": {
+    "identifier": "6215bf19-7314-55d8-b146-4774f9adba56",
+    "uri": "https://case.example.org/uri/6215bf19-7314-55d8-b146-4774f9adba56",
+    "creator": "Example State Education Agency",
+    "publisher": "Example State Education Agency",
+    "title": "Sample Information Literacy Framework",
+    "description": "An invented CASE framework for testing the CASE to CTDL-ASN translation. It exercises every mapped field and association type.",
+    "subject": [
+      "Information Literacy"
+    ],
+    "language": "en",
+    "version": "1.0",
+    "adoptionStatus": "Adopted",
+    "lastChangeDateTime": "2026-12-01T00:00:00+00:00",
+    "officialSourceURL": "https://standards.example.org/info-literacy",
+    "licenseURI": {
+      "title": "CC BY 4.0",
+      "identifier": "cc-by-4",
+      "uri": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "statusStartDate": "2026-07-01",
+    "notes": "Fixture only.",
+    "frameworkType": "Standards"
+  },
+  "CFItems": [
+    {
+      "identifier": "babd4118-4e5b-5815-bbca-620dac2e61be",
+      "uri": "https://case.example.org/uri/babd4118-4e5b-5815-bbca-620dac2e61be",
+      "fullStatement": "Grades 3-5",
+      "humanCodingScheme": "SIL.3-5",
+      "CFItemType": "Grade Band",
+      "educationLevel": [
+        "03",
+        "04",
+        "05"
+      ],
+      "language": "en",
+      "lastChangeDateTime": "2026-12-01T00:00:00+00:00",
+      "CFDocumentURI": {
+        "title": "Sample Information Literacy Framework",
+        "identifier": "6215bf19-7314-55d8-b146-4774f9adba56",
+        "uri": "https://case.example.org/uri/6215bf19-7314-55d8-b146-4774f9adba56"
+      },
+      "notes": "Introduce, develop and apply across the band."
+    },
+    {
+      "identifier": "17e6d7b4-95e2-5cc1-95e4-658e78a2168f",
+      "uri": "https://case.example.org/uri/17e6d7b4-95e2-5cc1-95e4-658e78a2168f",
+      "fullStatement": "Research",
+      "humanCodingScheme": "SIL.3-5.R",
+      "CFItemType": "Strand",
+      "educationLevel": [
+        "03",
+        "04",
+        "05"
+      ],
+      "language": "en",
+      "lastChangeDateTime": "2026-12-01T00:00:00+00:00",
+      "CFDocumentURI": {
+        "title": "Sample Information Literacy Framework",
+        "identifier": "6215bf19-7314-55d8-b146-4774f9adba56",
+        "uri": "https://case.example.org/uri/6215bf19-7314-55d8-b146-4774f9adba56"
+      },
+      "abbreviatedStatement": "Research"
+    },
+    {
+      "identifier": "5d2bf1c0-b145-538d-b935-4ab567fd4ab4",
+      "uri": "https://case.example.org/uri/5d2bf1c0-b145-538d-b935-4ab567fd4ab4",
+      "fullStatement": "Develop research questions about a topic.",
+      "humanCodingScheme": "SIL.3-5.R.1",
+      "CFItemType": "Learner Outcome",
+      "educationLevel": [
+        "03",
+        "04",
+        "05"
+      ],
+      "language": "en",
+      "lastChangeDateTime": "2026-12-01T00:00:00+00:00",
+      "CFDocumentURI": {
+        "title": "Sample Information Literacy Framework",
+        "identifier": "6215bf19-7314-55d8-b146-4774f9adba56",
+        "uri": "https://case.example.org/uri/6215bf19-7314-55d8-b146-4774f9adba56"
+      },
+      "listEnumeration": "1",
+      "conceptKeywords": [
+        "research questions"
+      ]
+    },
+    {
+      "identifier": "5b404ca9-e058-5d11-9794-3f639d9637a6",
+      "uri": "https://case.example.org/uri/5b404ca9-e058-5d11-9794-3f639d9637a6",
+      "fullStatement": "Locate information in print and digital sources.",
+      "humanCodingScheme": "SIL.3-5.R.2",
+      "CFItemType": "Learner Outcome",
+      "educationLevel": [
+        "03",
+        "04",
+        "05"
+      ],
+      "language": "en",
+      "lastChangeDateTime": "2026-12-01T00:00:00+00:00",
+      "CFDocumentURI": {
+        "title": "Sample Information Literacy Framework",
+        "identifier": "6215bf19-7314-55d8-b146-4774f9adba56",
+        "uri": "https://case.example.org/uri/6215bf19-7314-55d8-b146-4774f9adba56"
+      },
+      "listEnumeration": "2",
+      "licenseURI": {
+        "title": "CC BY 4.0",
+        "identifier": "cc-by-4",
+        "uri": "https://creativecommons.org/licenses/by/4.0/"
+      }
+    },
+    {
+      "identifier": "3cfff125-1061-512b-9bf1-7689154a6a70",
+      "uri": "https://case.example.org/uri/3cfff125-1061-512b-9bf1-7689154a6a70",
+      "fullStatement": "Credit sources to avoid plagiarism.",
+      "humanCodingScheme": "SIL.3-5.R.3",
+      "CFItemType": "Learner Outcome",
+      "educationLevel": [
+        "03",
+        "04",
+        "05",
+        "13X"
+      ],
+      "language": "en",
+      "lastChangeDateTime": "2026-12-01T00:00:00+00:00",
+      "CFDocumentURI": {
+        "title": "Sample Information Literacy Framework",
+        "identifier": "6215bf19-7314-55d8-b146-4774f9adba56",
+        "uri": "https://case.example.org/uri/6215bf19-7314-55d8-b146-4774f9adba56"
+      },
+      "listEnumeration": "3",
+      "alternativeLabel": "Citing sources"
+    }
+  ],
+  "CFAssociations": [
+    {
+      "identifier": "5d7573f7-b80e-52e0-9137-0bfc23720a34",
+      "associationType": "isChildOf",
+      "originNodeURI": {
+        "title": "Grades 3-5",
+        "identifier": "babd4118-4e5b-5815-bbca-620dac2e61be",
+        "uri": "https://case.example.org/uri/babd4118-4e5b-5815-bbca-620dac2e61be"
+      },
+      "destinationNodeURI": {
+        "title": "Sample Information Literacy Framework",
+        "identifier": "6215bf19-7314-55d8-b146-4774f9adba56",
+        "uri": "https://case.example.org/uri/6215bf19-7314-55d8-b146-4774f9adba56"
+      },
+      "sequenceNumber": 1
+    },
+    {
+      "identifier": "2690462b-dfed-5343-b21f-179b3f16609f",
+      "associationType": "isChildOf",
+      "originNodeURI": {
+        "title": "Research",
+        "identifier": "17e6d7b4-95e2-5cc1-95e4-658e78a2168f",
+        "uri": "https://case.example.org/uri/17e6d7b4-95e2-5cc1-95e4-658e78a2168f"
+      },
+      "destinationNodeURI": {
+        "title": "Grades 3-5",
+        "identifier": "babd4118-4e5b-5815-bbca-620dac2e61be",
+        "uri": "https://case.example.org/uri/babd4118-4e5b-5815-bbca-620dac2e61be"
+      },
+      "sequenceNumber": 1
+    },
+    {
+      "identifier": "f17e217c-3757-58d5-af78-5627f58fc47d",
+      "associationType": "isChildOf",
+      "originNodeURI": {
+        "title": "Locate information in print and digital ",
+        "identifier": "5b404ca9-e058-5d11-9794-3f639d9637a6",
+        "uri": "https://case.example.org/uri/5b404ca9-e058-5d11-9794-3f639d9637a6"
+      },
+      "destinationNodeURI": {
+        "title": "Research",
+        "identifier": "17e6d7b4-95e2-5cc1-95e4-658e78a2168f",
+        "uri": "https://case.example.org/uri/17e6d7b4-95e2-5cc1-95e4-658e78a2168f"
+      },
+      "sequenceNumber": 2
+    },
+    {
+      "identifier": "7144cbd5-2f8e-59fb-b6eb-98edcfbab923",
+      "associationType": "isChildOf",
+      "originNodeURI": {
+        "title": "Develop research questions about a topic",
+        "identifier": "5d2bf1c0-b145-538d-b935-4ab567fd4ab4",
+        "uri": "https://case.example.org/uri/5d2bf1c0-b145-538d-b935-4ab567fd4ab4"
+      },
+      "destinationNodeURI": {
+        "title": "Research",
+        "identifier": "17e6d7b4-95e2-5cc1-95e4-658e78a2168f",
+        "uri": "https://case.example.org/uri/17e6d7b4-95e2-5cc1-95e4-658e78a2168f"
+      },
+      "sequenceNumber": 1
+    },
+    {
+      "identifier": "37e2e772-3e86-5ad5-9d51-e3e3d71da243",
+      "associationType": "isChildOf",
+      "originNodeURI": {
+        "title": "Credit sources to avoid plagiarism.",
+        "identifier": "3cfff125-1061-512b-9bf1-7689154a6a70",
+        "uri": "https://case.example.org/uri/3cfff125-1061-512b-9bf1-7689154a6a70"
+      },
+      "destinationNodeURI": {
+        "title": "Research",
+        "identifier": "17e6d7b4-95e2-5cc1-95e4-658e78a2168f",
+        "uri": "https://case.example.org/uri/17e6d7b4-95e2-5cc1-95e4-658e78a2168f"
+      },
+      "sequenceNumber": 3
+    },
+    {
+      "identifier": "4bc57962-924c-5e9c-aaf7-13dae90508cd",
+      "associationType": "precedes",
+      "originNodeURI": {
+        "title": "Develop research questions about a topic",
+        "identifier": "5d2bf1c0-b145-538d-b935-4ab567fd4ab4",
+        "uri": "https://case.example.org/uri/5d2bf1c0-b145-538d-b935-4ab567fd4ab4"
+      },
+      "destinationNodeURI": {
+        "title": "Locate information in print and digital ",
+        "identifier": "5b404ca9-e058-5d11-9794-3f639d9637a6",
+        "uri": "https://case.example.org/uri/5b404ca9-e058-5d11-9794-3f639d9637a6"
+      }
+    },
+    {
+      "identifier": "e94fb391-b0ce-574b-a7ea-42c8e29e3133",
+      "associationType": "exactMatchOf",
+      "originNodeURI": {
+        "title": "Credit sources to avoid plagiarism.",
+        "identifier": "3cfff125-1061-512b-9bf1-7689154a6a70",
+        "uri": "https://case.example.org/uri/3cfff125-1061-512b-9bf1-7689154a6a70"
+      },
+      "destinationNodeURI": {
+        "title": "External citation standard",
+        "identifier": "ext-cite-1",
+        "uri": "https://casenetwork.example.org/uri/ext-cite-1"
+      }
+    },
+    {
+      "identifier": "fef87750-c5d3-50cc-84b2-78109d1081cd",
+      "associationType": "isRelatedTo",
+      "originNodeURI": {
+        "title": "Locate information in print and digital ",
+        "identifier": "5b404ca9-e058-5d11-9794-3f639d9637a6",
+        "uri": "https://case.example.org/uri/5b404ca9-e058-5d11-9794-3f639d9637a6"
+      },
+      "destinationNodeURI": {
+        "title": "Credit sources to avoid plagiarism.",
+        "identifier": "3cfff125-1061-512b-9bf1-7689154a6a70",
+        "uri": "https://case.example.org/uri/3cfff125-1061-512b-9bf1-7689154a6a70"
+      }
+    }
+  ]
+}

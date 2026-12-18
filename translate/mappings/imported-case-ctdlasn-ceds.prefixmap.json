@@ -1,0 +1,7 @@
+{
+  "prefixExpansion": {
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "semapv": "https://w3id.org/semapv/vocab/",
+    "sssom": "https://w3id.org/sssom/"
+  }
+}
